@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, AlertTriangle, RotateCcw, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
-import { GameState, GameLog, Movement } from '../types';
+import { ArrowRight, AlertTriangle, RotateCcw, Undo2, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
+import { GameState, GameLog, Movement, SavedGame, HistoryEntry } from '../types';
+import { pushHistory, undo, describeUndo } from '../gameState';
+import { saveGame } from '../storage';
 import {
   toCurrency,
   isApproximatelyZero,
@@ -14,39 +16,45 @@ import {
 } from '../balances';
 
 interface ActiveGameProps {
-  initialPlayers: string[];
-  anteAmount: number;
+  initialGame: SavedGame;
   onExit: () => void;
 }
 
-export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmount, onExit }) => {
-  const [gameState, setGameState] = useState<GameState>({
-    players: initialPlayers.map((name, i) => ({
-      id: crypto.randomUUID(),
-      name,
-      isDealer: i === 0,
-      roundsPlayed: 0
-    })),
-    pot: 0,
-    ante: toCurrency(anteAmount), // cents only, so pot and balances round the same way
-    currentDealerId: null,
-    roundActive: false,
-    logs: [],
-    gameRound: 1,
-    playersPlayedThisRound: []
-  });
+export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
+  const [gameState, setGameState] = useState<GameState>(initialGame.state);
+  const [history, setHistory] = useState<HistoryEntry[]>(initialGame.history);
+  const [toast, setToast] = useState<string | null>(null);
 
   const [betAmount, setBetAmount] = useState<string>('');
   const [selectedChallengerId, setSelectedChallengerId] = useState<string>('');
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Initialize first dealer
+  // Auto-save every change (game + undo history) on the device
   useEffect(() => {
-    if (!gameState.currentDealerId && gameState.players.length > 0) {
-      setGameState(prev => ({ ...prev, currentDealerId: prev.players[0].id }));
-    }
-  }, [gameState.players, gameState.currentDealerId]);
+    saveGame({ version: 1, state: gameState, history });
+  }, [gameState, history]);
+
+  // Hide the undo message after a few seconds
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Call once per user move, before changing any state, so the move can be undone
+  const recordMove = () => setHistory(h => pushHistory(h, gameState));
+
+  const handleUndo = () => {
+    const r = undo(history, gameState);
+    if (!r) return;
+    setToast(describeUndo(gameState, r.state));
+    setGameState(r.state);
+    setHistory(r.history);
+    setBetAmount('');
+    setErrorMsg(null);
+    setSelectedChallengerId('');
+  };
 
   const getCurrentDealer = () => gameState.players.find(p => p.id === gameState.currentDealerId);
 
@@ -112,6 +120,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
   };
 
   const startRound = () => {
+    recordMove();
     const totalAnte = toCurrency(gameState.players.length * gameState.ante);
     const firstChallengerId = getNextChallengerId(null);
 
@@ -205,6 +214,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
 
     const challenger = gameState.players.find(p => p.id === selectedChallengerId);
     if (!challenger) return;
+    recordMove();
 
     if (winner === 'player') {
       const remainingPot = toCurrency(gameState.pot - amount);
@@ -292,6 +302,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
 
   const closeBank = () => {
     if (!getCurrentDealer()) return;
+    recordMove();
     performDealerSwitch('collect', gameState.pot);
   };
 
@@ -307,12 +318,22 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
       {/* Header Info */}
       <div className="bg-green-900/90 text-white p-4 shadow-lg md:rounded-b-xl backdrop-blur-sm sticky top-0 z-20">
         <div className="flex justify-between items-center mb-2">
+          <div className="flex items-center gap-4">
           <button 
             onClick={() => setShowExitConfirm(true)} 
             className="text-green-200 hover:text-white text-sm flex items-center gap-1 transition-colors"
           >
             <RotateCcw size={16} /> Esci
           </button>
+          <button
+            onClick={handleUndo}
+            disabled={history.length === 0}
+            className="text-green-200 hover:text-white text-sm flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-green-200"
+            title="Annulla l'ultima mossa"
+          >
+            <Undo2 size={16} /> Annulla
+          </button>
+          </div>
           
           <div className="flex gap-4 text-sm font-medium opacity-80">
              <span className="flex items-center gap-1"><Hash size={14}/> Giro Mazziere: {gameState.gameRound}</span>
@@ -554,6 +575,16 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
         </div>
       </div>
 
+      {/* Undo message */}
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-gray-900/90 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center"
+        >
+          {toast}
+        </div>
+      )}
+
       {/* Exit Confirmation Modal */}
       {showExitConfirm && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -582,7 +613,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
               <p className="flex items-start gap-2 text-gray-500 text-sm">
                 <AlertTriangle size={16} className="text-red-500 flex-shrink-0 mt-0.5" />
                 <span>
-                Se esci ora, il piatto corrente e lo storico della partita andranno persi irreversibilmente.
+                Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.
                 </span>
               </p>
             </div>
