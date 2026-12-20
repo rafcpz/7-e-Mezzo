@@ -173,7 +173,9 @@ Ogni tappa finisce con test e `npm run build` verdi e va su `main` (quindi onlin
 completa.
 1. **Store:** lo store Zustand con le mosse come azioni e i suoi test; la schermata di gioco
    attuale passa a usarlo senza cambiare aspetto né comportamento. In questa tappa si tolgono
-   dalle dipendenze matter-js, motion e @types/matter-js e si aggiunge zustand.
+   dalle dipendenze matter-js, motion e @types/matter-js e si aggiunge zustand; con loro si
+   cancellano già i file di prova dell'utente nella radice, che le importano e altrimenti
+   romperebbero `tsc` (scelta di Claude sul momento; la cancellazione era già approvata).
 2. **Tavolo:** panno, piatto e monete, nuova schermata di gioco, importi italiani, impostazioni,
    schermo acceso, altre schermate restilizzate, pulizia finale. Esce tutta insieme, così online
    non c'è mai un aspetto a metà.
