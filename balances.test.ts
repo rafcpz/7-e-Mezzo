@@ -7,6 +7,7 @@ import {
   computeBalances,
   rankPlayers,
   formatBalance,
+  validateAmount,
 } from './balances';
 
 let n = 0;
@@ -81,5 +82,26 @@ describe('balances', () => {
     expect(formatBalance(1.4)).toBe('+€1.40');
     expect(formatBalance(-0.6)).toBe('−€0.60');
     expect(formatBalance(-0.001)).toBe('€0.00');
+  });
+
+  describe('validateAmount', () => {
+    it('accepts whole euros and cents', () => {
+      for (const ok of ['0.20', '0.2', '1', '2.50', '10']) expect(validateAmount(ok)).toBeNull();
+    });
+    it('treats an empty field as not yet entered', () => {
+      expect(validateAmount('')).toBeNull();
+    });
+    it('rejects negative amounts', () => {
+      expect(validateAmount('-1')).toBe("L'importo non può essere negativo");
+      expect(validateAmount('-0.20')).toBe("L'importo non può essere negativo");
+    });
+    it('rejects more than two decimals', () => {
+      expect(validateAmount('0.075')).toBe('Massimo due decimali (centesimi)');
+      expect(validateAmount('0.125')).toBe('Massimo due decimali (centesimi)');
+    });
+    it('rejects anything that is not a plain amount', () => {
+      expect(validateAmount('1e-3')).toBe('Importo non valido');
+      expect(validateAmount('abc')).toBe('Importo non valido');
+    });
   });
 });

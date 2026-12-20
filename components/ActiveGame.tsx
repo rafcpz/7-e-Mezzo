@@ -10,6 +10,7 @@ import {
   computeBalances,
   rankPlayers,
   formatBalance,
+  validateAmount,
 } from '../balances';
 
 interface ActiveGameProps {
@@ -52,6 +53,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
   // Validate bet amount
   const handleBetChange = (val: string) => {
     setBetAmount(val);
+    const invalid = validateAmount(val);
+    if (invalid) {
+      setErrorMsg(invalid);
+      return;
+    }
     const amount = parseFloat(val);
     if (!isNaN(amount) && amount > gameState.pot) {
       // Allow slight tolerance for "All In" typing
@@ -414,7 +420,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
                         <input
                           type="number"
                           step="0.10"
-                          min="0.05"
+                          min="0"
                           max={gameState.pot}
                           value={betAmount}
                           onChange={(e) => handleBetChange(e.target.value)}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { validateAmount } from '../balances';
 import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X } from 'lucide-react';
 
 interface GameSetupProps {
@@ -7,7 +8,11 @@ interface GameSetupProps {
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
-  const [ante, setAnte] = useState<number>(0.20);
+  const [anteInput, setAnteInput] = useState<string>('0.20');
+  const ante = parseFloat(anteInput);
+  const anteError =
+    validateAmount(anteInput) ??
+    (isNaN(ante) || ante <= 0 ? "L'ante deve essere maggiore di zero" : null);
   const [newName, setNewName] = useState('');
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   
@@ -50,7 +55,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   };
 
   const handleStart = () => {
-    if (names.length >= 2) {
+    if (names.length >= 2 && !anteError) {
       onStartGame(names, ante);
     }
   };
@@ -108,16 +113,21 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <input
                 type="number"
                 step="0.05"
-                min="0.05"
-                value={ante}
-                onChange={(e) => setAnte(parseFloat(e.target.value) || 0)}
-                className="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none text-lg font-mono text-gray-800"
+                min="0"
+                value={anteInput}
+                onChange={(e) => setAnteInput(e.target.value)}
+                className={`w-full pl-8 pr-4 py-3 bg-gray-50 border rounded-xl focus:ring-2 outline-none text-lg font-mono text-gray-800 ${
+                  anteError ? 'border-red-300 focus:ring-red-500' : 'border-gray-200 focus:ring-green-500'
+                }`}
               />
             </div>
             <p className="text-sm text-gray-500">
               Ogni giocatore metterà questa somma nel piatto all'inizio del giro.
             </p>
           </div>
+          {anteError && (
+            <p className="text-red-500 text-xs mt-2 font-medium">{anteError}</p>
+          )}
         </div>
 
         <div className="p-6">
@@ -245,7 +255,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         <div className="p-6 bg-gray-50 border-t border-gray-100">
           <button
             onClick={handleStart}
-            disabled={names.length < 2 || editingIndex !== null}
+            disabled={names.length < 2 || editingIndex !== null || !!anteError}
             className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
           >
             <PlayCircle size={24} />

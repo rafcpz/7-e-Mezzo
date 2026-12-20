@@ -43,3 +43,16 @@ export const formatBalance = (value: number): string => {
   if (isApproximatelyZero(value)) return '€0.00';
   return `${value > 0 ? '+' : '−'}€${Math.abs(value).toFixed(2)}`;
 };
+
+// Real coins: amounts are non-negative with at most two decimals (cents).
+// Returns an Italian error message, or null when the input is acceptable
+// (an empty field counts as "not entered yet").
+export const validateAmount = (raw: string): string | null => {
+  const value = raw.trim();
+  if (value === '') return null;
+  if (value.startsWith('-')) return "L'importo non può essere negativo";
+  if (!/^\d*\.?\d*$/.test(value) || value === '.') return 'Importo non valido';
+  const decimals = value.split('.')[1] ?? '';
+  if (decimals.length > 2) return 'Massimo due decimali (centesimi)';
+  return null;
+};
