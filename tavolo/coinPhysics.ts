@@ -48,11 +48,16 @@ export interface Coin {
 export type ImpactKind = 'plate' | 'coin' | 'rattle' | 'pocket';
 export interface Impact { kind: ImpactKind; coin: Coin; strength: number }
 
-export function toCoins(cents: number, max = 40): Denom[] {
+export const MAX_COINS = 40;
+
+export function toCoins(cents: number, max = MAX_COINS): Denom[] {
   let c = Math.round(cents); const out: Denom[] = [];
   for (const d of DENOMS) while (c >= d && out.length < max) { out.push(d); c -= d; }
   return out;
 }
+
+/** What a full plate can show of an amount: the value of its (at most `max`) coins. */
+export const drawableCents = (cents: number, max = MAX_COINS) => toCoins(cents, max).reduce((s, d) => s + d, 0);
 
 export function wobbleTilt(c: Coin) { return c.wob ? c.wob * Math.exp(-c.wobT * WOB_DECAY) : 0; }
 
@@ -122,6 +127,29 @@ export class CoinWorld {
       state: 'out', delay: i * stagger, wob: 0, z: 0, flipRate: this.rnd(8, 13), flipAxis: this.rnd(0, 6.3),
       out: { from: { x: c.x, y: c.y }, target, k: 0, dur: this.rnd(.55, .68), h: this.rnd(.32, .45), pocketed: false },
     }));
+  }
+
+  /**
+   * Keep the pile within `max` coins. While more than `max` coins rest in it, the smallest are
+   * merged into fewer, bigger ones where they lay (no flight); when no merge can reduce the
+   * count, the smallest extra coin is dropped. Coins that are queued, flying or out stay as they are.
+   */
+  compact(max = MAX_COINS) {
+    for (;;) {
+      const rest = this.coins.filter(c => c.state === 'rest').sort((a, b) => a.d - b.d || a.id - b.id);
+      if (rest.length <= max) return;
+      let sum = 0, merged = 0, newDenoms: Denom[] = [];
+      for (let k = 1; k <= rest.length; k++) {
+        sum += rest[k - 1].d;
+        const denoms = toCoins(sum, Infinity);
+        if (k > 1 && denoms.length < k) { merged = k; newDenoms = denoms; break; }
+      }
+      if (!merged) { this.remove([rest[0]]); continue; }
+      const taken = rest.slice(0, merged);
+      const cx = taken.reduce((s, c) => s + c.x, 0) / merged, cy = taken.reduce((s, c) => s + c.y, 0) / merged;
+      this.remove(taken);
+      newDenoms.forEach(d => this.coins.push(this.make(d, { x: cx + this.rnd(-.03, .03), y: cy + this.rnd(-.03, .03) })));
+    }
   }
 
   remove(coins: Coin[]) { this.coins = this.coins.filter(c => !coins.includes(c)); }

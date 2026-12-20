@@ -7,6 +7,7 @@ export default {
     "./components/**/*.{js,ts,jsx,tsx}",
     "./*.{js,ts,jsx,tsx}",
     "./prototipi/**/*.{html,ts,tsx}",
+    "./tavolo/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

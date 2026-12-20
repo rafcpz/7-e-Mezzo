@@ -3,7 +3,7 @@
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../index.css';
-import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from './CoinPlate';
+import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
 
 const PLAYERS = ['Marco', 'Luca', 'Giulia', 'Andrea'];
 const BETS = [10, 20, 50, 100, 200];
