@@ -102,6 +102,19 @@ describe('gameStore', () => {
     expect(store.getState().history).toHaveLength(len);
   });
 
+  it('refuses a hand without an active round or with the dealer as challenger', () => {
+    const { store, ids } = setup();
+    const before = store.getState();
+    expect(store.getState().playHand(ids[1], 0.1, 'dealer')).toEqual({ ok: false, error: null });
+    expect(store.getState().state).toBe(before.state);
+    expect(store.getState().history).toBe(before.history);
+    store.getState().collectAntes();
+    const active = store.getState();
+    expect(store.getState().playHand(ids[0], 0.1, 'dealer')).toEqual({ ok: false, error: null });
+    expect(store.getState().state).toBe(active.state);
+    expect(store.getState().history).toBe(active.history);
+  });
+
   it('sbancato: pot empty, bank passes, only the hand entry moves money', () => {
     const { store, ids } = setup();
     store.getState().collectAntes();
@@ -152,6 +165,37 @@ describe('gameStore', () => {
     expect(msg).toBe('Annullato: Bruno perde. Paga al piatto +0,50 €');
     expect(store.getState().state).toEqual(earlier);
     expect(store.getState().history).toHaveLength(1);
+  });
+
+  it('undo of a sbancato restores the pot, the bank and the balances', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().playHand(ids[1], 0.3, 'dealer');
+    const before = store.getState().state;
+    expect(store.getState().playHand(ids[2], 0.9, 'player')).toEqual({ ok: true, nextChallengerId: '' }); // sbancato
+    expect(store.getState().state.currentDealerId).toBe(ids[1]);
+    expect(store.getState().state.pot).toBe(0);
+    const msg = store.getState().undo();
+    // The money entry, not the informational SBANCATO banner, names the undo
+    expect(msg).toBe('Annullato: Carla vince la mano contro il banco −0,90 €');
+    expect(store.getState().state).toEqual(before);
+    expect(store.getState().state.pot).toBe(0.9);
+    expect(zeroSum(store, ids)).toBe(true);
+  });
+
+  it('undo of a closeBank restores the bank and keeps the money balanced', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().playHand(ids[1], 0.3, 'dealer');
+    const before = store.getState().state;
+    store.getState().closeBank();
+    expect(store.getState().state.currentDealerId).toBe(ids[1]);
+    expect(store.getState().state.pot).toBe(0);
+    const msg = store.getState().undo();
+    expect(msg).toBe('Annullato: Fine turno! Anna incassa il piatto rimanente +0,90 €');
+    expect(store.getState().state).toEqual(before);
+    expect(store.getState().state.currentDealerId).toBe(ids[0]);
+    expect(zeroSum(store, ids)).toBe(true);
   });
 
   it('undo with no history returns null', () => {

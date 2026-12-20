@@ -153,6 +153,52 @@ describe('PlateDirector', () => {
     expect(order).toEqual(['celebrate:b:50']);
   });
 
+  it('a failing throw does not wedge the queue: the plate syncs to the pot and later moves still run', async () => {
+    const calls: string[] = [];
+    let fail = true;
+    const plate: CoinPlateHandle = {
+      throwIn: async c => { calls.push(`throwIn:${c}`); if (fail) throw new Error('boom'); },
+      takeOut: async c => { calls.push(`takeOut:${c}`); },
+      clear: async () => {},
+      sync: c => { calls.push(`sync:${c}`); },
+    };
+    const d = mk(plate);
+    d.start({ logs: [], pot: 0 });
+    calls.length = 0;
+    const l1 = log('loss', [{ playerId: 'b', amount: -0.3 }]);
+    d.update({ logs: grow([], l1), pot: 0.3 });
+    await d.idle();                                 // resolves although the throw failed
+    expect(calls).toEqual(['throwIn:30', 'sync:30']);
+    fail = false;
+    d.update({ logs: grow([l1], log('loss', [{ playerId: 'c', amount: -0.2 }])), pot: 0.5 });
+    await d.idle();
+    expect(calls).toEqual(['throwIn:30', 'sync:30', 'throwIn:20', 'sync:50']);
+  });
+
+  it('a failing step stops its siblings and drops any group queued behind it', async () => {
+    const calls: string[] = [];
+    let fail = true;
+    const plate: CoinPlateHandle = {
+      throwIn: async c => { calls.push(`throwIn:${c}`); if (fail) throw new Error('boom'); },
+      takeOut: async c => { calls.push(`takeOut:${c}`); },
+      clear: async () => {},
+      sync: c => { calls.push(`sync:${c}`); },
+    };
+    const d = mk(plate, { stagger: 20 });
+    d.start({ logs: [], pot: 0 });
+    calls.length = 0;
+    const l1 = log('loss', [{ playerId: 'b', amount: -0.3 }]);
+    d.update({ logs: [ante], pot: 0.4 });       // two steps (a, b): the first one fails at once
+    d.update({ logs: [l1, ante], pot: 0.7 });  // queued while the first group is still running
+    await d.idle();
+    await new Promise(r => setTimeout(r, 60));  // let the staggered sibling wake up
+    expect(calls).toEqual(['throwIn:20', 'sync:70']); // no throwIn:20 from the sibling after the sync, no replay of l1
+    fail = false;
+    d.update({ logs: [log('loss', [{ playerId: 'c', amount: -0.5 }]), l1, ante], pot: 1.2 });
+    await d.idle();
+    expect(calls).toEqual(['throwIn:20', 'sync:70', 'throwIn:50', 'sync:120']);
+  });
+
   it('dispose stops further plate calls', async () => {
     const f = fakePlate();
     const d = mk(f.plate);

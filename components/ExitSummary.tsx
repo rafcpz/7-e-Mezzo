@@ -1,50 +1,153 @@
-import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, Check, Copy } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro, isApproximatelyZero, rankPlayers } from '../balances';
+import { GameStats } from '../stats';
 import { balanceTone } from './PlayerStrip';
 
 interface Props {
   players: Player[];
   balances: Record<string, number>;
   pot: number;
+  stats: GameStats;
   onCancel: () => void;
   onExit: () => void;
 }
 
-export const ExitSummary: React.FC<Props> = ({ players, balances, pot, onCancel, onExit }) => (
-  <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div role="dialog" aria-label="Riepilogo della serata" className="w-full max-w-sm overflow-hidden rounded-2xl bg-felt-deep text-[#EAF3EC] shadow-2xl animate-[fade-in_0.2s_ease-out]">
-      <div className="p-6">
-        <h3 className="font-display text-xl text-white mb-4 text-center">Riepilogo della serata</h3>
-        <ol className="max-h-[60vh] overflow-y-auto divide-y divide-white/10 mb-4">
-          {rankPlayers(players, balances).map((p, i) => (
-            <li key={p.id} className="flex items-center justify-between py-2 gap-3">
-              <span className="flex items-center gap-3 min-w-0">
-                <span className="text-[#9DBFA9] tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
-                <span className="font-display text-white truncate">{p.name}</span>
-              </span>
-              <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
-                {formatBalance(balances[p.id] ?? 0)}
-              </span>
-            </li>
+// Plain-text summary of the evening, ready to paste in the group chat
+const summaryText = (players: Player[], balances: Record<string, number>, pot: number, stats: GameStats): string => {
+  const lines = ['7 e Mezzo — Riepilogo della serata'];
+  rankPlayers(players, balances).forEach((p, i) => lines.push(`${i + 1}. ${p.name} ${formatBalance(balances[p.id] ?? 0)}`));
+  if (!isApproximatelyZero(pot)) lines.push(`Ancora nel piatto: ${formatEuro(pot)}`);
+  if (stats.hasActivity) {
+    lines.push(`Chi ha sbancato: ${stats.sbancatiRanking.length ? stats.sbancatiRanking.map((p) => `${p.name} ×${p.sbancati}`).join(', ') : 'nessuno'}`);
+    lines.push(`Vincita più grande: ${stats.biggestWin ? `${stats.biggestWin.name} ${formatEuro(stats.biggestWin.amount)} (${stats.biggestWin.kind === 'collect' ? 'banco' : 'mano'})` : 'nessuna'}`);
+    lines.push(`Giri da mazziere: ${stats.players.map((p) => `${p.name} ${p.giri}`).join(', ')}`);
+  }
+  return lines.join('\n');
+};
+
+// End-of-night numbers: who emptied the pot, the biggest win, the giri held as dealer.
+const SeasonStats: React.FC<{ stats: GameStats }> = ({ stats }) => (
+  <section aria-label="Statistiche della serata" className="rounded-xl bg-black/20 px-3 py-2.5 text-sm space-y-2.5">
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-[#9DBFA9] shrink-0">Chi ha sbancato</span>
+      {stats.sbancatiRanking.length === 0 ? (
+        <span className="text-[#9DBFA9]">Nessuno</span>
+      ) : (
+        <span className="text-right text-white min-w-0">
+          {stats.sbancatiRanking.map((p, i) => (
+            <React.Fragment key={p.id}>
+              {i > 0 && <span className="text-[#9DBFA9]">, </span>}
+              <span className="font-display">{p.name}</span>
+              <span className="font-display font-bold text-gold tabular-nums"> ×{p.sbancati}</span>
+            </React.Fragment>
           ))}
-        </ol>
-        {!isApproximatelyZero(pot) && (
-          <p className="flex items-center justify-between text-sm font-medium text-gold bg-gold/10 border border-gold/40 rounded-lg px-3 py-2 mb-4">
-            <span>Ancora nel piatto</span>
-            <span className="font-display font-bold tabular-nums">{formatEuro(pot)}</span>
-          </p>
-        )}
-        <p className="flex items-start gap-2 text-[#B5D3BF] text-sm">
-          <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
-          <span>Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.</span>
-        </p>
-      </div>
-      <div className="flex gap-2 p-2 bg-black/20">
-        <button onClick={onCancel} className="flex-1 min-h-[44px] rounded-lg bg-porcelain text-ink font-semibold">Annulla</button>
-        <button onClick={onExit} className="flex-1 min-h-[44px] rounded-lg bg-loss text-ink font-semibold">Esci</button>
+        </span>
+      )}
+    </div>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-[#9DBFA9] shrink-0">Vincita più grande</span>
+      {stats.biggestWin ? (
+        <span className="text-right text-white min-w-0">
+          <span className="font-display">{stats.biggestWin.name}</span>{' '}
+          <span className="font-display font-bold text-win tabular-nums whitespace-nowrap">{formatEuro(stats.biggestWin.amount)}</span>
+          <span className="text-xs text-[#9DBFA9]"> ({stats.biggestWin.kind === 'collect' ? 'banco' : 'mano'})</span>
+        </span>
+      ) : (
+        <span className="text-[#9DBFA9]">Nessuna</span>
+      )}
+    </div>
+    <div>
+      <p className="text-[#9DBFA9] mb-1">Giri da mazziere</p>
+      <ul className="divide-y divide-white/5">
+        {stats.players.map((p) => (
+          <li key={p.id} className="flex items-baseline justify-between gap-3 py-1">
+            <span className="min-w-0 truncate font-display text-white">
+              {p.name}
+              {p.isCurrentDealer && <span className="ml-2 font-sans text-xs text-gold">in banca</span>}
+            </span>
+            <span className={`font-display font-bold tabular-nums whitespace-nowrap ${p.giri > 0 ? 'text-white' : 'text-[#9DBFA9]'}`}>
+              {p.giri} {p.giri === 1 ? 'giro' : 'giri'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+);
+
+export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, onCancel, onExit }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+
+  const copy = async () => {
+    const text = summaryText(players, balances, pot, stats);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // Fallback for browsers without the async clipboard (old Safari, insecure context)
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        setCopied(true);
+      } catch {
+        // nothing to do: the button simply does not confirm
+      }
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4">
+      <div role="dialog" aria-label="Riepilogo della serata" className="w-full max-w-sm max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden rounded-2xl bg-felt-deep text-[#EAF3EC] shadow-2xl animate-[fade-in_0.2s_ease-out]">
+        <div className="p-5 sm:p-6 flex flex-col min-h-0 flex-1">
+          <h3 className="font-display text-xl text-white mb-3 text-center shrink-0">Riepilogo della serata</h3>
+          {/* One scroll area for standings, pot, statistics and copy, so the dialog always fits the screen */}
+          <div className="min-h-0 flex-1 overflow-y-auto mb-3 space-y-3">
+            <ol className="divide-y divide-white/10">
+              {rankPlayers(players, balances).map((p, i) => (
+                <li key={p.id} className="flex items-center justify-between py-2 gap-3">
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="text-[#9DBFA9] tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
+                    <span className="font-display text-white truncate">{p.name}</span>
+                  </span>
+                  <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
+                    {formatBalance(balances[p.id] ?? 0)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {!isApproximatelyZero(pot) && (
+              <p className="flex items-center justify-between text-sm font-medium text-gold bg-gold/10 border border-gold/40 rounded-lg px-3 py-2">
+                <span>Ancora nel piatto</span>
+                <span className="font-display font-bold tabular-nums">{formatEuro(pot)}</span>
+              </p>
+            )}
+            {stats.hasActivity && <SeasonStats stats={stats} />}
+            <button
+              onClick={copy}
+              className="w-full min-h-[40px] rounded-lg bg-white/10 hover:bg-white/15 text-[#EAF3EC] text-sm font-semibold inline-flex items-center justify-center gap-2"
+            >
+              {copied ? <Check size={16} className="text-win" /> : <Copy size={16} />}
+              <span aria-live="polite">{copied ? 'Copiato!' : 'Copia riepilogo'}</span>
+            </button>
+            <p className="flex items-start gap-2 text-[#B5D3BF] text-sm">
+              <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
+              <span>Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.</span>
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2 p-2 bg-black/20 shrink-0">
+          <button onClick={onCancel} className="flex-1 min-h-[44px] rounded-lg bg-porcelain text-ink font-semibold">Annulla</button>
+          <button onClick={onExit} className="flex-1 min-h-[44px] rounded-lg bg-loss text-ink font-semibold">Esci</button>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};

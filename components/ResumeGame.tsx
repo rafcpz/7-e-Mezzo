@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PlayCircle, Crown, Users, Coins, Trash2 } from 'lucide-react';
+import { PlayCircle, Crown, Users, Coins, Trash2, History } from 'lucide-react';
 import { SavedGame } from '../types';
 import { formatEuro } from '../balances';
 
@@ -11,13 +11,14 @@ interface ResumeGameProps {
 
 export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGame }) => {
   const [confirming, setConfirming] = useState(false);
-  const { players, pot, currentDealerId } = game.state;
+  const { players, pot, currentDealerId, logs } = game.state;
   const dealer = players.find(p => p.id === currentDealerId);
+  const lastLog = logs[0];
 
   return (
-    <div className="w-full max-w-[440px] mx-auto px-4 py-6">
-      <div className="text-center mb-8">
-        <h1 className="font-display text-5xl font-bold text-white mb-1">7 e Mezzo</h1>
+    <div className="w-full max-w-[440px] md:max-w-xl mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
+      <div className="text-center mb-8 [@media(max-height:620px)]:mb-4">
+        <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
       </div>
 
       <div className="bg-felt-deep text-[#EAF3EC] rounded-2xl shadow-2xl overflow-hidden">
@@ -35,6 +36,14 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
               <p className="flex items-center gap-2 text-[#EAF3EC]">
                 <Crown size={18} className="text-gold" />
                 Mazziere: <strong className="font-display text-white">{dealer?.name ?? '—'}</strong>
+              </p>
+              <p className="flex items-start gap-2 text-sm text-[#B5D3BF] mt-2">
+                <History size={16} className="text-[#9DBFA9] shrink-0 mt-0.5" />
+                <span>
+                  {lastLog
+                    ? <>Ultima mossa: {lastLog.message}{lastLog.amount !== undefined && ` (${formatEuro(Math.abs(lastLog.amount))})`}</>
+                    : 'Nessuna mossa registrata'}
+                </span>
               </p>
             </div>
             <div className="p-4 bg-black/20 flex flex-col gap-3">

@@ -21,8 +21,13 @@ describe('settings', () => {
 
   it('round-trips saved settings', () => {
     const storage = fakeStorage();
-    saveSettings({ sound: false, motion: 'full' }, storage);
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full' });
+    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true }, storage);
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true });
+  });
+
+  it('a save from before the reduced-motion notice counts as not dismissed', () => {
+    const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'auto' }));
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false });
   });
 
   it('falls back to the defaults for invalid JSON', () => {
@@ -32,6 +37,7 @@ describe('settings', () => {
   it('falls back to the defaults for wrong types', () => {
     expect(loadSettings(fakeStorage(JSON.stringify({ sound: 'yes', motion: 'auto' })))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(fakeStorage(JSON.stringify({ sound: true, motion: 'slow' })))).toEqual(DEFAULT_SETTINGS);
+    expect(loadSettings(fakeStorage(JSON.stringify({ sound: true, motion: 'auto', motionNoticeDismissed: 'yes' })))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(fakeStorage('null'))).toEqual(DEFAULT_SETTINGS);
   });
 

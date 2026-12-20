@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { parseAmount, validateAmount } from '../balances';
-import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X } from 'lucide-react';
+import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../balances';
+import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface GameSetupProps {
   onStartGame: (players: string[], ante: number) => void;
 }
+
+const ANTE_PRESETS = [0.2, 0.5, 1] as const;
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
@@ -30,6 +32,16 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
   const removePlayer = (index: number) => {
     setNames(names.filter((_, i) => i !== index));
+  };
+
+  const movePlayer = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= names.length) return;
+    const updated = [...names];
+    [updated[index], updated[target]] = [updated[target], updated[index]];
+    setNames(updated);
+    if (editingIndex === index) setEditingIndex(target);
+    else if (editingIndex === target) setEditingIndex(index);
   };
 
   // Edit Handlers
@@ -95,14 +107,14 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   };
 
   return (
-    <div className="w-full max-w-[440px] mx-auto px-4 py-6">
-      <div className="text-center mb-8">
-        <h1 className="font-display text-5xl font-bold text-white mb-1">7 e Mezzo</h1>
-        <p className="text-[#B5D3BF] text-lg">Configurazione Tavolo</p>
+    <div className="w-full max-w-[440px] md:max-w-3xl mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
+      <div className="text-center mb-8 [@media(max-height:620px)]:mb-4">
+        <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
+        <p className="text-[#B5D3BF] text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
       </div>
 
-      <div className="bg-felt-deep text-[#EAF3EC] rounded-2xl shadow-2xl overflow-hidden">
-        <div className="p-5 border-b border-white/10">
+      <div className="setup-card bg-felt-deep text-[#EAF3EC] rounded-2xl shadow-2xl overflow-hidden">
+        <div className="setup-ante p-5 border-b border-white/10">
           <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
             <Coins className="text-gold" />
             Puntata Iniziale (Ante)
@@ -121,6 +133,23 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 }`}
               />
             </div>
+            <div className="flex gap-2 flex-wrap">
+              {ANTE_PRESETS.map((v) => {
+                const label = formatAmountInput(v);
+                const active = !Number.isNaN(ante) && Math.abs(ante - v) < 0.001;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAnteInput(label)}
+                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-[#CFE5D6] hover:bg-black/40'}`}
+                  >
+                    {formatEuro(v)}
+                  </button>
+                );
+              })}
+            </div>
             <p className="text-sm text-[#B5D3BF]">
               Ogni giocatore metterà questa somma nel piatto all'inizio del giro.
             </p>
@@ -130,7 +159,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           )}
         </div>
 
-        <div className="p-5">
+        <div className="setup-players p-5">
           <div className="flex justify-between items-end mb-4">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
               <Users className="text-gold" />
@@ -157,7 +186,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             </button>
           </form>
 
-          <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2">
+          <div className="space-y-2 max-h-[min(300px,38vh)] overflow-y-auto pr-2">
             {names.map((name, idx) => (
               <div
                 key={idx}
@@ -170,8 +199,8 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                   draggedIndex === idx ? 'opacity-40 border-dashed border-gold' : ''
                 } ${editingIndex === idx ? 'ring-2 ring-gold' : 'cursor-move'}`}
               >
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <div className={`text-[#9DBFA9] ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
+                <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                  <div className={`hidden sm:block text-[#9DBFA9] ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
                     <GripVertical size={20} />
                   </div>
                   <span className="w-8 h-8 rounded-full bg-porcelain text-ink font-display flex flex-shrink-0 items-center justify-center text-sm font-bold select-none">
@@ -208,7 +237,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         {name}
                       </span>
                       {idx === 0 && (
-                        <span className="text-[10px] bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap">
+                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap">
                           Primo Mazziere
                         </span>
                       )}
@@ -217,24 +246,48 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 </div>
 
                 {editingIndex !== idx && (
-                  <div className="flex gap-1 ml-2">
+                  <div className="flex items-center gap-0.5 sm:gap-1 ml-1 sm:ml-2 shrink-0">
                     <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); movePlayer(idx, -1); }}
+                      disabled={idx === 0}
+                      aria-label={`Sposta su ${name}`}
+                      title="Sposta su"
+                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                      <ArrowUp size={18} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); movePlayer(idx, 1); }}
+                      disabled={idx === names.length - 1}
+                      aria-label={`Sposta giù ${name}`}
+                      title="Sposta giù"
+                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                      <ArrowDown size={18} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         startEditing(idx);
                       }}
-                      className="text-[#9DBFA9] hover:text-white p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                       title="Modifica"
+                      aria-label={`Modifica ${name}`}
                     >
                       <Edit2 size={18} />
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removePlayer(idx);
                       }}
-                      className="text-[#9DBFA9] hover:text-loss p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                      className="text-[#9DBFA9] hover:text-loss p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                       title="Rimuovi"
+                      aria-label={`Rimuovi ${name}`}
                     >
                       <Trash2 size={18} />
                     </button>
@@ -250,11 +303,11 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             )}
           </div>
           <p className="text-xs text-center text-[#9DBFA9] mt-2">
-            Trascina i nomi per cambiare l'ordine dei turni.
+            Usa le frecce (o trascina i nomi) per cambiare l'ordine dei turni.
           </p>
         </div>
 
-        <div className="p-4 bg-black/20">
+        <div className="setup-footer p-4 bg-black/20">
           <button
             onClick={handleStart}
             disabled={names.length < 2 || editingIndex !== null || !!anteError}

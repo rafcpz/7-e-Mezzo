@@ -13,6 +13,8 @@ View the original app in AI Studio: https://ai.studio/apps/drive/10C33PORUxs_Z1v
 1. Install dependencies: `npm ci`
 2. Start the dev server: `npm run dev`
 3. Production build: `npm run build` (output in `dist/`)
+4. Unit tests: `npm test` (Vitest)
+5. Browser tests: `npm run test:e2e` (Playwright; once run `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=chrome` to use the system Chrome)
 
 ## Deploy
 

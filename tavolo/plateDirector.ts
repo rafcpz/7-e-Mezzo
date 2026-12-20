@@ -73,12 +73,17 @@ export class PlateDirector {
     this.release();
   }
 
-  // Empty the queue, abandon whatever is flying (its promise may never settle) and show the pot
-  private snap(pot: number): void {
-    this.potCents = Math.round(pot * 100);
+  // Empty the queue and abandon whatever is running: the new generation stops it at its next check
+  private abandon(): void {
     this.gen++;
     this.queue = [];
     this.running = false;
+  }
+
+  // Empty the queue, abandon whatever is flying (its promise may never settle) and show the pot
+  private snap(pot: number): void {
+    this.potCents = Math.round(pot * 100);
+    this.abandon();
     this.plate.sync(this.potCents);
     this.release();
   }
@@ -91,13 +96,27 @@ export class PlateDirector {
   private async pump(): Promise<void> {
     const gen = this.gen;
     this.running = true;
-    while (this.queue.length) {
-      await this.runGroup(this.queue.shift()!, gen);
-      if (gen !== this.gen) return;   // a sync took over: it already reset the state
+    try {
+      while (this.queue.length) {
+        await this.runGroup(this.queue.shift()!, gen);
+        if (gen !== this.gen) return;   // a sync took over: it already reset the state
+      }
+      this.plate.sync(this.potCents);   // safety check: the plate shows the pot
+    } catch {
+      // A failing plate or hook must not wedge the queue: take over like a snap, so the siblings of the
+      // failed step and any group queued behind it stop, then show the pot again
+      if (gen === this.gen) {
+        this.abandon();
+        try { this.plate.sync(this.potCents); } catch { /* the plate is beyond help until the next move */ }
+        this.release();
+      }
+    } finally {
+      // Only the current generation owns the flags: a sync or the catch above has already reset them otherwise
+      if (gen === this.gen) {
+        this.running = false;
+        this.release();
+      }
     }
-    this.running = false;
-    this.plate.sync(this.potCents);   // safety check: the plate shows the pot
-    this.release();
   }
 
   private async runGroup(steps: PlateStep[], gen: number): Promise<void> {
