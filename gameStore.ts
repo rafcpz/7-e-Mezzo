@@ -8,6 +8,7 @@ import {
   anteMovements,
   handMovements,
   collectMovements,
+  formatEuro,
 } from './balances';
 
 export type HandResult = { ok: true; nextChallengerId: string } | { ok: false; error: string | null };
@@ -128,7 +129,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
           roundActive: true,
           logs: [
             makeLog(
-              `Tutti pagano la puntata iniziale (€${state.ante.toFixed(2)})`,
+              `Tutti pagano la puntata iniziale (${formatEuro(state.ante)})`,
               'ante',
               totalAnte,
               anteMovements(state.players.map((p) => p.id), state.ante),

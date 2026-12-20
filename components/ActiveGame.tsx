@@ -10,8 +10,13 @@ import {
   computeBalances,
   rankPlayers,
   formatBalance,
+  formatEuro,
+  parseAmount,
   validateAmount,
 } from '../balances';
+
+// Amount for the bet field: two decimals with the Italian comma, no symbol
+const plainAmount = (value: number): string => value.toFixed(2).replace('.', ',');
 
 interface ActiveGameProps {
   initialGame: SavedGame;
@@ -61,7 +66,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       setErrorMsg(invalid);
       return;
     }
-    const amount = parseFloat(val);
+    const amount = parseAmount(val);
     if (!isNaN(amount) && amount > gameState.pot) {
       // Allow slight tolerance for "All In" typing
       if (!isApproximatelyZero(amount - gameState.pot)) {
@@ -80,7 +85,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
 
   const handleTransaction = (winner: 'player' | 'dealer') => {
-    const result = store.getState().playHand(selectedChallengerId, parseFloat(betAmount), winner);
+    const result = store.getState().playHand(selectedChallengerId, parseAmount(betAmount), winner);
     if (!result.ok) {
       if (result.error) setErrorMsg(result.error);
       return;
@@ -137,15 +142,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           
           <div className="flex gap-4 text-sm font-medium opacity-80">
              <span className="flex items-center gap-1"><Hash size={14}/> Giro Mazziere: {gameState.gameRound}</span>
-             <span>Ante: €{gameState.ante.toFixed(2)}</span>
+             <span>Ante: {formatEuro(gameState.ante)}</span>
           </div>
         </div>
         
         <div className="flex flex-col items-center justify-center py-4">
           <h2 className="text-green-200 text-sm uppercase tracking-wider font-bold mb-1">Piatto Corrente</h2>
           <div className="text-5xl font-mono font-bold text-yellow-400 drop-shadow-lg flex items-start">
-            <span className="text-2xl mt-2 mr-1">€</span>
-            {gameState.pot.toFixed(2)}
+            {formatEuro(gameState.pot)}
           </div>
         </div>
       </div>
@@ -203,14 +207,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                   </div>
                   <h3 className="text-xl font-bold text-gray-800 mb-2">Nuovo Giro</h3>
                   <p className="text-gray-600 mb-6">
-                    È il turno di <strong>{dealer?.name}</strong>. Tutti i giocatori devono versare la puntata iniziale di €{gameState.ante.toFixed(2)}.
+                    È il turno di <strong>{dealer?.name}</strong>. Tutti i giocatori devono versare la puntata iniziale di {formatEuro(gameState.ante)}.
                   </p>
                   <button
                     onClick={startRound}
                     className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2"
                   >
                     <Coins size={20} />
-                    Raccogli Puntate (€{toCurrency(gameState.players.length * gameState.ante).toFixed(2)})
+                    Raccogli Puntate ({formatEuro(toCurrency(gameState.players.length * gameState.ante))})
                   </button>
                 </div>
               ) : (
@@ -248,13 +252,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">€</span>
                         <input
-                          type="number"
-                          step="0.10"
-                          min="0"
-                          max={gameState.pot}
+                          type="text"
+                          inputMode="decimal"
                           value={betAmount}
                           onChange={(e) => handleBetChange(e.target.value)}
-                          placeholder="0.00"
+                          placeholder="0,00"
                           className={`w-full pl-8 p-3 bg-gray-50 border rounded-lg outline-none focus:ring-2 font-mono text-lg ${
                             errorMsg ? 'border-red-300 focus:ring-red-500' : 'border-gray-200 focus:ring-blue-500'
                           }`}
@@ -269,21 +271,21 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                       {/* Quick Bet Buttons */}
                       <div className="flex flex-wrap gap-2 mt-2">
                         <button
-                          onClick={() => handleBetChange(gameState.ante.toFixed(2))}
+                          onClick={() => handleBetChange(plainAmount(gameState.ante))}
                           disabled={gameState.pot < gameState.ante || hasError}
                           className="text-xs bg-gray-100 hover:bg-gray-200 border border-gray-200 text-gray-700 py-1.5 px-3 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Ante (€{gameState.ante.toFixed(2)})
+                          Ante ({formatEuro(gameState.ante)})
                         </button>
                         <button
-                          onClick={() => handleBetChange(Math.max(0, toCurrency(gameState.pot - gameState.ante)).toFixed(2))}
+                          onClick={() => handleBetChange(plainAmount(Math.max(0, toCurrency(gameState.pot - gameState.ante))))}
                           disabled={gameState.pot < gameState.ante || hasError}
                           className="text-xs bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-700 py-1.5 px-3 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Piatto - Ante (€{Math.max(0, toCurrency(gameState.pot - gameState.ante)).toFixed(2)})
+                          Piatto - Ante ({formatEuro(Math.max(0, toCurrency(gameState.pot - gameState.ante)))})
                         </button>
                         <button
-                          onClick={() => handleBetChange(gameState.pot.toFixed(2))}
+                          onClick={() => handleBetChange(plainAmount(gameState.pot))}
                           disabled={isAllInDisabled || hasError}
                           title={isAllInDisabled ? "Non disponibile al primo giro del mazziere" : "Punta tutto il piatto"}
                           className={`text-xs border py-1.5 px-3 rounded-md transition-colors font-bold ${
@@ -292,7 +294,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                               : 'bg-yellow-50 hover:bg-yellow-100 border-yellow-200 text-yellow-800'
                           }`}
                         >
-                          Tutto (€{gameState.pot.toFixed(2)})
+                          Tutto ({formatEuro(gameState.pot)})
                         </button>
                       </div>
                     </div>
@@ -373,7 +375,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                         <div className={`font-mono font-bold whitespace-nowrap ${
                           log.type === 'loss' ? 'text-red-600' : 'text-green-600'
                         }`}>
-                          {log.type === 'loss' ? '-' : '+'}€{Math.abs(log.amount).toFixed(2)}
+                          {log.type === 'loss' ? '−' : '+'}{formatEuro(Math.abs(log.amount))}
                         </div>
                      )}
                    </div>
@@ -416,7 +418,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
               {!isApproximatelyZero(gameState.pot) && (
                 <p className="flex items-center justify-between text-sm font-medium text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mb-4">
                   <span>Ancora nel piatto</span>
-                  <span className="font-mono font-bold">€{gameState.pot.toFixed(2)}</span>
+                  <span className="font-mono font-bold">{formatEuro(gameState.pot)}</span>
                 </p>
               )}
               <p className="flex items-start gap-2 text-gray-500 text-sm">
