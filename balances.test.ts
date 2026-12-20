@@ -62,6 +62,16 @@ describe('balances', () => {
     expect(computeBalances(['A'], logs).A).toBe(0.3);
   });
 
+  it('sub-cent amounts are rounded to cents before they move', () => {
+    // the pot side rounds the same values, so balances + pot stay at 0
+    expect(anteMovements(['A', 'B'], 0.125)).toEqual([
+      { playerId: 'A', amount: -0.13 },
+      { playerId: 'B', amount: -0.13 },
+    ]);
+    expect(handMovements('B', 0.075, 'player')).toEqual([{ playerId: 'B', amount: 0.08 }]);
+    expect(handMovements('B', 0.075, 'dealer')).toEqual([{ playerId: 'B', amount: -0.08 }]);
+  });
+
   it('ranking is stable on ties', () => {
     const ps = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
     expect(rankPlayers(ps, { A: 0, B: 1, C: 0 }).map((p) => p.id)).toEqual(['B', 'A', 'C']);

@@ -4,17 +4,22 @@ import { GameLog, Movement } from './types';
 export const toCurrency = (val: number): number => Math.round(val * 100) / 100;
 export const isApproximatelyZero = (val: number): boolean => Math.abs(val) < 0.01;
 
+// Amounts are rounded to cents here, with the same toCurrency the pot uses,
+// so balances + pot stay at 0 even for sub-cent input.
 export const anteMovements = (playerIds: string[], ante: number): Movement[] =>
-  playerIds.map((playerId) => ({ playerId, amount: -ante }));
+  playerIds.map((playerId) => ({ playerId, amount: -toCurrency(ante) }));
 
 export const handMovements = (
   challengerId: string,
   amount: number,
   winner: 'player' | 'dealer',
-): Movement[] => [{ playerId: challengerId, amount: winner === 'player' ? amount : -amount }];
+): Movement[] => {
+  const rounded = toCurrency(amount);
+  return [{ playerId: challengerId, amount: winner === 'player' ? rounded : -rounded }];
+};
 
 export const collectMovements = (dealerId: string, pot: number): Movement[] => [
-  { playerId: dealerId, amount: pot },
+  { playerId: dealerId, amount: toCurrency(pot) },
 ];
 
 export const computeBalances = (playerIds: string[], logs: GameLog[]): Record<string, number> => {

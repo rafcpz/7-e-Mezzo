@@ -27,7 +27,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
       roundsPlayed: 0
     })),
     pot: 0,
-    ante: anteAmount,
+    ante: toCurrency(anteAmount), // cents only, so pot and balances round the same way
     currentDealerId: null,
     roundActive: false,
     logs: [],
@@ -187,7 +187,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
   };
 
   const handleTransaction = (winner: 'player' | 'dealer') => {
-    const amount = parseFloat(betAmount);
+    // Cents only, so the pot and the balance movements use the same value
+    const amount = toCurrency(parseFloat(betAmount));
     if (isNaN(amount) || amount <= 0) return;
 
     // Safety check: Player cannot win more than pot (using epsilon for float safety)
