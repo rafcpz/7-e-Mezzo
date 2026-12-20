@@ -58,4 +58,26 @@ describe('storage', () => {
     expect(loadGame(undefined)).toBeNull();
     expect(() => saveGame(game, undefined)).not.toThrow();
   });
+
+  describe('rejects saves with a valid outline but broken contents', () => {
+    const rejected = (data: unknown) => {
+      const s = fake();
+      s.setItem(STORAGE_KEY, JSON.stringify(data));
+      expect(loadGame(s)).toBeNull();
+      expect(s.m.has(STORAGE_KEY)).toBe(false);
+    };
+    const { pot: _pot, ...noPot } = game.state;
+
+    it('missing pot', () => rejected({ ...game, state: noPot }));
+    it('empty state', () => rejected({ version: 1, state: { players: [], logs: [] }, history: [] }));
+    it('dealer not among the players', () =>
+      rejected({ ...game, state: { ...game.state, currentDealerId: 'nobody' } }));
+    it('player without a name', () =>
+      rejected({ ...game, state: { ...game.state, players: [{ id: 'x' }] } }));
+    it('broken history entry', () => rejected({ ...game, history: [null] }));
+    it('history entry pointing past the logs', () => {
+      const { logs: _logs, ...rest } = game.state;
+      rejected({ ...game, history: [{ state: rest, logCount: 5 }] });
+    });
+  });
 });

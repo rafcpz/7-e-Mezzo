@@ -13,15 +13,45 @@ const defaultStorage = (): GameStorage | undefined => {
   }
 };
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+const isPlayer = (p: unknown): boolean =>
+  isObject(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.isDealer === 'boolean';
+
+// Everything the game screen reads from a state, except `logs` (history snapshots have none)
+const isStateCore = (s: unknown): s is Record<string, unknown> =>
+  isObject(s) &&
+  Array.isArray(s.players) &&
+  s.players.length >= 2 &&
+  s.players.every(isPlayer) &&
+  typeof s.pot === 'number' &&
+  typeof s.ante === 'number' &&
+  typeof s.gameRound === 'number' &&
+  typeof s.roundActive === 'boolean' &&
+  Array.isArray(s.playersPlayedThisRound) &&
+  typeof s.currentDealerId === 'string' &&
+  (s.players as { id: string }[]).some((p) => p.id === s.currentDealerId);
+
+const isLog = (l: unknown): boolean =>
+  isObject(l) && typeof l.id === 'string' && typeof l.message === 'string' && typeof l.timestamp === 'number';
+
+// A save that would crash the app (e.g. written by another version without a version bump)
+// is treated like unreadable data rather than trusted.
 const isSavedGame = (data: unknown): data is SavedGame => {
-  const d = data as SavedGame | null;
+  if (!isObject(data) || data.version !== 1) return false;
+  const state = data.state;
+  if (!isStateCore(state) || !Array.isArray(state.logs) || !state.logs.every(isLog)) return false;
+  const logCount = state.logs.length;
   return (
-    !!d &&
-    d.version === 1 &&
-    !!d.state &&
-    Array.isArray(d.state.players) &&
-    Array.isArray(d.state.logs) &&
-    Array.isArray(d.history)
+    Array.isArray(data.history) &&
+    data.history.every(
+      (h) =>
+        isObject(h) &&
+        isStateCore(h.state) &&
+        typeof h.logCount === 'number' &&
+        h.logCount >= 0 &&
+        h.logCount <= logCount,
+    )
   );
 };
 
