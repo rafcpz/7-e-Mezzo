@@ -149,10 +149,11 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             />
             <button
               type="submit"
+              aria-label="Aggiungi giocatore"
               disabled={!newName.trim()}
               className="bg-porcelain text-ink min-w-[48px] px-4 rounded-xl font-medium disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Plus size={24} aria-label="Aggiungi giocatore" />
+              <Plus size={24} />
             </button>
           </form>
 
@@ -198,19 +199,20 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       </button>
                     </div>
                   ) : (
-                    <span 
-                      className="font-display text-white select-none truncate cursor-text"
-                      onClick={() => startEditing(idx)}
-                      title="Clicca per modificare"
-                    >
-                      {name}
-                    </span>
-                  )}
-                  
-                  {idx === 0 && editingIndex !== idx && (
-                    <span className="text-[10px] bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap">
-                      Primo Mazziere
-                    </span>
+                    <div className="flex flex-col items-start min-w-0 flex-1">
+                      <span
+                        className="font-display text-white select-none truncate max-w-full cursor-text"
+                        onClick={() => startEditing(idx)}
+                        title="Clicca per modificare"
+                      >
+                        {name}
+                      </span>
+                      {idx === 0 && (
+                        <span className="text-[10px] bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap">
+                          Primo Mazziere
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
 
