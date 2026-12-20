@@ -81,3 +81,15 @@ export const nextChallengerId = (
   }
   return '';
 };
+
+// Who to propose after `playerId` has played a hand: the next in table order who hasn't
+// played yet; when that hand completed the giro, the new giro starts after the dealer.
+export const challengerAfterHand = (
+  players: { id: string }[],
+  dealerId: string | null,
+  played: string[],
+  playerId: string,
+): string => {
+  const giro = advanceGiro(played, playerId, players.length - 1);
+  return nextChallengerId(players, dealerId, giro.played, giro.giroComplete ? null : playerId);
+};

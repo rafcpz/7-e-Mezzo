@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowRight, AlertTriangle, RotateCcw, Undo2, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
+import { ArrowRight, AlertTriangle, RotateCcw, Undo2, Check, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
 import { GameState, GameLog, Movement, SavedGame, HistoryEntry } from '../types';
-import { pushHistory, undo, describeUndo } from '../gameState';
+import { pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, challengerAfterHand } from '../gameState';
 import { saveGame } from '../storage';
 import {
   toCurrency,
@@ -26,7 +26,12 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [toast, setToast] = useState<string | null>(null);
 
   const [betAmount, setBetAmount] = useState<string>('');
-  const [selectedChallengerId, setSelectedChallengerId] = useState<string>('');
+  // Who should play next in this giro (none when no round is active)
+  const proposeChallenger = (state: GameState) =>
+    state.roundActive
+      ? nextChallengerId(state.players, state.currentDealerId, state.playersPlayedThisRound, null)
+      : '';
+  const [selectedChallengerId, setSelectedChallengerId] = useState<string>(() => proposeChallenger(initialGame.state));
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -53,7 +58,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     setHistory(r.history);
     setBetAmount('');
     setErrorMsg(null);
-    setSelectedChallengerId('');
+    setSelectedChallengerId(proposeChallenger(r.state));
   };
 
   const getCurrentDealer = () => gameState.players.find(p => p.id === gameState.currentDealerId);
@@ -79,32 +84,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     }
   };
 
-  // Helper to find the next eligible challenger
-  const getNextChallengerId = (currentReferenceId: string | null): string => {
-    const { players, currentDealerId } = gameState;
-    if (!players.length || !currentDealerId) return '';
-
-    let startIndex = -1;
-    
-    if (currentReferenceId) {
-      startIndex = players.findIndex(p => p.id === currentReferenceId);
-    } else {
-      startIndex = players.findIndex(p => p.id === currentDealerId);
-    }
-
-    if (startIndex === -1) return '';
-
-    for (let i = 1; i < players.length; i++) {
-      const nextIndex = (startIndex + i) % players.length;
-      const candidate = players[nextIndex];
-      
-      if (candidate.id !== currentDealerId) {
-        return candidate.id;
-      }
-    }
-    return '';
-  };
-
   const addLog = (message: string, type: GameLog['type'], amount?: number, movements?: Movement[]) => {
     setGameState(prev => ({
       ...prev,
@@ -122,7 +101,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const startRound = () => {
     recordMove();
     const totalAnte = toCurrency(gameState.players.length * gameState.ante);
-    const firstChallengerId = getNextChallengerId(null);
+    const firstChallengerId = nextChallengerId(gameState.players, gameState.currentDealerId, [], null);
 
     setGameState(prev => ({
       ...prev,
@@ -214,6 +193,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
     const challenger = gameState.players.find(p => p.id === selectedChallengerId);
     if (!challenger) return;
+    // One play per player per giro
+    if (gameState.playersPlayedThisRound.includes(challenger.id)) return;
     recordMove();
 
     if (winner === 'player') {
@@ -261,42 +242,33 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     }
     
     // Auto-select next player
-    const nextChallengerId = getNextChallengerId(selectedChallengerId);
-    setSelectedChallengerId(nextChallengerId);
+    setSelectedChallengerId(
+      challengerAfterHand(gameState.players, gameState.currentDealerId, gameState.playersPlayedThisRound, challenger.id)
+    );
     setBetAmount('');
     setErrorMsg(null);
   };
 
-  // Helper to handle orbit/round logic
+  // One play per player per giro: when everyone has played, the next giro starts
   const updateRoundProgress = (state: GameState, currentPlayerId: string): GameState => {
-    // Add current player to the list of played
-    const updatedPlayed = [...state.playersPlayedThisRound];
-    if (!updatedPlayed.includes(currentPlayerId)) {
-      updatedPlayed.push(currentPlayerId);
-    }
+    const { played, giroComplete } = advanceGiro(
+      state.playersPlayedThisRound,
+      currentPlayerId,
+      state.players.length - 1 // all players except the dealer
+    );
+    if (!giroComplete) return { ...state, playersPlayedThisRound: played };
 
-    const numberOfChallengers = state.players.length - 1; // All players except dealer
-    let newGameRound = state.gameRound;
-    let newPlayedList = updatedPlayed;
-    let newLogs = state.logs;
-
-    // Check if orbit is complete
-    if (updatedPlayed.length >= numberOfChallengers) {
-      newGameRound += 1;
-      newPlayedList = []; // Reset for next orbit
-      newLogs = [{
+    const newGameRound = state.gameRound + 1;
+    return {
+      ...state,
+      gameRound: newGameRound,
+      playersPlayedThisRound: played,
+      logs: [{
         id: crypto.randomUUID(),
         timestamp: Date.now(),
         message: `Tutti i giocatori hanno giocato. Inizia il Giro ${newGameRound} per questo mazziere.`,
         type: 'info'
-      }, ...state.logs];
-    }
-
-    return {
-      ...state,
-      gameRound: newGameRound,
-      playersPlayedThisRound: newPlayedList,
-      logs: newLogs
+      }, ...state.logs]
     };
   };
 
@@ -382,6 +354,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                         <Crown size={16} className="text-yellow-500 flex-shrink-0" />
                       )}
                       <span className="truncate">{p.name}</span>
+                      {gameState.playersPlayedThisRound.includes(p.id) && (
+                        <Check size={14} className="text-green-600 flex-shrink-0" aria-label="già giocato in questo giro" />
+                      )}
                     </span>
                     <span className={`font-mono font-bold whitespace-nowrap ${balanceColor(balances[p.id] ?? 0)}`}>
                       {formatBalance(balances[p.id] ?? 0)}
@@ -429,7 +404,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                         {gameState.players
                           .filter(p => !p.isDealer)
                           .map(p => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
+                            <option
+                              key={p.id}
+                              value={p.id}
+                              disabled={gameState.playersPlayedThisRound.includes(p.id)}
+                            >
+                              {gameState.playersPlayedThisRound.includes(p.id) ? `${p.name} (✓ già giocato)` : p.name}
+                            </option>
                           ))}
                       </select>
                     </div>
