@@ -1,8 +1,7 @@
-# Tavolo realistico — design (BOZZA, da rivedere e approvare)
+# Tavolo realistico — design
 
-> Stato: bozza scritta a fine sessione cloud. Mancano il controllo del revisore ("builder check")
-> e l'approvazione dell'utente. Prossimi passi: rileggere, revisore, domande aperte all'utente,
-> approvazione, poi `superpowers:writing-plans`.
+> Stato: approvato dall'utente il 20 dicembre 2026, dopo il controllo del revisore e le sue
+> risposte. Piano: `docs/superpowers/plans/2026-12-20-tavolo-realistico.md`.
 
 ## Perché
 Al tavolo l'app si usa con il telefono in mano per tutta la serata. L'utente vuole che sia bella da
@@ -29,11 +28,14 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
   Un'eventuale immagine futura cambierebbe solo `paintCoin` in `coinArt.ts`.
 
 ## Anti-obiettivi (sarebbe un fallimento anche se "funziona")
-- Monete nel piatto che non corrispondono al totale del piatto.
+- Monete nel piatto che non corrispondono al totale del piatto (fino a 40 monete, vedi "Piatto
+  molto grande").
+- Regole, saldi o storico che dipendono in qualche modo dalle monete disegnate.
 - Animazione che gira a vuoto a piatto fermo (batteria): il ciclo deve dormire quando tutto è fermo.
 - Mosse bloccate in attesa delle animazioni: il gioco non aspetta le monete.
 - Annulla o ripresa di una partita che fanno volare monete a caso.
-- Perdere comodità di oggi: bottoni "Piatto − ante" e "Tutto", importo libero, storico, Annulla.
+- Perdere comodità di oggi: bottoni "Ante", "Piatto − ante" e "Tutto", importo libero, storico,
+  Annulla.
 
 ## Vincoli (dal progetto, vedi CLAUDE.md)
 - Regola della casa: tutti pagano l'ante, mazziere compreso.
@@ -74,7 +76,22 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
   riflesso) perché ruoterebbe con la moneta: la dà il livello di luce fisso (`paintRig`).
   Da correggere nelle nostre: il bordo in rilievo è troppo chiaro e fa sembrare argentate anche
   le monete d'oro e di rame; deve restare del colore del metallo.
+  Il componente dell'utente è conservato come riferimento in
+  `2026-12-20-tavolo-realistico-eurocoin.md`, accanto a questo documento.
 - Formato italiano degli importi.
+- Monete della puntata che **si sommano**; un tocco sull'importo lo azzera. (Nella prova grafica
+  il tocco sostituiva la puntata: vale questa decisione.)
+- Bottone "Ante" tenuto, accanto a "Piatto − ante" e "Tutto".
+- Piatto disegnato con al massimo 40 monete (vedi "Piatto molto grande"): l'importante è che
+  logica e funzioni restino giuste a qualsiasi cifra.
+- Schermata pensata per il telefono in verticale; su tablet e computer una colonna larga come un
+  telefono al centro del panno, con lo storico nel pannello del menu come sul telefono.
+- Uscita in due tappe, perché ogni invio su `main` va subito online e l'app si usa nelle serate
+  (vedi "Tappe").
+- A fine lavoro si tolgono `prototipi/`, i file di prova dell'utente nella radice
+  (`CoinPlateTest.tsx`, `test-piatto.html`, `test-piatto.tsx`, mai salvati in git) e le
+  dipendenze matter-js, motion e @types/matter-js aggiunte in `package.json`/`package-lock.json`
+  e mai salvate.
 
 ## Design
 
@@ -104,16 +121,31 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
   Annulla o caricamento si svuota la coda e si allinea (`sync`) al totale del piatto. A fine coda il
   piatto deve contenere esattamente il totale (controllo di sicurezza con `sync`).
 
+### Piatto molto grande
+- Il piatto disegna al massimo 40 monete (`toCoins(cents, max = 40)`, il limite di oggi: circa
+  80 € in monete da 2 €). Oltre, le monete disegnate restano al massimo e il totale scritto è
+  l'unica cifra che conta.
+- Le monete sono solo una vista: regole, saldi, storico, salvataggio e Annulla non leggono mai il
+  piatto disegnato. Con un piatto oltre il limite il gioco funziona esattamente come sotto.
+- Le animazioni non devono rompersi oltre il limite: se si deve togliere più di quanto è disegnato,
+  volano verso il giocatore le monete che ci sono e poi il piatto si allinea al nuovo totale
+  (sempre limitato a 40 monete). Il controllo di fine coda confronta il piatto con il totale
+  limitato, non con il totale vero. Test della regola con un piatto sopra il limite.
+
 ### Schermata di gioco (dall'alto)
 - Barra: Esci, "Giro 2, ante 0,20 €", altoparlante, menu (Storico, Animazioni), Annulla.
 - Piatto con il totale; "Banco: Marco".
 - Striscia dei giocatori: nome, saldo colorato, ✓ di chi ha giocato nel giro, bordo oro al banco;
   scorre in orizzontale e porta in vista la scheda verso cui volano le monete.
-- In basso: "Chi gioca" (nomi; chi ha già giocato disabilitato con ✓); "Puntata" con l'importo
-  grande; monete 20c, 50c, 1 €, 2 € che **si sommano** alla puntata (toccare l'importo la azzera:
-  proposta da confermare con l'utente); "Piatto − ante" e "Tutto" (Tutto disabilitato al primo
-  giro, come oggi); "Altro" per scrivere un importo; "Vince il banco" / "Vince <nome>";
-  "Chiudi banco e passa il mazzo".
+- In basso, a inizio giro: il bottone grande "Raccogli le puntate (1,20 €)", come nella prova
+  grafica (scelta di Claude: la bozza non lo nominava, ma è la mossa che apre ogni giro).
+- In basso, a giro aperto: "Chi gioca" (nomi; chi ha già giocato disabilitato con ✓); "Puntata"
+  con l'importo grande; monete 20c, 50c, 1 €, 2 € che **si sommano** alla puntata (toccare
+  l'importo la azzera); "Ante", "Piatto − ante" e "Tutto" che impostano la puntata a quella cifra
+  (Tutto disabilitato al primo giro, come oggi); "Altro" per scrivere un importo; "Vince il banco"
+  / "Vince <nome>"; "Chiudi banco e passa il mazzo".
+- Su schermi larghi: la stessa colonna, larga come un telefono, al centro del panno. Il canvas
+  delle monete resta a tutta finestra, così i voli dalla colonna al piatto funzionano uguali.
 - Storico: lista attuale in un pannello che si apre dal menu.
 - Messaggi di errore e avviso di Annulla come oggi.
 
@@ -136,9 +168,21 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
 - Preparazione, ripresa, riepilogo d'uscita: panno, schede color porcellana, Bodoni/Figtree,
   importi italiani. Comportamento invariato.
 
+### Tappe
+Ogni tappa finisce con test e `npm run build` verdi e va su `main` (quindi online) solo quando è
+completa.
+1. **Store:** lo store Zustand con le mosse come azioni e i suoi test; la schermata di gioco
+   attuale passa a usarlo senza cambiare aspetto né comportamento. In questa tappa si tolgono
+   dalle dipendenze matter-js, motion e @types/matter-js e si aggiunge zustand.
+2. **Tavolo:** panno, piatto e monete, nuova schermata di gioco, importi italiani, impostazioni,
+   schermo acceso, altre schermate restilizzate, pulizia finale. Esce tutta insieme, così online
+   non c'è mai un aspetto a metà.
+
 ### Pulizia
-- A integrazione finita rimuovere `prototipi/` (e la sua voce in `tailwind.config.js`) salvo
-  diversa decisione dell'utente; i font Inter/JetBrains lasciano il posto a Bodoni Moda/Figtree.
+- A integrazione finita rimuovere `prototipi/` (e la sua voce in `tailwind.config.js`) e i file di
+  prova dell'utente nella radice (`CoinPlateTest.tsx`, `test-piatto.html`, `test-piatto.tsx`).
+  Approvato dall'utente: i tre file di prova non sono mai stati salvati in git, quindi una volta
+  cancellati non si recuperano. I font Inter/JetBrains lasciano il posto a Bodoni Moda/Figtree.
 
 ## Lasciato al builder
 - Nomi dei file e struttura della cartella delle monete; forma esatta dello store.
@@ -146,5 +190,4 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
 - Dettagli visivi non decisi qui, purché fedeli alla prova grafica.
 
 ## Domande aperte per l'utente
-- Monete della puntata che si sommano (e tocco sull'importo per azzerare): va bene?
-- Tenere o togliere la pagina `prototipi/` a fine lavoro?
+Nessuna. Quelle della bozza e del revisore hanno avuto risposta e sono nelle decisioni sopra.
