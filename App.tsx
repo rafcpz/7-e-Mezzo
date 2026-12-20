@@ -36,7 +36,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0f3d24] bg-[radial-gradient(#14532d_1px,transparent_1px)] [background-size:16px_16px]">
+    <div className="min-h-screen">
       {currentView === GameView.PLAY && game ? (
         <ActiveGame initialGame={game} onExit={handleExit} />
       ) : saved ? (

@@ -12,8 +12,17 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ["Figtree", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ['"Bodoni Moda"', "ui-serif", "Georgia", "serif"],
+      },
+      colors: {
+        felt: "#1E5B3A",
+        "felt-deep": "#113522",
+        porcelain: "#F8F8F5",
+        gold: "#C9A445",
+        ink: "#1A2620",
+        win: "#9FE0B0",
+        loss: "#FFB4A8",
       },
       keyframes: {
         "fade-in": {
