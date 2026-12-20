@@ -22,7 +22,7 @@ A push to `main` triggers `.github/workflows/deploy.yml`, which builds the app a
 - `App.tsx` switches between two views (`GameView.SETUP` / `GameView.PLAY`, defined in `types.ts`). It only holds the player names and the ante passed from the setup view to the game view. Nothing is persisted: leaving the game or reloading the page loses all state.
 - `components/GameSetup.tsx` handles the player list (add, edit, drag-to-reorder) and the ante. The list order becomes the dealer rotation order.
 - `components/ActiveGame.tsx` holds all the game rules in a single `GameState` object (`useState`), updated with functional `setGameState` calls:
-  - `startRound`: every player pays the ante into the pot.
+  - `startRound`: every player pays the ante into the pot, **dealer included**. This is the users' house rule (usually €0.20 each): don't "fix" it.
   - `handleTransaction`: a challenger's hand against the dealer. If the dealer wins, the bet goes into the pot; if the challenger wins, the bet is taken out of the pot. If the pot reaches zero, the dealer is **sbancato** and `performDealerSwitch` passes the bank to the next player.
   - `closeBank`: the dealer collects the remaining pot and the bank rotates.
   - `updateRoundProgress`: tracks `playersPlayedThisRound`. Once every non-dealer has played, `gameRound` (the dealer's "giro") increments. The "Tutto" (bet the whole pot) option is disabled during the dealer's first giro.
