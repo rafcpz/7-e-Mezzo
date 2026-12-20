@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, AlertTriangle, RotateCcw, Undo2, Check, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
 import { GameState, GameLog, Movement, SavedGame, HistoryEntry } from '../types';
-import { pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, challengerAfterHand } from '../gameState';
+import { pushHistory, undo, describeUndo, nextChallengerId, giroAfterHand } from '../gameState';
 import { saveGame } from '../storage';
 import {
   toCurrency,
@@ -197,6 +197,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     if (gameState.playersPlayedThisRound.includes(challenger.id)) return;
     recordMove();
 
+    // The giro change and the next proposal come from this one calculation
+    const giro = giroAfterHand(
+      gameState.players,
+      gameState.currentDealerId,
+      gameState.playersPlayedThisRound,
+      challenger.id
+    );
+
     if (winner === 'player') {
       const remainingPot = toCurrency(gameState.pot - amount);
       
@@ -219,7 +227,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             amount: -amount,
             movements: handMovements(challenger.id, amount, 'player')
           }, ...prev.logs]
-        }, challenger.id);
+        }, giro);
       });
 
     } else {
@@ -237,25 +245,21 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             amount: amount,
             movements: handMovements(challenger.id, amount, 'dealer')
           }, ...prev.logs]
-        }, challenger.id);
+        }, giro);
       });
     }
     
     // Auto-select next player
-    setSelectedChallengerId(
-      challengerAfterHand(gameState.players, gameState.currentDealerId, gameState.playersPlayedThisRound, challenger.id)
-    );
+    setSelectedChallengerId(giro.nextId);
     setBetAmount('');
     setErrorMsg(null);
   };
 
   // One play per player per giro: when everyone has played, the next giro starts
-  const updateRoundProgress = (state: GameState, currentPlayerId: string): GameState => {
-    const { played, giroComplete } = advanceGiro(
-      state.playersPlayedThisRound,
-      currentPlayerId,
-      state.players.length - 1 // all players except the dealer
-    );
+  const updateRoundProgress = (
+    state: GameState,
+    { played, giroComplete }: { played: string[]; giroComplete: boolean }
+  ): GameState => {
     if (!giroComplete) return { ...state, playersPlayedThisRound: played };
 
     const newGameRound = state.gameRound + 1;
@@ -284,6 +288,12 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     isApproximatelyZero(value) ? 'text-gray-500' : value > 0 ? 'text-green-600' : 'text-red-600';
   const isAllInDisabled = gameState.gameRound === 1;
   const hasError = !!errorMsg;
+  // A challenger who already played in this giro can't play again
+  const canPlayHand =
+    !!selectedChallengerId &&
+    !gameState.playersPlayedThisRound.includes(selectedChallengerId) &&
+    !!betAmount &&
+    !hasError;
 
   return (
     <div className="flex flex-col h-full max-w-4xl mx-auto md:px-4 relative">
@@ -472,7 +482,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                     <div className="grid grid-cols-2 gap-3 pt-2">
                       <button
                         onClick={() => handleTransaction('player')}
-                        disabled={!selectedChallengerId || !betAmount || hasError}
+                        disabled={!canPlayHand}
                         className="flex flex-col items-center justify-center p-4 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group"
                       >
                         <span className="text-red-600 font-bold mb-1 group-hover:scale-105 transition-transform">Vince Sfidante</span>
@@ -481,7 +491,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                       
                       <button
                         onClick={() => handleTransaction('dealer')}
-                        disabled={!selectedChallengerId || !betAmount || hasError}
+                        disabled={!canPlayHand}
                         className="flex flex-col items-center justify-center p-4 bg-green-50 border border-green-200 rounded-xl hover:bg-green-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group"
                       >
                         <span className="text-green-700 font-bold mb-1 group-hover:scale-105 transition-transform">Vince Banco</span>

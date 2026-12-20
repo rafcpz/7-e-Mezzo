@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GameState, HistoryEntry } from './types';
-import { createGameState, pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, challengerAfterHand } from './gameState';
+import { createGameState, pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, giroAfterHand } from './gameState';
 
 let i = 0;
 const ids = () => `p${i++}`;
@@ -78,8 +78,12 @@ describe('gameState', () => {
     it('next challenger after a completed giro', () => expect(nextChallengerId(P, 'A', [], 'D')).toBe('B'));
     it('returns empty when everyone played', () => expect(nextChallengerId(P, 'A', ['B', 'C', 'D'], 'B')).toBe(''));
     it('after a hand the next one who has not played is proposed', () =>
-      expect(challengerAfterHand(P, 'A', ['B'], 'D')).toBe('C'));
+      expect(giroAfterHand(P, 'A', ['B'], 'D')).toEqual({ played: ['B', 'D'], giroComplete: false, nextId: 'C' }));
     it('after the last hand of a giro the new giro starts after the dealer', () =>
-      expect(challengerAfterHand(P, 'A', ['B', 'D'], 'C')).toBe('B'));
+      expect(giroAfterHand(P, 'A', ['B', 'D'], 'C')).toEqual({ played: [], giroComplete: true, nextId: 'B' }));
+    it('two players: the only challenger is proposed again', () =>
+      expect(giroAfterHand([{ id: 'A' }, { id: 'B' }], 'A', [], 'B')).toEqual({ played: [], giroComplete: true, nextId: 'B' }));
+    it('without a dealer the first player not yet played is proposed', () =>
+      expect(nextChallengerId(P, null, ['A'], null)).toBe('B'));
   });
 });
