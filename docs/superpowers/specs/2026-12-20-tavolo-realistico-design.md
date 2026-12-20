@@ -65,7 +65,7 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
 - Animazioni: di base seguono il sistema (riduci movimento); opzione per forzarle e avviso quando
   il sistema le riduce (l'utente aveva "Effetti animazione" spento su Windows e non vedeva niente).
 - Caratteri: Bodoni Moda (nomi, importi grandi) e Figtree (testo dell'interfaccia).
-- Facce delle monete (proposta di Claude, dopo il confronto con il componente SVG `EuroCoin`
+- Facce delle monete (approvato dall'utente, dopo il confronto con il componente SVG `EuroCoin`
   proposto dall'utente): restano dipinte su canvas da `coinArt.ts`, ma prendono dalle SVG
   dell'utente l'impaginazione della faccia comune (cifra grande **scura** a sinistra, tre linee
   verticali e la scritta a destra, 12 stelle sul bordo) perché si leggono molto meglio delle cifre
@@ -146,6 +146,5 @@ sono piaciuti: "sono stupende le animazioni e anche la fisica e il suono".
 - Dettagli visivi non decisi qui, purché fedeli alla prova grafica.
 
 ## Domande aperte per l'utente
-- Facce delle monete come proposto sopra (impaginazione delle SVG + nostra luce): va bene?
 - Monete della puntata che si sommano (e tocco sull'importo per azzerare): va bene?
 - Tenere o togliere la pagina `prototipi/` a fine lavoro?
