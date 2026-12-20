@@ -8,6 +8,7 @@ import {
   handMovements,
   collectMovements,
   computeBalances,
+  rankPlayers,
   formatBalance,
 } from '../balances';
 
@@ -550,13 +551,32 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
       {showExitConfirm && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-[fade-in_0.2s_ease-out]">
-            <div className="p-6 text-center">
-              <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle size={24} />
-              </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">Abbandonare il tavolo?</h3>
-              <p className="text-gray-500 text-sm">
+            <div className="p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 text-center">Riepilogo della serata</h3>
+              <ol className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100 mb-4">
+                {rankPlayers(gameState.players, balances).map((p, i) => (
+                  <li key={p.id} className="flex items-center justify-between py-2 gap-3">
+                    <span className="flex items-center gap-3 min-w-0 text-gray-800 font-medium">
+                      <span className="text-gray-400 font-mono w-5 text-right flex-shrink-0">{i + 1}.</span>
+                      <span className="truncate">{p.name}</span>
+                    </span>
+                    <span className={`font-mono font-bold whitespace-nowrap ${balanceColor(balances[p.id] ?? 0)}`}>
+                      {formatBalance(balances[p.id] ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {!isApproximatelyZero(gameState.pot) && (
+                <p className="flex items-center justify-between text-sm font-medium text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 mb-4">
+                  <span>Ancora nel piatto</span>
+                  <span className="font-mono font-bold">€{gameState.pot.toFixed(2)}</span>
+                </p>
+              )}
+              <p className="flex items-start gap-2 text-gray-500 text-sm">
+                <AlertTriangle size={16} className="text-red-500 flex-shrink-0 mt-0.5" />
+                <span>
                 Se esci ora, il piatto corrente e lo storico della partita andranno persi irreversibilmente.
+                </span>
               </p>
             </div>
             <div className="flex border-t border-gray-100 bg-gray-50 p-2 gap-2">
