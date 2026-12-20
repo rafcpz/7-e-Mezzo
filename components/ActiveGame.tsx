@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, AlertTriangle, RotateCcw, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
-import { GameState, GameLog } from '../types';
+import { GameState, GameLog, Movement } from '../types';
+import {
+  toCurrency,
+  isApproximatelyZero,
+  anteMovements,
+  handMovements,
+  collectMovements,
+  computeBalances,
+  formatBalance,
+} from '../balances';
 
 interface ActiveGameProps {
   initialPlayers: string[];
@@ -29,10 +38,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
   const [selectedChallengerId, setSelectedChallengerId] = useState<string>('');
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Helper to handle currency math safely
-  const toCurrency = (val: number) => Math.round(val * 100) / 100;
-  const isApproximatelyZero = (val: number) => Math.abs(val) < 0.01;
 
   // Initialize first dealer
   useEffect(() => {
@@ -85,7 +90,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
     return '';
   };
 
-  const addLog = (message: string, type: GameLog['type'], amount?: number) => {
+  const addLog = (message: string, type: GameLog['type'], amount?: number, movements?: Movement[]) => {
     setGameState(prev => ({
       ...prev,
       logs: [{
@@ -93,7 +98,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
         timestamp: Date.now(),
         message,
         type,
-        amount
+        amount,
+        movements
       }, ...prev.logs]
     }));
   };
@@ -109,11 +115,20 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
     }));
     
     setSelectedChallengerId(firstChallengerId);
-    addLog(`Tutti pagano la puntata iniziale (€${gameState.ante.toFixed(2)})`, 'ante', totalAnte);
+    addLog(
+      `Tutti pagano la puntata iniziale (€${gameState.ante.toFixed(2)})`,
+      'ante',
+      totalAnte,
+      anteMovements(gameState.players.map(p => p.id), gameState.ante)
+    );
   };
 
   // Logic to switch dealer (used by Close Bank and Sbancato)
-  const performDealerSwitch = (reason: 'collect' | 'sbancato', finalPot: number, challengerName?: string) => {
+  const performDealerSwitch = (
+    reason: 'collect' | 'sbancato',
+    finalPot: number,
+    challenger?: { id: string; name: string }
+  ) => {
     const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentDealerId);
     const nextIdx = (currentIdx + 1) % gameState.players.length;
     const nextDealer = gameState.players[nextIdx];
@@ -122,11 +137,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
     // Create logs based on reason
     const newLogs: GameLog[] = [];
     
-    if (reason === 'sbancato') {
+    if (reason === 'sbancato' && challenger) {
       newLogs.push({
         id: crypto.randomUUID(),
         timestamp: Date.now(),
-        message: `SBANCATO! ${challengerName} svuota il piatto. Il turno passa a ${nextDealer.name}.`,
+        message: `SBANCATO! ${challenger.name} svuota il piatto. Il turno passa a ${nextDealer.name}.`,
         type: 'loss',
         amount: -finalPot // Shows the loss amount
       });
@@ -134,9 +149,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
        newLogs.push({
         id: crypto.randomUUID(),
         timestamp: Date.now() - 1,
-        message: `${challengerName} vince la mano contro il banco`,
+        message: `${challenger.name} vince la mano contro il banco`,
         type: 'loss',
-        amount: -finalPot
+        amount: -finalPot,
+        // Only this entry moves money: the SBANCATO entry above is informational
+        movements: handMovements(challenger.id, finalPot, 'player')
       });
     } else {
       newLogs.push({
@@ -144,7 +161,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
         timestamp: Date.now(),
         message: `Fine turno! ${currentDealer.name} incassa il piatto rimanente`,
         type: 'collect',
-        amount: finalPot
+        amount: finalPot,
+        movements: collectMovements(currentDealer.id, finalPot)
       });
     }
 
@@ -185,7 +203,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
       
       // SBANCATO Logic: Check if pot is effectively zero
       if (isApproximatelyZero(remainingPot)) {
-        performDealerSwitch('sbancato', amount, challenger.name);
+        performDealerSwitch('sbancato', amount, { id: challenger.id, name: challenger.name });
         return; 
       }
 
@@ -199,7 +217,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
             timestamp: Date.now(),
             message: `${challenger.name} vince la mano contro il banco`,
             type: 'loss',
-            amount: -amount
+            amount: -amount,
+            movements: handMovements(challenger.id, amount, 'player')
           }, ...prev.logs]
         }, challenger.id);
       });
@@ -216,7 +235,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
             timestamp: Date.now(),
             message: `${challenger.name} perde. Paga al piatto`,
             type: 'win',
-            amount: amount
+            amount: amount,
+            movements: handMovements(challenger.id, amount, 'dealer')
           }, ...prev.logs]
         }, challenger.id);
       });
@@ -268,6 +288,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
   };
 
   const dealer = getCurrentDealer();
+  const balances = computeBalances(gameState.players.map(p => p.id), gameState.logs);
+  const balanceColor = (value: number) =>
+    isApproximatelyZero(value) ? 'text-gray-500' : value > 0 ? 'text-green-600' : 'text-red-600';
   const isAllInDisabled = gameState.gameRound === 1;
   const hasError = !!errorMsg;
 
@@ -317,6 +340,26 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialPlayers, anteAmou
                   <p className="text-2xl font-bold text-gray-800">{dealer?.name}</p>
                 </div>
               </div>
+            </div>
+
+            {/* Players & Balances */}
+            <div className="bg-white rounded-xl shadow-lg p-5">
+              <h3 className="font-bold text-gray-700 mb-3">Giocatori</h3>
+              <ul className="divide-y divide-gray-100">
+                {gameState.players.map(p => (
+                  <li key={p.id} className="flex items-center justify-between py-2">
+                    <span className="flex items-center gap-2 text-gray-800 font-medium min-w-0">
+                      {p.id === gameState.currentDealerId && (
+                        <Crown size={16} className="text-yellow-500 flex-shrink-0" />
+                      )}
+                      <span className="truncate">{p.name}</span>
+                    </span>
+                    <span className={`font-mono font-bold whitespace-nowrap ${balanceColor(balances[p.id] ?? 0)}`}>
+                      {formatBalance(balances[p.id] ?? 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* Main Action Card */}
