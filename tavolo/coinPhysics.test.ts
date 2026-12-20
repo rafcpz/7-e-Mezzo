@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CoinWorld, toCoins, coinRadius, type Denom } from './coinPhysics';
+import { CoinWorld, toCoins, drawableCents, MAX_COINS, coinRadius, type Denom } from './coinPhysics';
 
 // Deterministic random numbers so the tests always see the same throws
 function seeded(seed = 1) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -55,5 +55,55 @@ describe('CoinWorld', () => {
     settle(w, 2);
     expect(w.coins).toHaveLength(0);
     expect(w.isIdle()).toBe(true);
+  });
+});
+
+describe('drawableCents and compact', () => {
+  const inside = (w: CoinWorld) => { for (const c of w.coins) expect(Math.hypot(c.x, c.y) + c.r).toBeLessThanOrEqual(.82 + 1e-9); };
+
+  it('drawableCents shows everything up to 40 coins', () => {
+    expect(drawableCents(130)).toBe(130);
+    expect(drawableCents(10000)).toBe(8000);
+  });
+
+  it('compact keeps the value with at most 40 coins', () => {
+    const w = new CoinWorld(seeded(3));
+    w.place(Array(60).fill(20) as Denom[]);
+    w.compact();
+    expect(w.pile().length).toBeLessThanOrEqual(MAX_COINS);
+    expect(w.pileCents()).toBe(1200);
+    settle(w, 8);
+    expect(w.isIdle()).toBe(true);
+    inside(w);
+  });
+
+  it('compact caps a pot beyond 80 €', () => {
+    const w = new CoinWorld(seeded(5));
+    w.place(Array(45).fill(200) as Denom[]);
+    w.compact();
+    expect(w.pile()).toHaveLength(40);
+    expect(w.pileCents()).toBe(8000);
+    settle(w, 8);
+    expect(w.isIdle()).toBe(true);
+    inside(w);
+  });
+
+  it('compact leaves a small pile alone', () => {
+    const w = new CoinWorld(seeded());
+    w.place([20, 20, 50]);
+    const before = [...w.coins];
+    w.compact();
+    expect(w.coins).toEqual(before);
+  });
+
+  it('compact never touches coins that are not at rest', () => {
+    const w = new CoinWorld(seeded(2));
+    w.place(Array(45).fill(20) as Denom[]);
+    w.throwIn(Array(5).fill(20) as Denom[], { x: 0, y: 2.4 });
+    const queued = w.coins.filter(c => c.state === 'queued');
+    w.compact();
+    for (const c of queued) expect(w.coins).toContain(c);
+    expect(w.coins.filter(c => c.state === 'rest').length).toBeLessThanOrEqual(MAX_COINS);
+    expect(w.pileCents()).toBe(1000);
   });
 });

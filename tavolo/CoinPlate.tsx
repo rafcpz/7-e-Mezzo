@@ -3,7 +3,7 @@
 // so a moving coin never re-renders a component. The loop sleeps when every coin is still.
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { CoinWorld, toCoins, type Coin, type Point } from './coinPhysics';
+import { CoinWorld, toCoins, drawableCents, type Coin, type Point } from './coinPhysics';
 import { drawCoin, paintCoins, type PlateGeom } from './coinArt';
 import { CoinSound } from './coinSound';
 
@@ -83,18 +83,19 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
     return {
       throwIn(cents, from) {
         const denoms = toCoins(cents);
-        if (reducedMotion()) { world.place(denoms); loop.wake(); return Promise.resolve(); }
+        if (reducedMotion()) { world.place(denoms); world.compact(); loop.wake(); return Promise.resolve(); }
         const before = new Set(world.coins);
         world.throwIn(denoms, toUnits(from));
         const thrown = world.coins.filter(c => !before.has(c));
-        return until(() => thrown.every(c => c.state === 'rest'));
+        return until(() => thrown.every(c => c.state === 'rest')).then(() => { world.compact(); loop.wake(); });
       },
-      takeOut: (cents, to) => send(world.takeFromPile(cents), to),
+      takeOut: (cents, to) => send(world.takeFromPile(Math.min(cents, world.pileCents())), to),
       clear: (to) => send(world.pile(), to),
       sync(cents) {
-        const diff = cents - world.pileCents();
+        const diff = drawableCents(cents) - world.pileCents();
         if (diff > 0) world.place(toCoins(diff));
         else if (diff < 0) world.remove(world.takeFromPile(-diff));
+        world.compact();
         loop.wake();
       },
     };
