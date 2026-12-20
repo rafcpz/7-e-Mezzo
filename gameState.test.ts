@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GameState, HistoryEntry } from './types';
-import { createGameState, pushHistory, undo, describeUndo } from './gameState';
+import { createGameState, pushHistory, undo, describeUndo, advanceGiro, nextChallengerId } from './gameState';
 
 let i = 0;
 const ids = () => `p${i++}`;
@@ -64,5 +64,18 @@ describe('gameState', () => {
     const s2 = withMove(withMove(s1, 0.2, 'B vince la mano contro il banco', -0.2), 0.2, 'Giro 2', undefined);
     expect(describeUndo(s2, s1)).toBe('Annullato: B vince la mano contro il banco −€0.20');
     expect(describeUndo(s0, s0)).toBe('Annullato');
+  });
+
+  describe('giro', () => {
+    const P = [{ id: 'A' }, { id: 'B' }, { id: 'C' }, { id: 'D' }];
+    it('marks a player as played', () => expect(advanceGiro([], 'B', 3)).toEqual({ played: ['B'], giroComplete: false }));
+    it('does not add a player twice', () => expect(advanceGiro(['B'], 'B', 3)).toEqual({ played: ['B'], giroComplete: false }));
+    it('completing the giro resets the list', () => expect(advanceGiro(['B', 'C'], 'D', 3)).toEqual({ played: [], giroComplete: true }));
+    it('two players: giro completes every hand', () => expect(advanceGiro([], 'B', 1)).toEqual({ played: [], giroComplete: true }));
+    it('first challenger is the one after the dealer', () => expect(nextChallengerId(P, 'B', [], null)).toBe('C'));
+    it('skips players who already played', () => expect(nextChallengerId(P, 'A', ['C'], 'B')).toBe('D'));
+    it('wraps around the table and skips the dealer', () => expect(nextChallengerId(P, 'A', ['B'], 'D')).toBe('C'));
+    it('next challenger after a completed giro', () => expect(nextChallengerId(P, 'A', [], 'D')).toBe('B'));
+    it('returns empty when everyone played', () => expect(nextChallengerId(P, 'A', ['B', 'C', 'D'], 'B')).toBe(''));
   });
 });

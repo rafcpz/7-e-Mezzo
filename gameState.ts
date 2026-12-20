@@ -53,3 +53,31 @@ export const describeUndo = (current: GameState, restored: GameState): string =>
     entry.amount === undefined ? '' : ` ${entry.amount < 0 ? '−' : '+'}€${Math.abs(entry.amount).toFixed(2)}`;
   return `Annullato: ${entry.message}${amount}`;
 };
+
+// One play per player per dealer giro. Returns the updated list of who played;
+// when everyone has played, the giro is complete and the list starts over.
+export const advanceGiro = (
+  played: string[],
+  playerId: string,
+  challengerCount: number,
+): { played: string[]; giroComplete: boolean } => {
+  const next = played.includes(playerId) ? played : [...played, playerId];
+  return next.length >= challengerCount ? { played: [], giroComplete: true } : { played: next, giroComplete: false };
+};
+
+// The next player in table order after `afterId` (after the dealer when null or unknown)
+// who is not the dealer and has not played in this giro; '' when there is none.
+export const nextChallengerId = (
+  players: { id: string }[],
+  dealerId: string | null,
+  played: string[],
+  afterId: string | null,
+): string => {
+  let start = afterId ? players.findIndex((p) => p.id === afterId) : -1;
+  if (start === -1) start = players.findIndex((p) => p.id === dealerId);
+  for (let i = 1; i <= players.length; i++) {
+    const candidate = players[(start + i) % players.length];
+    if (candidate.id !== dealerId && !played.includes(candidate.id)) return candidate.id;
+  }
+  return '';
+};
