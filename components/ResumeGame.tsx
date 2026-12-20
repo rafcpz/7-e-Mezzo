@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { PlayCircle, Crown, Users, Coins, Trash2 } from 'lucide-react';
 import { SavedGame } from '../types';
+import { formatEuro } from '../balances';
 
 interface ResumeGameProps {
   game: SavedGame;
@@ -29,7 +30,7 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
                 {players.length} giocatori
                 <span className="text-gray-300">·</span>
                 <Coins size={18} className="text-yellow-600" />
-                Piatto <span className="font-mono font-bold">€{pot.toFixed(2)}</span>
+                Piatto <span className="font-mono font-bold">{formatEuro(pot)}</span>
               </p>
               <p className="flex items-center gap-2 text-gray-700">
                 <Crown size={18} className="text-yellow-500" />

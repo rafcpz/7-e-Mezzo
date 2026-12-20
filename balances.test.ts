@@ -7,6 +7,8 @@ import {
   computeBalances,
   rankPlayers,
   formatBalance,
+  formatEuro,
+  parseAmount,
   validateAmount,
 } from './balances';
 
@@ -79,12 +81,31 @@ describe('balances', () => {
   });
 
   it('formatBalance', () => {
-    expect(formatBalance(1.4)).toBe('+€1.40');
-    expect(formatBalance(-0.6)).toBe('−€0.60');
-    expect(formatBalance(-0.001)).toBe('€0.00');
+    expect(formatBalance(1.4)).toBe('+1,40 €');
+    expect(formatBalance(-0.6)).toBe('−0,60 €');
+    expect(formatBalance(-0.001)).toBe('0,00 €');
+  });
+
+  it('formatEuro', () => {
+    expect(formatEuro(1.3)).toBe('1,30 €');
+    expect(formatEuro(0)).toBe('0,00 €');
+    expect(formatEuro(-0.6)).toBe('−0,60 €');
+    expect(formatBalance(0.004)).toBe('0,00 €');
+  });
+
+  it('parseAmount accepts a decimal comma', () => {
+    expect(parseAmount('0,30')).toBe(0.3);
+    expect(parseAmount(' 1.5 ')).toBe(1.5);
+    expect(parseAmount('')).toBeNaN();
   });
 
   describe('validateAmount', () => {
+    it('accepts a decimal comma with the same rules', () => {
+      expect(validateAmount('0,30')).toBeNull();
+      expect(validateAmount('0,305')).toBe('Massimo due decimali (centesimi)');
+      expect(validateAmount('1,2,3')).toBe('Importo non valido');
+      expect(validateAmount(',')).toBe('Importo non valido');
+    });
     it('accepts whole euros and cents', () => {
       for (const ok of ['0.20', '0.2', '1', '2.50', '10']) expect(validateAmount(ok)).toBeNull();
     });

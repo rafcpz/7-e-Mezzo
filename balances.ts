@@ -39,16 +39,26 @@ export const rankPlayers = <T extends { id: string }>(
   balances: Record<string, number>,
 ): T[] => [...players].sort((a, b) => (balances[b.id] ?? 0) - (balances[a.id] ?? 0));
 
-export const formatBalance = (value: number): string => {
-  if (isApproximatelyZero(value)) return '€0.00';
-  return `${value > 0 ? '+' : '−'}€${Math.abs(value).toFixed(2)}`;
+// Italian format: "1,30 €"; the minus is U+2212. Zero (to the cent) has no sign.
+export const formatEuro = (value: number): string => {
+  if (isApproximatelyZero(value)) return '0,00 €';
+  const rounded = toCurrency(value);
+  return `${rounded < 0 ? '−' : ''}${Math.abs(rounded).toFixed(2).replace('.', ',')} €`;
 };
+
+export const formatBalance = (value: number): string => {
+  const text = formatEuro(value);
+  return !isApproximatelyZero(value) && value > 0 ? `+${text}` : text;
+};
+
+// Accepts the decimal comma of the Italian keypad. NaN when empty or invalid.
+export const parseAmount = (raw: string): number => parseFloat(raw.trim().replace(',', '.'));
 
 // Real coins: amounts are non-negative with at most two decimals (cents).
 // Returns an Italian error message, or null when the input is acceptable
 // (an empty field counts as "not entered yet").
 export const validateAmount = (raw: string): string | null => {
-  const value = raw.trim();
+  const value = raw.trim().replace(',', '.');
   if (value === '') return null;
   if (value.startsWith('-')) return "L'importo non può essere negativo";
   if (!/^\d*\.?\d*$/.test(value) || value === '.') return 'Importo non valido';

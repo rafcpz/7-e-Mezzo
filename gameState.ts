@@ -1,5 +1,5 @@
 import { GameState, HistoryEntry } from './types';
-import { toCurrency } from './balances';
+import { toCurrency, formatBalance } from './balances';
 
 export const UNDO_LIMIT = 200;
 
@@ -50,7 +50,7 @@ export const describeUndo = (current: GameState, restored: GameState): string =>
   // The oldest entry the move added is the move itself (later ones are follow-ups like "Giro 2")
   const entry = current.logs[added - 1];
   const amount =
-    entry.amount === undefined ? '' : ` ${entry.amount < 0 ? '−' : '+'}€${Math.abs(entry.amount).toFixed(2)}`;
+    entry.amount === undefined ? '' : ` ${formatBalance(entry.amount)}`;
   return `Annullato: ${entry.message}${amount}`;
 };
 

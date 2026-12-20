@@ -149,7 +149,7 @@ describe('gameStore', () => {
     const earlier = store.getState().state;
     store.getState().playHand(ids[1], 0.5, 'dealer');
     const msg = store.getState().undo();
-    expect(msg).toBe('Annullato: Bruno perde. Paga al piatto +€0.50');
+    expect(msg).toBe('Annullato: Bruno perde. Paga al piatto +0,50 €');
     expect(store.getState().state).toEqual(earlier);
     expect(store.getState().history).toHaveLength(1);
   });
