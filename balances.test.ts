@@ -10,6 +10,7 @@ import {
   formatEuro,
   parseAmount,
   validateAmount,
+  formatAmountInput,
 } from './balances';
 
 let n = 0;
@@ -123,6 +124,15 @@ describe('balances', () => {
     it('rejects anything that is not a plain amount', () => {
       expect(validateAmount('1e-3')).toBe('Importo non valido');
       expect(validateAmount('abc')).toBe('Importo non valido');
+    });
+  });
+
+  describe('formatAmountInput', () => {
+    it('writes a bet field amount with the Italian comma, rounded to cents', () => {
+      expect(formatAmountInput(0.7)).toBe('0,70');
+      expect(formatAmountInput(1)).toBe('1,00');
+      expect(formatAmountInput(0.1 + 0.2)).toBe('0,30');
+      expect(formatAmountInput(1.1 + 0.2)).toBe('1,30');
     });
   });
 });
