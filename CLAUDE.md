@@ -23,14 +23,15 @@ A push to `main` triggers `.github/workflows/deploy.yml`, which builds the app a
 
 - `App.tsx` switches between two views (`GameView.SETUP` / `GameView.PLAY`, defined in `types.ts`). It holds the current `SavedGame` passed to the game view. The game is auto-saved to `localStorage` (`storage.ts`, key `7-e-mezzo:partita`, versioned `SavedGame`); confirming "Esci" deletes the save.
 - `components/GameSetup.tsx` handles the player list (add, edit, drag-to-reorder) and the ante. The list order becomes the dealer rotation order.
-- `components/ActiveGame.tsx` holds all the game rules in a single `GameState` object (`useState`), updated with functional `setGameState` calls:
-  - `startRound`: every player pays the ante into the pot, **dealer included**. This is the users' house rule (usually €0.20 each): don't "fix" it.
-  - `handleTransaction`: a challenger's hand against the dealer. If the dealer wins, the bet goes into the pot; if the challenger wins, the bet is taken out of the pot. If the pot reaches zero, the dealer is **sbancato** and `performDealerSwitch` passes the bank to the next player.
+- `gameStore.ts` holds all the game rules in a per-game Zustand vanilla store (`createGameStore`, created once per game in `ActiveGame` with `useState`). Its state is `state` (`GameState`) and `history`; the actions are `collectAntes`, `playHand`, `closeBank` and `undo`. Every change is auto-saved through a store subscription that calls `saveGame`:
+  - `collectAntes`: every player pays the ante into the pot, **dealer included**. This is the users' house rule (usually €0.20 each): don't "fix" it. Returns the first challenger to propose.
+  - `playHand`: a challenger's hand against the dealer. If the dealer wins, the bet goes into the pot; if the challenger wins, the bet is taken out of the pot (a win slightly above the pot is clamped to it). If the pot reaches zero, the dealer is **sbancato** and the bank passes to the next player. Returns the next challenger or an error.
   - `closeBank`: the dealer collects the remaining pot and the bank rotates.
-  - `updateRoundProgress`: tracks `playersPlayedThisRound`. Once every non-dealer has played, `gameRound` (the dealer's "giro") increments. The "Tutto" (bet the whole pot) option is disabled during the dealer's first giro.
+  - Round progress: tracks `playersPlayedThisRound`. Once every non-dealer has played, `gameRound` (the dealer's "giro") increments. The "Tutto" (bet the whole pot) option is disabled during the dealer's first giro.
   - Money is stored in euros as floats. Use the `toCurrency` (round to cents) and `isApproximatelyZero` (0.01 epsilon) helpers from `balances.ts` for money arithmetic and comparisons.
-  - Logs are prepended (newest first) to `gameState.logs`.
-  - Undo: every user move must call `recordMove()` once, after its validation guards and before changing any state. Undo snapshots (`gameState.ts`) omit `logs` and rely on logs only ever being prepended, never edited or removed.
+  - Logs are prepended (newest first) to `state.logs`.
+  - Undo: every user move records history once, after its validation guards and before changing any state, and `undo()` restores it. Undo snapshots (`gameState.ts`) omit `logs` and rely on logs only ever being prepended, never edited or removed.
+- `components/ActiveGame.tsx` keeps only interface state (selected challenger, bet text, error, toast, exit dialog). It reads the store with `useStore` and calls its actions; it holds no rules.
 - `balances.ts` holds the pure money logic. Each `GameLog` can carry `movements` (player id + signed amount), and player balances are always derived from the log with `computeBalances`, never stored separately. Every log entry that moves money must carry its movements (built with `anteMovements` / `handMovements` / `collectMovements`), and each euro must be counted once: a sbancato writes two entries, and only the "vince la mano" one carries the movement. Invariant: sum of balances + pot = 0. Amounts typed by the user (ante, bets) go through `validateAmount`: real coins only, so no negatives and at most two decimals.
 
 ## Styling

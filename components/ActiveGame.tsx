@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useStore } from 'zustand';
 import { ArrowRight, AlertTriangle, RotateCcw, Undo2, Check, Wallet, TrendingUp, TrendingDown, Crown, Coins, Hash } from 'lucide-react';
-import { GameState, GameLog, Movement, SavedGame, HistoryEntry } from '../types';
-import { pushHistory, undo, describeUndo, nextChallengerId, giroAfterHand } from '../gameState';
-import { saveGame } from '../storage';
+import { GameState, SavedGame } from '../types';
+import { nextChallengerId } from '../gameState';
+import { createGameStore } from '../gameStore';
 import {
   toCurrency,
   isApproximatelyZero,
-  anteMovements,
-  handMovements,
-  collectMovements,
   computeBalances,
   rankPlayers,
   formatBalance,
@@ -21,8 +19,10 @@ interface ActiveGameProps {
 }
 
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
-  const [gameState, setGameState] = useState<GameState>(initialGame.state);
-  const [history, setHistory] = useState<HistoryEntry[]>(initialGame.history);
+  // The rules, the undo history and the autosave live in the per-game store
+  const [store] = useState(() => createGameStore(initialGame));
+  const gameState = useStore(store, s => s.state);
+  const history = useStore(store, s => s.history);
   const [toast, setToast] = useState<string | null>(null);
 
   const [betAmount, setBetAmount] = useState<string>('');
@@ -35,11 +35,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Auto-save every change (game + undo history) on the device
-  useEffect(() => {
-    saveGame({ version: 1, state: gameState, history });
-  }, [gameState, history]);
-
   // Hide the undo message after a few seconds
   useEffect(() => {
     if (!toast) return;
@@ -47,18 +42,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Call once per user move, before changing any state, so the move can be undone
-  const recordMove = () => setHistory(h => pushHistory(h, gameState));
-
   const handleUndo = () => {
-    const r = undo(history, gameState);
-    if (!r) return;
-    setToast(describeUndo(gameState, r.state));
-    setGameState(r.state);
-    setHistory(r.history);
+    const message = store.getState().undo();
+    if (message === null) return;
+    setToast(message);
     setBetAmount('');
     setErrorMsg(null);
-    setSelectedChallengerId(proposeChallenger(r.state));
+    setSelectedChallengerId(proposeChallenger(store.getState().state));
   };
 
   const getCurrentDealer = () => gameState.players.find(p => p.id === gameState.currentDealerId);
@@ -84,202 +74,30 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     }
   };
 
-  const addLog = (message: string, type: GameLog['type'], amount?: number, movements?: Movement[]) => {
-    setGameState(prev => ({
-      ...prev,
-      logs: [{
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-        message,
-        type,
-        amount,
-        movements
-      }, ...prev.logs]
-    }));
-  };
-
   const startRound = () => {
-    recordMove();
-    const totalAnte = toCurrency(gameState.players.length * gameState.ante);
-    const firstChallengerId = nextChallengerId(gameState.players, gameState.currentDealerId, [], null);
-
-    setGameState(prev => ({
-      ...prev,
-      pot: toCurrency(prev.pot + totalAnte),
-      roundActive: true
-    }));
-    
+    const firstChallengerId = store.getState().collectAntes();
     setSelectedChallengerId(firstChallengerId);
-    addLog(
-      `Tutti pagano la puntata iniziale (€${gameState.ante.toFixed(2)})`,
-      'ante',
-      totalAnte,
-      anteMovements(gameState.players.map(p => p.id), gameState.ante)
-    );
-  };
-
-  // Logic to switch dealer (used by Close Bank and Sbancato)
-  const performDealerSwitch = (
-    reason: 'collect' | 'sbancato',
-    finalPot: number,
-    challenger?: { id: string; name: string }
-  ) => {
-    const currentIdx = gameState.players.findIndex(p => p.id === gameState.currentDealerId);
-    const nextIdx = (currentIdx + 1) % gameState.players.length;
-    const nextDealer = gameState.players[nextIdx];
-    const currentDealer = gameState.players[currentIdx];
-
-    // Create logs based on reason
-    const newLogs: GameLog[] = [];
-    
-    if (reason === 'sbancato' && challenger) {
-      newLogs.push({
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-        message: `SBANCATO! ${challenger.name} svuota il piatto. Il turno passa a ${nextDealer.name}.`,
-        type: 'loss',
-        amount: -finalPot // Shows the loss amount
-      });
-       // Prepend the specific hand result log as well
-       newLogs.push({
-        id: crypto.randomUUID(),
-        timestamp: Date.now() - 1,
-        message: `${challenger.name} vince la mano contro il banco`,
-        type: 'loss',
-        amount: -finalPot,
-        // Only this entry moves money: the SBANCATO entry above is informational
-        movements: handMovements(challenger.id, finalPot, 'player')
-      });
-    } else {
-      newLogs.push({
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-        message: `Fine turno! ${currentDealer.name} incassa il piatto rimanente`,
-        type: 'collect',
-        amount: finalPot,
-        movements: collectMovements(currentDealer.id, finalPot)
-      });
-    }
-
-    setGameState(prev => ({
-      ...prev,
-      pot: 0,
-      roundActive: false,
-      currentDealerId: nextDealer.id,
-      gameRound: 1, // Reset round for new dealer
-      playersPlayedThisRound: [],
-      players: prev.players.map(p => ({
-        ...p,
-        isDealer: p.id === nextDealer.id
-      })),
-      logs: [...newLogs, ...prev.logs]
-    }));
-
-    setSelectedChallengerId('');
-    setBetAmount('');
-    setErrorMsg(null);
   };
 
   const handleTransaction = (winner: 'player' | 'dealer') => {
-    // Cents only, so the pot and the balance movements use the same value
-    const amount = toCurrency(parseFloat(betAmount));
-    if (isNaN(amount) || amount <= 0) return;
-
-    // Safety check: Player cannot win more than pot (using epsilon for float safety)
-    if (winner === 'player' && (amount - gameState.pot) > 0.01) {
-      setErrorMsg("Impossibile pagare più del piatto disponibile.");
+    const result = store.getState().playHand(selectedChallengerId, parseFloat(betAmount), winner);
+    if (!result.ok) {
+      if (result.error) setErrorMsg(result.error);
       return;
     }
-
-    const challenger = gameState.players.find(p => p.id === selectedChallengerId);
-    if (!challenger) return;
-    // One play per player per giro
-    if (gameState.playersPlayedThisRound.includes(challenger.id)) return;
-    recordMove();
-
-    // The giro change and the next proposal come from this one calculation
-    const giro = giroAfterHand(
-      gameState.players,
-      gameState.currentDealerId,
-      gameState.playersPlayedThisRound,
-      challenger.id
-    );
-
-    if (winner === 'player') {
-      const remainingPot = toCurrency(gameState.pot - amount);
-      
-      // SBANCATO Logic: Check if pot is effectively zero
-      if (isApproximatelyZero(remainingPot)) {
-        performDealerSwitch('sbancato', amount, { id: challenger.id, name: challenger.name });
-        return; 
-      }
-
-      // Normal Player Win
-      setGameState(prev => {
-        return updateRoundProgress({
-          ...prev,
-          pot: remainingPot,
-          logs: [{
-            id: crypto.randomUUID(),
-            timestamp: Date.now(),
-            message: `${challenger.name} vince la mano contro il banco`,
-            type: 'loss',
-            amount: -amount,
-            movements: handMovements(challenger.id, amount, 'player')
-          }, ...prev.logs]
-        }, giro);
-      });
-
-    } else {
-      // Dealer wins
-      setGameState(prev => {
-        const updatedPot = toCurrency(prev.pot + amount);
-        return updateRoundProgress({
-          ...prev,
-          pot: updatedPot,
-          logs: [{
-            id: crypto.randomUUID(),
-            timestamp: Date.now(),
-            message: `${challenger.name} perde. Paga al piatto`,
-            type: 'win',
-            amount: amount,
-            movements: handMovements(challenger.id, amount, 'dealer')
-          }, ...prev.logs]
-        }, giro);
-      });
-    }
-    
-    // Auto-select next player
-    setSelectedChallengerId(giro.nextId);
+    // Auto-select next player ('' after a sbancato)
+    setSelectedChallengerId(result.nextChallengerId);
     setBetAmount('');
     setErrorMsg(null);
   };
 
-  // One play per player per giro: when everyone has played, the next giro starts
-  const updateRoundProgress = (
-    state: GameState,
-    { played, giroComplete }: { played: string[]; giroComplete: boolean }
-  ): GameState => {
-    if (!giroComplete) return { ...state, playersPlayedThisRound: played };
-
-    const newGameRound = state.gameRound + 1;
-    return {
-      ...state,
-      gameRound: newGameRound,
-      playersPlayedThisRound: played,
-      logs: [{
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-        message: `Tutti i giocatori hanno giocato. Inizia il Giro ${newGameRound} per questo mazziere.`,
-        type: 'info'
-      }, ...state.logs]
-    };
-  };
-
   const closeBank = () => {
-    if (!getCurrentDealer()) return;
-    recordMove();
-    performDealerSwitch('collect', gameState.pot);
+    const before = store.getState().state;
+    store.getState().closeBank();
+    if (store.getState().state === before) return;
+    setSelectedChallengerId('');
+    setBetAmount('');
+    setErrorMsg(null);
   };
 
   const dealer = getCurrentDealer();
