@@ -6,6 +6,7 @@ export default {
     "./index.html",
     "./components/**/*.{js,ts,jsx,tsx}",
     "./*.{js,ts,jsx,tsx}",
+    "./prototipi/**/*.{html,ts,tsx}",
   ],
   theme: {
     extend: {
