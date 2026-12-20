@@ -194,8 +194,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       <div className="grid place-items-center mt-2.5 mb-1">
         <CoinPlate ref={plateRef} sound={settings.sound} motion={settings.motion}>
           <div
-            className="absolute left-1/2 bottom-[11%] -translate-x-1/2 whitespace-nowrap font-display font-bold text-ink text-[clamp(32px,10vw,44px)] tracking-tight tabular-nums"
-            style={{ textShadow: '0 0 2px #fff, 0 0 10px #fff, 0 0 18px rgba(255,255,255,.9)' }}
+            className="absolute left-1/2 bottom-[11%] -translate-x-1/2 whitespace-nowrap rounded-full bg-porcelain/90 px-4 py-0.5 font-display font-bold text-ink text-[clamp(32px,10vw,44px)] tracking-tight tabular-nums shadow-[0_0_14px_8px_rgba(248,248,245,.85)]"
+            style={{ textShadow: '0 0 2px #fff, 0 0 10px #fff' }}
           >
             {formatEuro(gameState.pot)}
           </div>
@@ -226,7 +226,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       />
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[45] bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
           {toast}
         </div>
       )}
