@@ -66,3 +66,7 @@ export const validateAmount = (raw: string): string | null => {
   if (decimals.length > 2) return 'Massimo due decimali (centesimi)';
   return null;
 };
+
+// Amount for the bet field: rounded to cents, Italian comma, no symbol ("0,70")
+export const formatAmountInput = (value: number): string =>
+  toCurrency(value).toFixed(2).replace('.', ',');
