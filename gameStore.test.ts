@@ -70,6 +70,26 @@ describe('gameStore', () => {
     expect(store.getState().history).toBe(before.history);
   });
 
+  it('refuses an amount that rounds to zero', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    const before = store.getState();
+    expect(store.getState().playHand(ids[1], 0.004, 'dealer')).toEqual({ ok: false, error: null });
+    expect(store.getState().state).toBe(before.state);
+    expect(store.getState().history).toBe(before.history);
+  });
+
+  it('a win just above the pot is clamped to the pot', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    const r = store.getState().playHand(ids[1], 0.605, 'player');
+    const s = store.getState().state;
+    expect(r).toEqual({ ok: true, nextChallengerId: '' });
+    expect(s.pot).toBe(0);
+    expect(s.logs[1].movements).toEqual([{ playerId: ids[1], amount: 0.6 }]);
+    expect(zeroSum(store, ids)).toBe(true);
+  });
+
   it('refuses invalid amounts, unknown challengers and a challenger who already played', () => {
     const { store, ids } = setup();
     store.getState().collectAntes();

@@ -142,17 +142,18 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
 
     playHand: (challengerId, rawAmount, winner) => {
       const { state, history } = get();
-      if (!Number.isFinite(rawAmount) || rawAmount <= 0) return { ok: false, error: null };
-      if (winner === 'player' && rawAmount - state.pot > 0.01) {
+      // Cents only, so the pot and the balance movements use the same value
+      const rounded = Number.isFinite(rawAmount) ? toCurrency(rawAmount) : NaN;
+      if (!Number.isFinite(rounded) || rounded <= 0) return { ok: false, error: null };
+      if (winner === 'player' && toCurrency(rounded - state.pot) > 0.01) {
         return { ok: false, error: 'Impossibile pagare più del piatto disponibile.' };
       }
       const challenger = state.players.find((p) => p.id === challengerId);
       if (!challenger || state.playersPlayedThisRound.includes(challenger.id)) {
         return { ok: false, error: null };
       }
-
-      // Cents only, so the pot and the balance movements use the same value
-      const amount = toCurrency(rawAmount);
+      // A win within the tolerance above the pot is clamped to the pot
+      const amount = winner === 'player' ? Math.min(rounded, state.pot) : rounded;
       const nextHistory = pushHistory(history, state);
       // The giro change and the next proposal come from this one calculation
       const giro = giroAfterHand(state.players, state.currentDealerId, state.playersPlayedThisRound, challenger.id);
