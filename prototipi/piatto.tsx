@@ -3,7 +3,7 @@
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../index.css';
-import CoinPlate, { type CoinPlateHandle } from './CoinPlate';
+import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from './CoinPlate';
 
 const PLAYERS = ['Marco', 'Luca', 'Giulia', 'Andrea'];
 const BETS = [10, 20, 50, 100, 200];
@@ -16,6 +16,8 @@ function Prova() {
   const [who, setWho] = useState(1);
   const [sound, setSound] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [fullMotion, setFullMotion] = useState(false);
+  const reduced = systemReducesMotion() && !fullMotion;
 
   const run = async (change: number, move: () => Promise<void>) => {
     setBusy(true); setPot(p => p + change);
@@ -37,7 +39,15 @@ function Prova() {
         <button className="underline" onClick={() => setSound(s => !s)}>{sound ? 'Suono attivo' : 'Suono spento'}</button>
       </div>
 
-      <CoinPlate ref={plate} sound={sound}>
+      {reduced && (
+        <div className="w-full max-w-md rounded-xl bg-black/30 p-3 text-sm text-emerald-50">
+          Il sistema chiede animazioni ridotte, quindi le monete compaiono già nel piatto senza volare.
+          Su Windows: Impostazioni, Accessibilità, Effetti visivi, Effetti animazione.
+          <button className="block mt-2 underline font-semibold" onClick={() => setFullMotion(true)}>Mostra le animazioni comunque</button>
+        </div>
+      )}
+
+      <CoinPlate ref={plate} sound={sound} motion={fullMotion ? 'full' : 'auto'}>
         <div className="absolute left-1/2 bottom-[11%] -translate-x-1/2 text-4xl font-bold text-[#1A2620] whitespace-nowrap"
           style={{ fontFamily: "'Bodoni Moda', serif", textShadow: '0 0 2px #fff, 0 0 10px #fff, 0 0 18px #fff' }}>
           {eur(pot)}

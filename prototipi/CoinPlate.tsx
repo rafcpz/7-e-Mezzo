@@ -21,13 +21,15 @@ export interface CoinPlateHandle {
 interface Props {
   ref?: Ref<CoinPlateHandle>;
   sound?: boolean;
+  /** 'auto' follows the system's reduced-motion setting; 'full' animates anyway. */
+  motion?: 'auto' | 'full';
   size?: string;            // CSS width of the plate
   children?: ReactNode;     // drawn above the coins, e.g. the pot amount
 }
 
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function CoinPlate({ ref, sound = true, size = 'min(74vw, 300px)', children }: Props) {
+export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', children }: Props) {
   const plateRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const world = useRef(new CoinWorld()).current;
@@ -35,6 +37,8 @@ export default function CoinPlate({ ref, sound = true, size = 'min(74vw, 300px)'
   const loop = useRef<{ wake: () => void; waiters: { done: () => boolean; resolve: () => void }[] }>({ wake: () => {}, waiters: [] }).current;
 
   audio.enabled = sound;
+  const motionRef = useRef(motion); motionRef.current = motion;
+  const reducedMotion = () => motionRef.current === 'auto' && systemReducesMotion();
 
   useEffect(() => {
     const canvas = canvasRef.current!, g = canvas.getContext('2d')!;
