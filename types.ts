@@ -34,3 +34,16 @@ export enum GameView {
   SETUP = 'SETUP',
   PLAY = 'PLAY'
 }
+// One undo step: the state before a move, without the logs (logs are only ever
+// prepended, so the first `logCount` of them can be recovered from the current state).
+export interface HistoryEntry {
+  state: Omit<GameState, 'logs'>;
+  logCount: number;
+}
+
+// What is saved on the device: the current game plus its undo history.
+export interface SavedGame {
+  version: 1;
+  state: GameState;
+  history: HistoryEntry[];
+}
