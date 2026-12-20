@@ -10,15 +10,20 @@ const METAL: Record<Metal, { hi: string; base: string; lo: string; edge: string 
   brass:  { hi: '#FAEBB0', base: '#D5B24F', lo: '#97752A', edge: '#7A5C1C' },
 };
 // 1 € has a silver centre in a gold ring; 2 € the other way round.
-const LOOK: Record<Denom, { outer: Metal; inner?: Metal; num: string; unit: string[] }> = {
-  200: { outer: 'nickel', inner: 'brass', num: '2', unit: ['EURO'] },
-  100: { outer: 'brass', inner: 'nickel', num: '1', unit: ['EURO'] },
-  50: { outer: 'nordic', num: '50', unit: ['EURO', 'CENT'] },
-  20: { outer: 'nordic', num: '20', unit: ['EURO', 'CENT'] },
-  10: { outer: 'nordic', num: '10', unit: ['EURO', 'CENT'] },
-  5: { outer: 'copper', num: '5', unit: ['EURO', 'CENT'] },
-  2: { outer: 'copper', num: '2', unit: ['EURO', 'CENT'] },
-  1: { outer: 'copper', num: '1', unit: ['EURO', 'CENT'] },
+const LOOK: Record<Denom, { outer: Metal; inner?: Metal; num: string; unit: string }> = {
+  200: { outer: 'nickel', inner: 'brass', num: '2', unit: 'EURO' },
+  100: { outer: 'brass', inner: 'nickel', num: '1', unit: 'EURO' },
+  50: { outer: 'nordic', num: '50', unit: 'CENT' },
+  20: { outer: 'nordic', num: '20', unit: 'CENT' },
+  10: { outer: 'nordic', num: '10', unit: 'CENT' },
+  5: { outer: 'copper', num: '5', unit: 'CENT' },
+  2: { outer: 'copper', num: '2', unit: 'CENT' },
+  1: { outer: 'copper', num: '1', unit: 'CENT' },
+};
+
+// Dark text colour of the common face, per denomination's metal (from the reference EuroCoin)
+const INK: Record<Denom, string> = {
+  200: '#4A3B09', 100: '#323F4B', 50: '#4D3B06', 20: '#4D3B06', 10: '#4D3B06', 5: '#3D1907', 2: '#3D1907', 1: '#3D1907',
 };
 
 const SP = 200, SR = SP / 2 - 4;   // sprite size, and the coin's radius inside it
@@ -43,7 +48,7 @@ function relief(g: CanvasRenderingContext2D, paint: (mg: CanvasRenderingContext2
 }
 function metalDisc(g: CanvasRenderingContext2D, r: number, m: Metal) {
   const M = METAL[m], c = SP / 2, grad = g.createRadialGradient(c, c, r * .1, c, c, r);
-  grad.addColorStop(0, M.base); grad.addColorStop(.7, M.base); grad.addColorStop(.93, M.lo); grad.addColorStop(1, M.hi);
+  grad.addColorStop(0, M.base); grad.addColorStop(.7, M.base); grad.addColorStop(.93, M.lo); grad.addColorStop(1, M.lo);
   g.fillStyle = grad; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill();
   if ('createConicGradient' in g) {         // brushed-metal sheen that turns with the coin
     const cg = g.createConicGradient(Math.random() * 6, c, c);
@@ -52,25 +57,47 @@ function metalDisc(g: CanvasRenderingContext2D, r: number, m: Metal) {
   }
 }
 function paintCoin(d: Denom, side: 'front' | 'back') {
-  const s = LOOK[d], cv = canvas(SP), g = ctx2d(cv), c = SP / 2, R = SR, big = d >= 100;
+  const s = LOOK[d], cv = canvas(SP), g = ctx2d(cv), c = SP / 2, R = SR;
   metalDisc(g, R, s.outer);
   if (s.inner) { metalDisc(g, R * .66, s.inner); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(c, c, R * .66, 0, 7); g.stroke(); }
-  relief(g, mg => { mg.lineWidth = R * .07; mg.beginPath(); mg.arc(c, c, R * .93, 0, 7); mg.stroke(); });
-  relief(g, mg => {
-    mg.textBaseline = 'middle'; mg.textAlign = 'center';
-    if (side === 'front') {                  // common side: value, unit, twelve stars on the right
-      mg.font = `700 ${s.num.length > 1 ? R * .62 : R * .78}px Figtree, system-ui, sans-serif`;
-      mg.fillText(s.num, big ? c - R * .12 : c - R * .22, c + R * .02);
-      mg.font = `700 ${R * .15}px Figtree, system-ui, sans-serif`;
-      s.unit.forEach((u, i) => mg.fillText(u, big ? c + R * .34 : c + R * .42, c + (i - (s.unit.length - 1) / 2) * R * .19));
-      for (let i = 0; i < 12; i++) { const a = -Math.PI * .38 + i * (Math.PI * .76 / 11); star(mg, c + Math.cos(a) * R * .79, c + Math.sin(a) * R * .79, R * .055); }
-    } else {                                 // Italian national side: ring of stars, RI monogram, year
+  // Rim: the metal's own colour, a darker band with a dark inner edge, no white
+  g.strokeStyle = METAL[s.outer].lo; g.globalAlpha = .55; g.lineWidth = R * .08; g.beginPath(); g.arc(c, c, R * .955, 0, 7); g.stroke(); g.globalAlpha = 1;
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = Math.max(1.2, R * .02); g.beginPath(); g.arc(c, c, R * .915, 0, 7); g.stroke();
+  if (side === 'front') {
+    // Common side, laid out like the reference EuroCoin (0-100 box, radius 48), flat dark ink, no relief
+    const k = R / 48, X = (x: number) => c + (x - 50) * k, Y = (y: number) => c + (y - 50) * k, ink = INK[d];
+    const FONT = 'Figtree, system-ui, sans-serif';
+    g.fillStyle = ink; g.globalAlpha = .75;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * 30 - 90) * Math.PI / 180, sx = 50 + 41.5 * Math.cos(a), sy = 50 + 41.5 * Math.sin(a);
+      if (sx < 24 && sy > 28 && sy < 72) continue;
+      star(g, X(sx), Y(sy), 2.3 * k);
+    }
+    g.globalAlpha = .22; g.strokeStyle = ink; g.lineWidth = k;
+    for (const [x, y0, y1] of [[63, 22, 78], [68, 19, 81], [73, 22, 78]]) { g.beginPath(); g.moveTo(X(x), Y(y0)); g.lineTo(X(x), Y(y1)); g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = ink; g.textBaseline = 'alphabetic';
+    // Numeral: left edge at svg x 23 (one digit) or 19 (two), size 42 / fitted so its right edge stays left of x 56
+    // (the three lines start at 63 and the unit word's left edge is about 59), so it can never touch the unit.
+    g.textAlign = 'left';
+    const left = s.num.length > 1 ? 19 : 23, maxRight = 56;
+    let size = (s.num.length > 1 ? 34 : 42) * k;
+    g.font = `800 ${size}px ${FONT}`;
+    const w = g.measureText(s.num).width, room = (maxRight - left) * k;
+    if (w > room) { size *= room / w; g.font = `800 ${size}px ${FONT}`; }
+    g.fillText(s.num, X(left), Y(62));
+    g.textAlign = 'center'; g.font = `800 ${8.5 * k}px ${FONT}`;
+    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${.5 * k}px`;
+    g.fillText(s.unit, X(71), Y(53));
+    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+  } else {
+    relief(g, mg => {                        // Italian national side: ring of stars, RI monogram, year
+      mg.textBaseline = 'middle'; mg.textAlign = 'center';
       for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; star(mg, c + Math.cos(a) * R * .79, c + Math.sin(a) * R * .79, R * .055); }
       mg.lineWidth = R * .03; mg.beginPath(); mg.arc(c, c, R * .58, 0, 7); mg.stroke();
       mg.font = `600 ${R * .36}px 'Bodoni Moda', serif`; mg.fillText('RI', c, c - R * .04);
       mg.font = `700 ${R * .13}px Figtree, system-ui, sans-serif`; mg.fillText('2002', c, c + R * .34);
-    }
-  });
+    });
+  }
   const img = g.getImageData(0, 0, SP, SP), px = img.data;   // fine grain
   for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { const n = (Math.random() - .5) * 16; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
   g.putImageData(img, 0, 0);
