@@ -33,6 +33,32 @@ export const computeBalances = (playerIds: string[], logs: GameLog[]): Record<st
   return balances;
 };
 
+/**
+ * The pot after each log entry (keyed by log id), replayed oldest→newest from the movements:
+ * antes and lost bets pay in, a player's win pays out, a collect empties it. Entries without
+ * movements (info, the SBANCATO banner) keep the pot of the entry before them.
+ */
+export const potAfterLogs = (logs: GameLog[]): Map<string, number> => {
+  const pots = new Map<string, number>();
+  let pot = 0;
+  for (const log of [...logs].reverse()) {
+    if (log.type === 'collect') {
+      pot = 0;
+    } else {
+      for (const m of log.movements ?? []) {
+        if (!Number.isFinite(m.amount)) continue;
+        if (log.type === 'loss') {
+          if (m.amount > 0) pot = toCurrency(pot - m.amount);
+        } else if (m.amount < 0) {
+          pot = toCurrency(pot - m.amount);
+        }
+      }
+    }
+    pots.set(log.id, pot);
+  }
+  return pots;
+};
+
 // Sorted by balance, highest first; Array.prototype.sort is stable, so ties keep rotation order.
 export const rankPlayers = <T extends { id: string }>(
   players: T[],

@@ -143,6 +143,8 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
 
     playHand: (challengerId, rawAmount, winner) => {
       const { state, history } = get();
+      // Only an active round has a challenger, and the dealer never plays against the bank
+      if (!state.roundActive || challengerId === state.currentDealerId) return { ok: false, error: null };
       // Cents only, so the pot and the balance movements use the same value
       const rounded = Number.isFinite(rawAmount) ? toCurrency(rawAmount) : NaN;
       if (!Number.isFinite(rounded) || rounded <= 0) return { ok: false, error: null };

@@ -1,18 +1,17 @@
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Crown } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro, isApproximatelyZero } from '../balances';
 
 export const balanceTone = (value: number): string =>
   isApproximatelyZero(value) ? 'text-[#CFE5D6]' : value > 0 ? 'text-win' : 'text-loss';
 
-/** Scrolls a player's card into view when it sits outside the strip (before coins fly to it). */
+/** Scrolls a player's card into view when it sits outside the visible area (before coins fly to it). */
 export async function revealCard(el: Element | null | undefined, reduced: boolean): Promise<void> {
   try {
-    const strip = el?.parentElement;
-    if (!el || !strip) return;
-    const box = strip.getBoundingClientRect(), b = el.getBoundingClientRect();
-    if (b.left >= box.left && b.right <= box.right) return;
+    if (!el) return;
+    const b = el.getBoundingClientRect();
+    if (b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight && b.right <= innerWidth) return;
     el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
     await new Promise<void>(r => setTimeout(r, reduced ? 0 : 320));
   } catch {
@@ -62,22 +61,25 @@ interface Props {
 }
 
 export const PlayerStrip: React.FC<Props> = ({ players, dealerId, balances, played, cardRef }) => (
-  <div className="flex gap-2 overflow-x-auto px-0.5 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  <div className="player-strip grid grid-cols-[repeat(auto-fit,minmax(70px,1fr))] gap-2 px-0.5 pt-2.5 pb-1">
     {players.map(p => {
       const balance = balances[p.id] ?? 0;
       return (
         <div
           key={p.id}
           ref={el => cardRef(p.id, el)}
-          className={`shrink-0 min-w-[84px] flex flex-col gap-0.5 rounded-xl bg-black/20 px-3 py-1.5 ${
+          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl bg-black/20 px-2 py-1.5 ${
             p.id === dealerId ? 'shadow-[inset_0_0_0_1.5px_#C9A445]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
           }`}
         >
-          <span className="font-display text-[17px] text-white truncate max-w-[120px]">{p.name}</span>
-          <span className={`text-[13px] tabular-nums flex items-center gap-1 ${balanceTone(balance)}`}>
-            {formatBalance(balance)}
-            {played.includes(p.id) && <Check size={13} className="text-win" aria-label="già giocato in questo giro" />}
+          <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
+            <span className="font-display text-[15px] leading-tight text-white truncate">{p.name}</span>
+            {p.id === dealerId && <Crown size={12} className="text-gold shrink-0" aria-label="Mazziere (banco)" />}
           </span>
+          <span className={`text-xs tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>
+          {played.includes(p.id) && (
+            <Check size={12} className="text-win absolute right-1.5 top-1.5" aria-label="già giocato in questo giro" />
+          )}
         </div>
       );
     })}

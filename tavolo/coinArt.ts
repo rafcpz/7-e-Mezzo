@@ -1,6 +1,6 @@
-// Coin artwork painted once per denomination and side on offscreen canvases,
-// then drawn every frame with the coin's position, turn, tilt and shadow.
-import { DENOMS, wobbleTilt, type Coin, type Denom } from './coinPhysics';
+// Coin and banknote artwork painted once per denomination and side on offscreen canvases,
+// then drawn every frame with the piece's position, turn, tilt and shadow.
+import { DENOMS, NOTE_MM, isNote, wobbleTilt, type Coin, type CoinDenom, type Denom, type NoteDenom } from './coinPhysics';
 
 type Metal = 'nordic' | 'copper' | 'nickel' | 'brass';
 const METAL: Record<Metal, { hi: string; base: string; lo: string; edge: string }> = {
@@ -10,7 +10,7 @@ const METAL: Record<Metal, { hi: string; base: string; lo: string; edge: string 
   brass:  { hi: '#FAEBB0', base: '#D5B24F', lo: '#97752A', edge: '#7A5C1C' },
 };
 // 1 € has a silver centre in a gold ring; 2 € the other way round.
-const LOOK: Record<Denom, { outer: Metal; inner?: Metal; num: string; unit: string }> = {
+const LOOK: Record<CoinDenom, { outer: Metal; inner?: Metal; num: string; unit: string }> = {
   200: { outer: 'nickel', inner: 'brass', num: '2', unit: 'EURO' },
   100: { outer: 'brass', inner: 'nickel', num: '1', unit: 'EURO' },
   50: { outer: 'nordic', num: '50', unit: 'CENT' },
@@ -22,16 +22,32 @@ const LOOK: Record<Denom, { outer: Metal; inner?: Metal; num: string; unit: stri
 };
 
 // Dark text colour of the common face, per denomination's metal (from the reference EuroCoin)
-const INK: Record<Denom, string> = {
+const INK: Record<CoinDenom, string> = {
   200: '#4A3B09', 100: '#323F4B', 50: '#4D3B06', 20: '#4D3B06', 10: '#4D3B06', 5: '#3D1907', 2: '#3D1907', 1: '#3D1907',
 };
 
-const SP = 200, SR = SP / 2 - 4;   // sprite size, and the coin's radius inside it
-type Sprites = Record<Denom, { front: HTMLCanvasElement; back: HTMLCanvasElement }>;
+// Banknote colours: the real 5 € is grey-blue, the 10 € rose-red.
+type NoteStyle = { base: string; hi: string; lo: string; ink: string; accent: string };
+const NOTE_LOOK: Record<NoteDenom, NoteStyle> = {
+  1000: { base: '#D9A0A4', hi: '#F3D2D3', lo: '#B2747A', ink: '#6B2E35', accent: '#EBCB74' },
+  500: { base: '#A9B8BE', hi: '#DCE5E8', lo: '#7E9099', ink: '#2F434D', accent: '#E3CE86' },
+};
+const NW = 320;   // banknote sprite width in px (height follows the real note's aspect ratio)
+
+const SP = 200, SR = SP / 2 - 4;   // coin sprite size, and the coin's radius inside it
+type Sprite = { front: HTMLCanvasElement; back: HTMLCanvasElement; w: number; h: number };
+type Sprites = Record<Denom, Sprite>;
 let sprites: Sprites | null = null, rig: HTMLCanvasElement, shadow: HTMLCanvasElement;
 
-function canvas(w: number) { const c = document.createElement('canvas'); c.width = c.height = w; return c; }
+function canvas(w: number, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function ctx2d(c: HTMLCanvasElement) { return c.getContext('2d')!; }
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+}
 
 function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath();
@@ -56,7 +72,7 @@ function metalDisc(g: CanvasRenderingContext2D, r: number, m: Metal) {
     g.save(); g.globalCompositeOperation = 'soft-light'; g.fillStyle = cg; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); g.restore();
   }
 }
-function paintCoin(d: Denom, side: 'front' | 'back') {
+function paintCoin(d: CoinDenom, side: 'front' | 'back') {
   const s = LOOK[d], cv = canvas(SP), g = ctx2d(cv), c = SP / 2, R = SR;
   metalDisc(g, R, s.outer);
   if (s.inner) { metalDisc(g, R * .66, s.inner); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(c, c, R * .66, 0, 7); g.stroke(); }
@@ -103,6 +119,71 @@ function paintCoin(d: Denom, side: 'front' | 'back') {
   g.putImageData(img, 0, 0);
   return cv;
 }
+const noteSpriteSize = (d: NoteDenom) => ({ w: NW, h: Math.round(NW * NOTE_MM[d].h / NOTE_MM[d].w) });
+
+// A banknote: rounded paper rectangle, soft guilloche waves, an arch window / bridge and the numeral.
+// 5 € and 10 € follow the real notes' colours (grey-blue and rose-red), painted in the same flat style as the coins.
+function paintNote(d: NoteDenom, side: 'front' | 'back') {
+  const st = NOTE_LOOK[d], { w, h } = noteSpriteSize(d);
+  const cv = canvas(w, h), g = ctx2d(cv), pad = 3, r = 10;
+  const FONT = 'Figtree, system-ui, sans-serif';
+  const spacing = (px: number) => { if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`; };
+  g.save(); roundRect(g, pad, pad, w - pad * 2, h - pad * 2, r); g.clip();
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, st.hi); bg.addColorStop(.45, st.base); bg.addColorStop(1, st.lo);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  // fine wavy lines, like the printed guilloche of a real note
+  g.strokeStyle = st.ink; g.globalAlpha = .10; g.lineWidth = 1.4;
+  for (let i = 0; i < 6; i++) {
+    g.beginPath();
+    for (let x = 0; x <= w; x += 8) { const y = h * (.22 + i * .115) + Math.sin(x * .05 + i * 1.3) * 6; if (x) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.stroke();
+  }
+  g.globalAlpha = .35; g.lineWidth = 2; roundRect(g, pad + 5, pad + 5, w - pad * 2 - 10, h - pad * 2 - 10, r - 4); g.stroke();
+  g.globalAlpha = 1; g.fillStyle = st.ink; g.strokeStyle = st.ink;
+  if (side === 'front') {
+    // numeral and unit on the left, stars above, an arch window on the right
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = `800 ${h * (d === 1000 ? .42 : .5)}px ${FONT}`;
+    g.fillText(d === 1000 ? '10' : '5', w * .085, h * .70);
+    g.font = `800 ${h * .115}px ${FONT}`; spacing(h * .015);
+    g.fillText('EURO', w * .09, h * .84); spacing(0);
+    g.globalAlpha = .8;
+    for (let i = 0; i < 6; i++) star(g, w * .13 + i * w * .045, h * .15, h * .035);
+    g.globalAlpha = 1;
+    const ax = w * .62, aw = w * .22, ab = h * .80, at = h * .22, ar = aw / 2;
+    g.fillStyle = st.accent; g.globalAlpha = .8;
+    g.beginPath(); g.moveTo(ax, ab); g.lineTo(ax, at + ar); g.arc(ax + ar, at + ar, ar, Math.PI, 0); g.lineTo(ax + aw, ab); g.closePath(); g.fill();
+    g.globalAlpha = .75; g.lineWidth = 2.5; g.stroke();
+    g.lineWidth = 1.3; g.globalAlpha = .5;
+    g.beginPath(); g.moveTo(ax + aw * .33, ab); g.lineTo(ax + aw * .33, at + ar); g.arc(ax + ar, at + ar, ar * .34, Math.PI, 0); g.lineTo(ax + aw * .67, ab); g.stroke();
+    g.beginPath(); g.moveTo(ax + aw / 2, at + ar * 1.1); g.lineTo(ax + aw / 2, ab); g.stroke();
+  } else {
+    // back: a two-arch bridge under a ring of stars
+    g.fillStyle = st.accent; g.globalAlpha = .82;
+    const bw = w * .46, bx = (w - bw) / 2, by = h * .68, bh = h * .34, ar = bw / 4, spring = by - bh * .35;
+    g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, spring);
+    g.arc(bx + ar, spring, ar, Math.PI, 0); g.lineTo(bx + ar * 2, spring);
+    g.arc(bx + ar * 3, spring, ar, Math.PI, 0); g.lineTo(bx + bw, by); g.closePath(); g.fill();
+    g.globalAlpha = .78; g.lineWidth = 2.5; g.stroke();
+    g.lineWidth = 1.4; g.globalAlpha = .55;
+    g.beginPath(); g.moveTo(bx - w * .05, by); g.lineTo(bx + bw + w * .05, by); g.stroke();
+    g.beginPath(); g.moveTo(bx + ar * 2, spring); g.lineTo(bx + ar * 2, by); g.stroke();
+    g.globalAlpha = .75;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; star(g, w / 2 + Math.cos(a) * w * .17, h * .2 + Math.sin(a) * h * .11, h * .03); }
+    g.globalAlpha = 1; g.fillStyle = st.ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.font = `800 ${h * .1}px ${FONT}`; spacing(h * .012);
+    g.fillText('EURO', w / 2, h * .93); spacing(0);
+  }
+  g.restore();
+  // paper edge and grain
+  g.strokeStyle = 'rgba(0,0,0,.32)'; g.lineWidth = 2; roundRect(g, pad, pad, w - pad * 2, h - pad * 2, r); g.stroke();
+  const img = g.getImageData(0, 0, w, h), px = img.data;
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3]) { const n = (Math.random() - .5) * 10; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+  g.putImageData(img, 0, 0);
+  return cv;
+}
+
 // Light that stays put while the coin turns: lamp highlight top left, rim lit on one side
 function paintRig() {
   const cv = canvas(SP), g = ctx2d(cv), c = SP / 2, R = SR;
@@ -118,46 +199,141 @@ function paintRig() {
   g.strokeStyle = rim; g.lineWidth = R * .08; g.beginPath(); g.arc(c, c, R * .96, 0, 7); g.stroke();
   return cv;
 }
+// Soft round shadow: a smooth falloff from the centre so there is no hard rim around a coin
 function paintShadow() {
   const cv = canvas(64), g = ctx2d(cv), sh = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  sh.addColorStop(0, 'rgba(0,0,0,.9)'); sh.addColorStop(.55, 'rgba(0,0,0,.6)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  sh.addColorStop(0, 'rgba(0,0,0,.85)'); sh.addColorStop(.35, 'rgba(0,0,0,.62)'); sh.addColorStop(.6, 'rgba(0,0,0,.34)');
+  sh.addColorStop(.82, 'rgba(0,0,0,.10)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = sh; g.fillRect(0, 0, 64, 64); return cv;
 }
 
-/** Paints every coin once the fonts are in (or after 1.5 s without them). */
-export async function paintCoins() {
-  if (sprites) return;
+// Blur margin around a banknote's shadow sprite, in sprite pixels
+const NOTE_SHADOW_PAD = 26;
+let noteShadows: Record<NoteDenom, HTMLCanvasElement> | null = null;
+
+// Soft rounded-rectangle shadow matching a banknote's shape: stacked growing rounded rects, so no ctx.filter is needed
+function paintNoteShadow(d: NoteDenom) {
+  const { w, h } = noteSpriteSize(d), pad = NOTE_SHADOW_PAD, passes = 14;
+  const cv = canvas(w + pad * 2, h + pad * 2), g = ctx2d(cv);
+  g.fillStyle = '#000'; g.globalAlpha = .05;
+  for (let i = 0; i < passes; i++) {
+    const grow = (i / (passes - 1)) * pad;
+    roundRect(g, pad - grow, pad - grow, w + grow * 2, h + grow * 2, 10 + grow * .55);
+    g.fill();
+  }
+  return cv;
+}
+
+let painting: Promise<void> | null = null;
+
+async function paintAll() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    Promise.all([document.fonts.load('700 40px Figtree'), document.fonts.load("600 40px 'Bodoni Moda'")]).catch(() => {}),
-    new Promise(r => setTimeout(r, 1500)),
+    Promise.all([
+      document.fonts.load('700 40px Figtree'),
+      document.fonts.load('800 40px Figtree'),   // the coin numeral and unit word
+      document.fonts.load("600 40px 'Bodoni Moda'"),
+    ]).catch(() => {}),
+    new Promise<void>(r => { timer = setTimeout(r, 1500); }),
   ]);
+  clearTimeout(timer);                         // fonts won: no dangling timer
   const all = {} as Sprites;
-  for (const d of DENOMS) all[d] = { front: paintCoin(d, 'front'), back: paintCoin(d, 'back') };
-  rig = paintRig(); shadow = paintShadow(); sprites = all;
+  for (const d of DENOMS) {
+    if (isNote(d)) {
+      const { w, h } = noteSpriteSize(d);
+      all[d] = { front: paintNote(d, 'front'), back: paintNote(d, 'back'), w, h };
+    } else {
+      all[d] = { front: paintCoin(d, 'front'), back: paintCoin(d, 'back'), w: SP, h: SP };
+    }
+  }
+  rig = paintRig(); shadow = paintShadow();
+  noteShadows = { 1000: paintNoteShadow(1000), 500: paintNoteShadow(500) };
+  sprites = all;
+}
+
+/** Paints every coin and banknote once the fonts are in (or after 1.5 s without them). Concurrent callers await the same painting. */
+export function paintCoins(): Promise<void> {
+  if (sprites) return Promise.resolve();
+  return (painting ??= paintAll().finally(() => { painting = null; }));
 }
 export const coinsPainted = () => sprites !== null;
 
+// Data URLs of the faces, cached per piece and size (only filled once the sprites exist).
+const faceUrls = new Map<string, string>();
+
 /** A coin face as an image URL, for buttons. */
-export function coinImage(d: Denom, size = 104) {
+export function coinImage(d: CoinDenom, size = 104) {
+  if (!sprites) return canvas(size).toDataURL();   // not painted yet: blank image, not cached
+  const key = `${d}:${size}`;
+  const cached = faceUrls.get(key);
+  if (cached !== undefined) return cached;
   const cv = canvas(size), g = ctx2d(cv);
-  if (sprites) { g.drawImage(sprites[d].front, 0, 0, size, size); g.drawImage(rig, 0, 0, size, size); }
-  return cv.toDataURL();
+  g.drawImage(sprites[d].front, 0, 0, size, size); g.drawImage(rig, 0, 0, size, size);
+  const url = cv.toDataURL();
+  faceUrls.set(key, url);
+  return url;
+}
+
+/** A banknote front as an image URL, for the bet buttons; height follows the note's aspect ratio. */
+export function noteImage(d: NoteDenom, width = 148) {
+  const sp = sprites?.[d];
+  const h = Math.round(width * (sp ? sp.h / sp.w : NOTE_MM[d].h / NOTE_MM[d].w));
+  if (!sp) return canvas(width, h).toDataURL();    // not painted yet: blank image, not cached
+  const key = `${d}:note:${width}`;
+  const cached = faceUrls.get(key);
+  if (cached !== undefined) return cached;
+  const cv = canvas(width, h), g = ctx2d(cv);
+  g.drawImage(sp.front, 0, 0, width, h);
+  const url = cv.toDataURL();
+  faceUrls.set(key, url);
+  return url;
 }
 
 export interface PlateGeom { cx: number; cy: number; R: number }
 
+// A banknote: flat rectangle, turned in the plane by c.ang, foreshortened by its flutter (c.flip).
+function drawNote(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
+  const d = c.d as NoteDenom, sp = sprites![d], nsh = noteShadows![d];
+  const px = P.cx + c.x * P.R, py = P.cy + c.y * P.R;
+  const ct = Math.cos(c.flip);
+  const side = ct < 0 ? (c.side === 'front' ? 'back' : 'front') : c.side;
+  const lift = 1 + c.z * .6, w = c.hl * 2 * P.R, h = c.hw * 2 * P.R;
+  const scale = w / sp.w;                        // screen px per sprite px
+  const sw = w + 2 * NOTE_SHADOW_PAD * scale, sh = h + 2 * NOTE_SHADOW_PAD * scale;
+  // Soft rounded-rectangle shadow that follows the note's rotation and flutter; wider and fainter when it flies
+  g.save();
+  g.globalAlpha = c.alpha * .72 / (1 + c.z * 5);
+  g.translate(px + (.02 + c.z * .32) * P.R, py + (.035 + c.z * .55) * P.R);
+  g.rotate(c.ang);
+  g.scale(lift, Math.max(Math.abs(ct), .05) * lift);
+  g.drawImage(nsh, -sw / 2, -sh / 2, sw, sh);
+  g.restore();
+  g.globalAlpha = c.alpha;
+  g.save();
+  g.translate(px, py - c.z * P.R * .22);
+  g.rotate(c.ang);
+  g.scale(1, Math.max(Math.abs(ct), .05));
+  g.drawImage(side === 'front' ? sp.front : sp.back, -w / 2, -h / 2, w, h);
+  g.restore();
+  g.globalAlpha = 1;
+}
+
 export function drawCoin(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   if (!sprites) return;
+  if (isNote(c.d)) { drawNote(g, c, P); return; }
   const px = P.cx + c.x * P.R, py = P.cy + c.y * P.R;
   const flying = c.state === 'air' || c.state === 'out';
   const tilt = flying ? c.flip : wobbleTilt(c), phi = flying ? c.flipAxis : c.phase;
   const ct = Math.cos(tilt), st = Math.sin(tilt);
   const side = ct < 0 ? (c.side === 'front' ? 'back' : 'front') : c.side;
   const rp = c.r * P.R * (1 + c.z * .55), k = Math.max(Math.abs(ct), .03);
-  // shadow on the plate or the felt: further away and fainter the higher the coin
+  // Shadow on the plate or the felt: a tight contact shadow under the coin plus a softer one that
+  // spreads and fades as it lifts (light comes from the top left, so shadows fall down-right)
   const lift = 1 + c.z * .6;
-  g.globalAlpha = c.alpha * .5 / (1 + c.z * 6);
-  g.drawImage(shadow, px + (.025 + c.z * .35) * P.R - rp * 1.12 * lift, py + (.04 + c.z * .6) * P.R - rp * 1.12 * lift, rp * 2.24 * lift, rp * 2.24 * lift);
+  g.globalAlpha = c.alpha * .34 / (1 + c.z * 9);
+  g.drawImage(shadow, px + .012 * P.R - rp * 1.14, py + .022 * P.R - rp * 1.14, rp * 2.28, rp * 2.28);
+  g.globalAlpha = c.alpha * .46 / (1 + c.z * 5);
+  g.drawImage(shadow, px + (.02 + c.z * .32) * P.R - rp * 1.42 * lift, py + (.035 + c.z * .55) * P.R - rp * 1.42 * lift, rp * 2.84 * lift, rp * 2.84 * lift);
   g.globalAlpha = c.alpha;
   g.save();
   g.translate(px, py - c.z * P.R * .18);

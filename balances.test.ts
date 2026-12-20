@@ -5,6 +5,7 @@ import {
   handMovements,
   collectMovements,
   computeBalances,
+  potAfterLogs,
   rankPlayers,
   formatBalance,
   formatEuro,
@@ -59,6 +60,17 @@ describe('balances', () => {
 
   it('ignores logs without movements', () => {
     expect(computeBalances(['A'], [log()])).toEqual({ A: 0 });
+  });
+
+  it('potAfterLogs replays the pot after each entry (logs are newest first)', () => {
+    const ante = { ...log(anteMovements(['A', 'B', 'C'], 0.2)), type: 'ante' as const, id: 'ante' };
+    const bWins = { ...log(handMovements('B', 0.2, 'player')), type: 'loss' as const, id: 'bWins' };
+    const cLoses = { ...log(handMovements('C', 0.3, 'dealer')), type: 'win' as const, id: 'cLoses' };
+    const collect = { ...log(collectMovements('A', 0.7)), type: 'collect' as const, id: 'collect' };
+    const info = { ...log(), type: 'info' as const, id: 'info' };
+    const banner = { ...log(), type: 'loss' as const, id: 'banner' };
+    const pots = potAfterLogs([info, banner, collect, cLoses, bWins, ante]);
+    expect(Object.fromEntries(pots)).toEqual({ ante: 0.6, bWins: 0.4, cLoses: 0.7, collect: 0, banner: 0, info: 0 });
   });
 
   it('rounds to cents', () => {

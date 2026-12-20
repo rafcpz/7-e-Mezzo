@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from 'zustand';
 import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
 import { nextChallengerId } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { computeBalances, formatEuro, isApproximatelyZero, parseAmount, validateAmount } from '../balances';
+import { computeStats } from '../stats';
 import { useSettings } from '../settings';
 import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
@@ -25,6 +26,23 @@ const proposeChallenger = (state: GameState) =>
     ? nextChallengerId(state.players, state.currentDealerId, state.playersPlayedThisRound, null)
     : '';
 
+// The system's reduced-motion preference, read once per mount and kept up to date if it changes
+// while the app is open (unlike calling matchMedia on every render).
+const useSystemReducesMotion = () => {
+  const [reduces, setReduces] = useState(
+    () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setReduces(query.matches);
+    setReduces(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return reduces;
+};
+
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
   // The rules, the undo history and the autosave live in the per-game store
   const [store] = useState(() => createGameStore(initialGame));
@@ -43,6 +61,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   // The plate and the players' cards, for the coin flights
   const plateRef = useRef<CoinPlateHandle>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<string, HTMLElement>()).current;
   const motionRef = useRef(settings.motion);
   motionRef.current = settings.motion;
@@ -63,6 +82,18 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     const unsubscribe = store.subscribe(s => director.update(s.state));
     return () => { unsubscribe(); director.dispose(); };
   }, [store, cards]);
+
+  // The menu closes on a tap outside it or on Escape
+  useEffect(() => {
+    if (!showMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowMenu(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [showMenu]);
 
   // Hide the undo message after a few seconds
   useEffect(() => {
@@ -122,19 +153,25 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     setErrorMsg(null);
   };
 
-  const dealer = gameState.players.find(p => p.id === gameState.currentDealerId);
-  const balances = computeBalances(gameState.players.map(p => p.id), gameState.logs);
-  const showMotionNotice = settings.motion === 'auto' && systemReducesMotion();
-  const barButton = 'p-2 text-[#CFE5D6] disabled:opacity-40';
+  const reducesMotion = useSystemReducesMotion();
+  const balances = useMemo(
+    () => computeBalances(gameState.players.map(p => p.id), gameState.logs),
+    [gameState.players, gameState.logs],
+  );
+  const stats = useMemo(() => computeStats(gameState), [gameState]);
+  const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
+  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-[#CFE5D6] disabled:opacity-40';
 
   return (
-    <div className="font-sans text-[#EAF3EC] max-w-[440px] mx-auto min-h-screen flex flex-col px-4 pt-[max(12px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))]">
-      {/* The bar sits above the coins' canvas (z 5) */}
-      <div className="relative z-20 flex items-center justify-between text-[15px]">
-        <button onClick={() => setShowExitConfirm(true)} className={`${barButton} flex items-center gap-1`}>
-          <RotateCcw size={16} /> Esci
+    <div className="game-root font-sans text-[#EAF3EC] min-h-[100dvh] flex flex-col px-4">
+      {/* The bar sits above the coins' canvas (z 5) and above the motion notice (z 10), so its menu is never covered */}
+      <div className="relative z-30 flex items-center justify-between text-[15px]">
+        <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
+          <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
         </button>
-        <span className="text-sm text-[#B5D3BF]">Giro {gameState.gameRound}, ante {formatEuro(gameState.ante)}</span>
+        <span className="text-sm text-[#B5D3BF] whitespace-nowrap text-center px-1">
+          Giro {gameState.gameRound}<span className="max-[359px]:hidden">, ante {formatEuro(gameState.ante)}</span>
+        </span>
         <div className="flex items-center">
           <button
             onClick={() => updateSettings({ sound: !settings.sound })}
@@ -144,7 +181,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           >
             {settings.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
           </button>
-          <div className="relative">
+          <div className="relative" ref={menuRef}>
             <button onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-expanded={showMenu} className={barButton}>
               <Menu size={22} />
             </button>
@@ -173,60 +210,78 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
               </div>
             )}
           </div>
-          <button onClick={handleUndo} disabled={history.length === 0} className={`${barButton} flex items-center gap-1`} title="Annulla l'ultima mossa">
-            <Undo2 size={16} /> Annulla
+          <button onClick={handleUndo} disabled={history.length === 0} className={barButton} title="Annulla l'ultima mossa" aria-label="Annulla l'ultima mossa">
+            <Undo2 size={16} /> <span className="max-[359px]:hidden">Annulla</span>
           </button>
         </div>
       </div>
 
       {showMotionNotice && (
-        <div className="relative z-20 mt-2 rounded-xl bg-black/30 p-3 text-sm text-emerald-50">
-          Il sistema chiede animazioni ridotte, quindi le monete compaiono già nel piatto senza volare.
-          Su Windows: Impostazioni, Accessibilità, Effetti visivi, Effetti animazione.
-          <button className="block mt-2 underline font-semibold" onClick={() => updateSettings({ motion: 'full' })}>
-            Mostra le animazioni comunque
-          </button>
+        <div className="relative z-10 mt-2 rounded-xl bg-black/30 p-3 text-sm text-emerald-50">
+          Il sistema chiede animazioni ridotte: le monete compaiono già nel piatto senza volare.
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <button className="underline font-semibold" onClick={() => updateSettings({ motion: 'full' })}>
+              Mostra le animazioni comunque
+            </button>
+            <button className="underline font-semibold" onClick={() => updateSettings({ motionNoticeDismissed: true })}>
+              Va bene così
+            </button>
+          </div>
         </div>
       )}
 
-      {/* No ancestor of the plate may create a stacking context (transform, opacity, filter, z-index):
-          the pot total is in the plate's own layer (z 6) and must stay above the coins' canvas (z 5). */}
-      <div className="grid place-items-center mt-2.5 mb-1">
-        <CoinPlate ref={plateRef} sound={settings.sound} motion={settings.motion}>
-          <div
-            className="absolute left-1/2 bottom-[11%] -translate-x-1/2 whitespace-nowrap rounded-full bg-porcelain/90 px-4 py-0.5 font-display font-bold text-ink text-[clamp(32px,10vw,44px)] tracking-tight tabular-nums shadow-[0_0_14px_8px_rgba(248,248,245,.85)]"
-            style={{ textShadow: '0 0 2px #fff, 0 0 10px #fff' }}
-          >
-            {formatEuro(gameState.pot)}
+      <div className="game-layout">
+        {/* Left (or only) column: the table. No ancestor of the plate may create a stacking context
+            (transform, opacity, filter, z-index): the pot total is in the plate's own layer (z 6)
+            and must stay above the coins' canvas (z 5). */}
+        <div className="flex flex-col items-center justify-center min-w-0">
+          <div className="grid place-items-center mt-2.5 mb-1 [@media(max-height:720px)]:mt-1">
+            <CoinPlate ref={plateRef} sound={settings.sound} motion={settings.motion} size="var(--plate-size)">
+              <div
+                data-testid="pot-total"
+                aria-live="polite"
+                aria-atomic="true"
+                className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full font-display font-bold leading-none text-ink tracking-tight tabular-nums"
+                style={{
+                  bottom: 'calc(var(--plate-size) * -0.044)',
+                  fontSize: 'clamp(16px, calc(var(--plate-size) * 0.09), 29px)',
+                  padding: 'calc(var(--plate-size) * 0.016) calc(var(--plate-size) * 0.075)',
+                  // Ivory plaque with a fine gold rim, echoing the porcelain plate
+                  background: 'linear-gradient(180deg, #FFFFFF 0%, #F5F2EA 55%, #E9E3D4 100%)',
+                  boxShadow: '0 0 0 1.5px #C9A445, inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 2px rgba(120,95,40,.2), 0 5px 12px rgba(0,0,0,.42)',
+                  textShadow: '0 1px 0 rgba(255,255,255,.75)',
+                }}
+              >
+                {formatEuro(gameState.pot)}
+              </div>
+            </CoinPlate>
           </div>
-        </CoinPlate>
+
+          <PlayerStrip
+            players={gameState.players}
+            dealerId={gameState.currentDealerId}
+            balances={balances}
+            played={gameState.playersPlayedThisRound}
+            cardRef={cardRef}
+          />
+        </div>
+
+        <HandControls
+          game={gameState}
+          challengerId={selectedChallengerId}
+          bet={betAmount}
+          error={errorMsg}
+          sound={settings.sound}
+          onChallenger={setSelectedChallengerId}
+          onBet={handleBetChange}
+          onCollect={startRound}
+          onPlay={handleTransaction}
+          onCloseBank={closeBank}
+        />
       </div>
-      <p className="text-center text-[15px] text-[#CFE5D6]">
-        Banco: <strong className="font-display font-medium text-[22px] text-white ml-1">{dealer?.name}</strong>
-      </p>
-
-      <PlayerStrip
-        players={gameState.players}
-        dealerId={gameState.currentDealerId}
-        balances={balances}
-        played={gameState.playersPlayedThisRound}
-        cardRef={cardRef}
-      />
-
-      <HandControls
-        game={gameState}
-        challengerId={selectedChallengerId}
-        bet={betAmount}
-        error={errorMsg}
-        onChallenger={setSelectedChallengerId}
-        onBet={handleBetChange}
-        onCollect={startRound}
-        onPlay={handleTransaction}
-        onCloseBank={closeBank}
-      />
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[45] bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[45] pointer-events-none bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
           {toast}
         </div>
       )}
@@ -236,6 +291,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           players={gameState.players}
           balances={balances}
           pot={gameState.pot}
+          stats={stats}
           onCancel={() => setShowExitConfirm(false)}
           onExit={onExit}
         />
