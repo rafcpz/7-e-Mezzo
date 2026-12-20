@@ -5,12 +5,18 @@ export interface Player {
   roundsPlayed: number;
 }
 
+export interface Movement {
+  playerId: string;
+  amount: number; // signed: + the player gains, - the player pays
+}
+
 export interface GameLog {
   id: string;
   timestamp: number;
   message: string;
   amount?: number;
   type: 'ante' | 'win' | 'loss' | 'collect' | 'info';
+  movements?: Movement[]; // per-player money movements caused by this entry
 }
 
 export interface GameState {

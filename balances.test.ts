@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest';
+import { GameLog, Movement } from './types';
+import {
+  anteMovements,
+  handMovements,
+  collectMovements,
+  computeBalances,
+  rankPlayers,
+  formatBalance,
+} from './balances';
+
+let n = 0;
+const log = (movements?: Movement[]): GameLog => ({
+  id: `log-${n++}`,
+  timestamp: 0,
+  message: '',
+  type: 'info',
+  movements,
+});
+
+describe('balances', () => {
+  it('ante charges everyone, dealer included', () => {
+    expect(anteMovements(['A', 'B', 'C'], 0.2)).toEqual([
+      { playerId: 'A', amount: -0.2 },
+      { playerId: 'B', amount: -0.2 },
+      { playerId: 'C', amount: -0.2 },
+    ]);
+  });
+
+  it('hand movements', () => {
+    expect(handMovements('B', 0.5, 'player')).toEqual([{ playerId: 'B', amount: 0.5 }]);
+    expect(handMovements('B', 0.5, 'dealer')).toEqual([{ playerId: 'B', amount: -0.5 }]);
+  });
+
+  it('full bank: balances + pot = 0', () => {
+    // ante 0.20 x3 -> pot 0.60; B wins 0.20 -> pot 0.40; C loses 0.30 -> pot 0.70; A (dealer) collects 0.70
+    const logs = [
+      log(anteMovements(['A', 'B', 'C'], 0.2)),
+      log(handMovements('B', 0.2, 'player')),
+      log(handMovements('C', 0.3, 'dealer')),
+      log(collectMovements('A', 0.7)),
+    ];
+    expect(computeBalances(['A', 'B', 'C'], logs)).toEqual({ A: 0.5, B: 0, C: -0.5 });
+  });
+
+  it('sbancato counts once', () => {
+    // ante -> pot 0.60; B takes the whole pot; the SBANCATO entry carries no movements
+    const logs = [
+      log(anteMovements(['A', 'B', 'C'], 0.2)),
+      log(handMovements('B', 0.6, 'player')),
+      log(),
+    ];
+    expect(computeBalances(['A', 'B', 'C'], logs)).toEqual({ A: -0.2, B: 0.4, C: -0.2 });
+  });
+
+  it('ignores logs without movements', () => {
+    expect(computeBalances(['A'], [log()])).toEqual({ A: 0 });
+  });
+
+  it('rounds to cents', () => {
+    const logs = [log([{ playerId: 'A', amount: 0.1 }]), log([{ playerId: 'A', amount: 0.2 }])];
+    expect(computeBalances(['A'], logs).A).toBe(0.3);
+  });
+
+  it('ranking is stable on ties', () => {
+    const ps = [{ id: 'A' }, { id: 'B' }, { id: 'C' }];
+    expect(rankPlayers(ps, { A: 0, B: 1, C: 0 }).map((p) => p.id)).toEqual(['B', 'A', 'C']);
+  });
+
+  it('formatBalance', () => {
+    expect(formatBalance(1.4)).toBe('+€1.40');
+    expect(formatBalance(-0.6)).toBe('−€0.60');
+    expect(formatBalance(-0.001)).toBe('€0.00');
+  });
+});

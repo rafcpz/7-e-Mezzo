@@ -10,7 +10,9 @@ A pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. It
 
 - `npm ci`: install the dependencies (`package-lock.json` is committed)
 - `npm run dev`: start the Vite dev server
-- `npm run build`: runs `tsc` (type check only, `noEmit`) and then `vite build` into `dist/`. This is the only check available: there is no linter and no test suite.
+- `npm test`: run the Vitest suite once (`*.test.ts` files next to the code they test)
+- `npx vitest run balances.test.ts -t "<test name>"`: run a single test
+- `npm run build`: runs `tsc` (type check only, `noEmit`, also covers the test files) and then `vite build` into `dist/`. There is no linter.
 - `npm run preview`: serve the built `dist/`
 
 ## Deployment
@@ -26,8 +28,9 @@ A push to `main` triggers `.github/workflows/deploy.yml`, which builds the app a
   - `handleTransaction`: a challenger's hand against the dealer. If the dealer wins, the bet goes into the pot; if the challenger wins, the bet is taken out of the pot. If the pot reaches zero, the dealer is **sbancato** and `performDealerSwitch` passes the bank to the next player.
   - `closeBank`: the dealer collects the remaining pot and the bank rotates.
   - `updateRoundProgress`: tracks `playersPlayedThisRound`. Once every non-dealer has played, `gameRound` (the dealer's "giro") increments. The "Tutto" (bet the whole pot) option is disabled during the dealer's first giro.
-  - Money is stored in euros as floats. Use the `toCurrency` (round to cents) and `isApproximatelyZero` (0.01 epsilon) helpers for pot arithmetic and comparisons.
+  - Money is stored in euros as floats. Use the `toCurrency` (round to cents) and `isApproximatelyZero` (0.01 epsilon) helpers from `balances.ts` for money arithmetic and comparisons.
   - Logs are prepended (newest first) to `gameState.logs`.
+- `balances.ts` holds the pure money logic. Each `GameLog` can carry `movements` (player id + signed amount), and player balances are always derived from the log with `computeBalances`, never stored separately. Every log entry that moves money must carry its movements (built with `anteMovements` / `handMovements` / `collectMovements`), and each euro must be counted once: a sbancato writes two entries, and only the "vince la mano" one carries the movement. Invariant: sum of balances + pot = 0.
 
 ## Styling
 
