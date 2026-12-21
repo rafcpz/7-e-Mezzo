@@ -366,7 +366,62 @@ describe('seat changes', () => {
     store.getState().collectAntes();
     store.getState().closeBank();
     expect(store.getState().addPlayer(' anna ')).toBe("C'è già un giocatore con questo nome.");
-    expect(store.getState().addPlayer('')).not.toBeNull();
-    expect(store.getState().addPlayer('   ')).not.toBeNull();
+    expect(store.getState().addPlayer('')).toBe('Scrivi il nome del giocatore.');
+    expect(store.getState().addPlayer('   ')).toBe('Scrivi il nome del giocatore.');
+  });
+  it('a rejoiner who left before the dealer sits just before the current dealer', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno
+    store.getState().removePlayer(ids[0]); // Anna leaves, index 0
+    const before = bal(store, ids)[ids[0]];
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Carla
+    expect(store.getState().state.currentDealerId).toBe(ids[2]);
+    expect(store.getState().rejoinPlayer(ids[0])).toBeNull();
+    expect(names(store)).toEqual(['Bruno', 'Anna', 'Carla']); // rotation from Carla: Bruno, Anna
+    expect(bal(store, ids)[ids[0]]).toBe(before);
+    expect(zeroSum(store, ids)).toBe(true);
+  });
+
+  it('a joiner is appended when the dealer is at index 0', () => {
+    const { store } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    store.getState().closeBank();
+    store.getState().closeBank(); // Anna again
+    expect(store.getState().state.currentDealerId).toBe(store.getState().state.players[0].id);
+    expect(store.getState().addPlayer('Dario')).toBeNull();
+    expect(names(store)).toEqual(['Anna', 'Bruno', 'Carla', 'Dario']);
+  });
+
+  it('the last player in the array leaving as dealer passes the bank to the first seated', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    store.getState().closeBank(); // Carla, last in the array
+    const before = structuredClone(store.getState().state);
+    expect(store.getState().removePlayer(ids[2])).toBeNull();
+    const s = store.getState().state;
+    expect(s.currentDealerId).toBe(ids[0]);
+    expect(s.players.find((p) => p.id === ids[0])!.isDealer).toBe(true);
+    expect(s.players.find((p) => p.id === ids[2])!.isDealer).toBe(false);
+    expect(s.logs[0].dealerId).toBe(ids[0]);
+    expect(store.getState().undo()).toBe('Annullato: Esce Carla con −0,20 €');
+    expect(store.getState().state).toEqual(before);
+  });
+
+  it('away players are skipped by rotation, antes and hands', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno
+    store.getState().removePlayer(ids[2]); // Carla away, next in the array after Bruno
+    store.getState().collectAntes();
+    expect(store.getState().state.logs[0].movements!.map((m) => m.playerId)).not.toContain(ids[2]);
+    const historyLen = store.getState().history.length;
+    expect(store.getState().playHand(ids[2], 0.2, 'dealer')).toEqual({ ok: false, error: null });
+    expect(store.getState().history).toHaveLength(historyLen);
+    store.getState().closeBank();
+    expect(store.getState().state.currentDealerId).toBe(ids[0]); // skips away Carla
   });
 });
