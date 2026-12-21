@@ -200,7 +200,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         {name}
                       </span>
                       {idx === 0 && (
-                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap max-w-full truncate">
+                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-normal leading-tight text-left max-w-full">
                           Primo Mazziere
                         </span>
                       )}
