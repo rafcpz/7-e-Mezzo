@@ -1,3 +1,4 @@
+import type { GameRules } from './types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
@@ -6,9 +7,10 @@ export interface Settings {
   sound: boolean;
   motion: 'auto' | 'full'; // 'auto' follows prefers-reduced-motion
   motionNoticeDismissed: boolean; // the user chose "Va bene così" on the reduced-motion notice
+  lastGame: { ante: number; rules: GameRules } | null; // the setup proposes these next time
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false };
+export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, lastGame: null };
 
 // Some browsers (private mode, blocked storage) throw just for touching localStorage.
 const defaultStorage = (): Storage | undefined => {
@@ -17,6 +19,17 @@ const defaultStorage = (): Storage | undefined => {
   } catch {
     return undefined;
   }
+};
+
+const parseLastGame = (v: unknown): Settings['lastGame'] => {
+  if (typeof v !== 'object' || v === null) return null;
+  const { ante, rules } = v as { ante?: unknown; rules?: unknown };
+  if (typeof ante !== 'number' || !Number.isFinite(ante) || ante <= 0) return null;
+  if (typeof rules !== 'object' || rules === null) return null;
+  const { allowAllInFirstGiro, giriPerDealer } = rules as Record<string, unknown>;
+  if (typeof allowAllInFirstGiro !== 'boolean') return null;
+  if (giriPerDealer !== null && !(typeof giriPerDealer === 'number' && Number.isInteger(giriPerDealer) && giriPerDealer >= 1)) return null;
+  return { ante, rules: { allowAllInFirstGiro, giriPerDealer } };
 };
 
 // Never throws: missing, unreadable or wrongly typed data gives the defaults.
@@ -34,7 +47,7 @@ export const loadSettings = (storage: Pick<Storage, 'getItem'> | undefined = def
     ) {
       const { sound, motion, motionNoticeDismissed } = data as Partial<Settings> & Pick<Settings, 'sound' | 'motion'>;
       // Settings saved before the notice existed simply have not dismissed it
-      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false };
+      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
     }
   } catch {
     // fall through: use the defaults
