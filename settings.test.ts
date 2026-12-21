@@ -11,6 +11,34 @@ const fakeStorage = (initial?: string) => {
 };
 
 describe('settings', () => {
+  const lastGame = { ante: 0.5, rules: { allowAllInFirstGiro: true, giriPerDealer: null } };
+
+  it('round-trips lastGame', () => {
+    const storage = fakeStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, lastGame }, storage);
+    expect(loadSettings(storage).lastGame).toEqual(lastGame);
+  });
+
+  it('a stored object without lastGame loads it as null', () => {
+    const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true }));
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
+  });
+
+  it('a malformed lastGame loads as null and leaves the other settings intact', () => {
+    const bad = [
+      'x',
+      { ante: -1, rules: lastGame.rules },
+      { ante: 0.5, rules: { allowAllInFirstGiro: 'si', giriPerDealer: 3 } },
+      { ante: 0.5, rules: { allowAllInFirstGiro: true, giriPerDealer: 0 } },
+      { ante: 0.5, rules: { allowAllInFirstGiro: true, giriPerDealer: 2.5 } },
+      { ante: 0.5 },
+    ];
+    for (const lg of bad) {
+      const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: lg }));
+      expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
+    }
+  });
+
   it('uses the dedicated key', () => {
     expect(SETTINGS_KEY).toBe('7-e-mezzo:impostazioni');
   });
@@ -21,13 +49,13 @@ describe('settings', () => {
 
   it('round-trips saved settings', () => {
     const storage = fakeStorage();
-    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true }, storage);
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true });
+    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null }, storage);
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
   });
 
   it('a save from before the reduced-motion notice counts as not dismissed', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'auto' }));
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false });
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, lastGame: null });
   });
 
   it('falls back to the defaults for invalid JSON', () => {

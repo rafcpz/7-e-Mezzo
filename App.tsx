@@ -3,7 +3,8 @@ import { GameSetup } from './components/GameSetup';
 import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
 import { GameRules, GameView, SavedGame } from './types';
-import { createGameState, SETUP_DEFAULT_RULES } from './gameState';
+import { createGameState } from './gameState';
+import { loadSettings, saveSettings } from './settings';
 import { clearGame, loadGame } from './storage';
 
 function App() {
@@ -22,7 +23,9 @@ function App() {
     setSaved(null);
   };
 
-  const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules = SETUP_DEFAULT_RULES) => {
+  const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules) => {
+    // Remember the choices for the next game; before ActiveGame mounts, so its settings load sees them
+    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules } });
     setGame({ version: 1, state: createGameState(playerNames, anteAmount, rules), history: [] });
     setCurrentView(GameView.PLAY);
   };

@@ -1,16 +1,24 @@
 import React, { useState } from 'react';
 import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../balances';
+import type { GameRules } from '../types';
+import { loadSettings } from '../settings';
+import { SETUP_DEFAULT_RULES } from '../gameState';
 import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface GameSetupProps {
-  onStartGame: (players: string[], ante: number) => void;
+  onStartGame: (players: string[], ante: number, rules: GameRules) => void;
 }
 
 const ANTE_PRESETS = [0.2, 0.5, 1] as const;
+const GIRI_OPTIONS: (number | null)[] = [1, 2, 3, 4, null];
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
-  const [anteInput, setAnteInput] = useState<string>('0,20');
+  // What the last game used, proposed again (read once when the setup opens)
+  const [last] = useState(() => loadSettings().lastGame);
+  const [anteInput, setAnteInput] = useState<string>(last ? formatAmountInput(last.ante) : '0,20');
+  const [allowAllIn, setAllowAllIn] = useState<boolean>((last?.rules ?? SETUP_DEFAULT_RULES).allowAllInFirstGiro);
+  const [giri, setGiri] = useState<number | null>((last?.rules ?? SETUP_DEFAULT_RULES).giriPerDealer);
   const ante = parseAmount(anteInput);
   const anteError =
     validateAmount(anteInput) ??
@@ -68,7 +76,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
   const handleStart = () => {
     if (names.length >= 2 && !anteError) {
-      onStartGame(names, ante);
+      onStartGame(names, ante, { allowAllInFirstGiro: allowAllIn, giriPerDealer: giri });
     }
   };
 
@@ -114,51 +122,6 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
       </div>
 
       <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
-        <div className="setup-ante p-5 border-b border-white/10">
-          <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
-            <Coins className="text-gold" />
-            Imposta
-          </h2>
-          <div className="mt-4 flex flex-col gap-3">
-            <div className="relative flex-1">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-felt-muted">€</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                aria-label="Imposta in euro"
-                value={anteInput}
-                onChange={(e) => setAnteInput(e.target.value)}
-                className={`w-full pl-8 pr-4 min-h-[48px] bg-black/30 rounded-xl outline-none text-lg text-white tabular-nums focus:ring-2 ${
-                  anteError ? 'ring-2 ring-loss' : 'focus:ring-gold'
-                }`}
-              />
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              {ANTE_PRESETS.map((v) => {
-                const label = formatAmountInput(v);
-                const active = !Number.isNaN(ante) && Math.abs(ante - v) < 0.001;
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setAnteInput(label)}
-                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
-                  >
-                    {formatEuro(v)}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-sm text-felt-muted">
-              Ogni giocatore metterà questa somma nel piatto all'inizio del giro.
-            </p>
-          </div>
-          {anteError && (
-            <p className="text-loss text-sm mt-2 font-medium">{anteError}</p>
-          )}
-        </div>
-
         <div className="setup-players p-5">
           <div className="flex justify-between items-end mb-4">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
@@ -305,6 +268,94 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           <p className="text-xs text-center text-felt-faint mt-2">
             Usa le frecce (o trascina i nomi) per cambiare l'ordine dei turni.
           </p>
+        </div>
+
+        <div className="setup-ante p-5 border-t border-white/10">
+          <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
+            <Coins className="text-gold" />
+            Impostazioni della partita
+          </h2>
+          <div className="mt-4 flex flex-col gap-3">
+            <h3 className="text-base font-bold text-white">Imposta</h3>
+            <div className="relative flex-1">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-felt-muted">€</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label="Imposta in euro"
+                value={anteInput}
+                onChange={(e) => setAnteInput(e.target.value)}
+                className={`w-full pl-8 pr-4 min-h-[48px] bg-black/30 rounded-xl outline-none text-lg text-white tabular-nums focus:ring-2 ${
+                  anteError ? 'ring-2 ring-loss' : 'focus:ring-gold'
+                }`}
+              />
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              {ANTE_PRESETS.map((v) => {
+                const label = formatAmountInput(v);
+                const active = !Number.isNaN(ante) && Math.abs(ante - v) < 0.001;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setAnteInput(label)}
+                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
+                  >
+                    {formatEuro(v)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-sm text-felt-muted">
+              Ogni giocatore metterà questa somma nel piatto all'inizio del giro.
+            </p>
+          </div>
+          {anteError && (
+            <p className="text-loss text-sm mt-2 font-medium">{anteError}</p>
+          )}
+        
+
+          <div className="mt-5 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <span id="tutto-label" className="text-base font-bold text-white">Puntare "Tutto" al primo giro</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={allowAllIn}
+                aria-labelledby="tutto-label"
+                onClick={() => setAllowAllIn(!allowAllIn)}
+                className="flex items-center gap-2 min-h-[44px] shrink-0"
+              >
+                <span className="text-sm text-felt-soft w-[4.5rem] text-right">{allowAllIn ? 'Permesso' : 'Vietato'}</span>
+                <span className={`relative inline-block w-11 h-6 rounded-full transition-colors ${allowAllIn ? 'bg-gold' : 'bg-black/40'}`}>
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-porcelain transition-transform ${allowAllIn ? 'translate-x-5' : ''}`} />
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-2">
+            <h3 className="text-base font-bold text-white">Giri per mazziere</h3>
+            <div className="flex gap-2 flex-wrap">
+              {GIRI_OPTIONS.map((g) => {
+                const active = giri === g;
+                return (
+                  <button
+                    key={g ?? 'senza-limite'}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setGiri(g)}
+                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
+                  >
+                    {g ?? 'Senza limite'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="text-xs text-felt-faint mt-5">Valgono per tutta la partita.</p>
         </div>
 
         <div className="setup-footer p-4 bg-black/20">
