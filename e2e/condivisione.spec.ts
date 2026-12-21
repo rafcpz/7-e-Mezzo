@@ -59,14 +59,15 @@ test('a player watches the table live', async ({ browser }) => {
 
   await viewer.goto(link);
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
-  await viewer.getByRole('button', { name: 'Bruno' }).click();
+  await viewer.getByRole('button', { name: 'Giocatore 2' }).click();   // the first challenger: the dealer's hand moves this balance
   await expect(balance(viewer)).toHaveText('−0,20 €');
   await expect(potOf(viewer)).toHaveText('0,80 €');
   await expect(viewer.getByTestId('watch-status')).toContainText('In diretta');
 
-  // The host plays a hand: Bruno's balance and the pot move without reloading the viewer
+  // The host plays a hand: the viewer's own balance and the pot move without reloading the viewer
   await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await host.getByRole('button', { name: /Vince il banco/ }).click();
+  await expect(balance(viewer)).toHaveText('−0,40 €');
   await expect(potOf(viewer)).toHaveText('1,00 €');
   await expect(viewer.getByText('Ultime mani')).toBeVisible();
 
