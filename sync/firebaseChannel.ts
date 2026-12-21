@@ -36,6 +36,18 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
       await signIn();
       await remove(ref(getDatabase(getApp()), `rooms/${roomId}`));
     },
+    watchConnection(onStatus) {
+      try {
+        return onValue(
+          ref(getDatabase(getApp()), '.info/connected'),
+          (snap) => onStatus(snap.val() === true ? 'live' : 'offline'),
+          () => onStatus('offline'),
+        );
+      } catch {
+        onStatus('offline');
+        return () => {};
+      }
+    },
     watch(roomId, handlers) {
       let active = true;
       const stops: Array<() => void> = [];

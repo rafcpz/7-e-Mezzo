@@ -15,6 +15,7 @@ import { HandControls } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
 import { ExitSummary } from './ExitSummary';
+import { SharePanelBoundary } from './SharePanelBoundary';
 // Only the dealer who opens the share panel downloads it
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 import { useSharing } from '../sync/useSharing';
@@ -320,15 +321,17 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         />
       )}
       {showShare && (
-        <Suspense fallback={null}>
-          <SharePanel
-            roomId={sharing.roomId}
-            status={sharing.status}
-            onStart={() => { void sharing.start(); }}
-            onStop={() => { void sharing.stop(); }}
-            onClose={() => setShowShare(false)}
-          />
-        </Suspense>
+        <SharePanelBoundary onClose={() => setShowShare(false)}>
+          <Suspense fallback={null}>
+            <SharePanel
+              roomId={sharing.roomId}
+              status={sharing.status}
+              onStart={() => { void sharing.start(); }}
+              onStop={() => { void sharing.stop(); }}
+              onClose={() => setShowShare(false)}
+            />
+          </Suspense>
+        </SharePanelBoundary>
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (

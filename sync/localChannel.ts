@@ -97,6 +97,21 @@ export function createLocalChannel(opts: { backend: LocalBackend; deviceId: stri
       if (!existing || existing.owner !== deviceId) return;
       backend.remove(KEY_PREFIX + roomId);
     },
+    // There is no server here: the browser's own network state stands in for the connection
+    watchConnection(onStatus) {
+      if (typeof window === 'undefined') {
+        onStatus('live');
+        return () => {};
+      }
+      const report = () => onStatus(navigator.onLine ? 'live' : 'offline');
+      report();
+      window.addEventListener('online', report);
+      window.addEventListener('offline', report);
+      return () => {
+        window.removeEventListener('online', report);
+        window.removeEventListener('offline', report);
+      };
+    },
     watch(roomId, handlers) {
       const key = KEY_PREFIX + roomId;
       let active = true;

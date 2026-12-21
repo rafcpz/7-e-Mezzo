@@ -1,10 +1,10 @@
 // Publishes the dealer's snapshots to a SyncChannel. It sits outside the game rules: it never throws,
 // never waits for the network and never blocks a move.
 import { GameState } from '../types';
-import { SyncChannel } from './channel';
+import { ChannelStatus, SyncChannel } from './channel';
 import { buildSnapshot, serializeSnapshot } from './snapshot';
 
-export type HostStatus = 'starting' | 'live' | 'error';
+export type HostStatus = 'starting' | 'live' | 'offline' | 'error';
 
 export interface HostSyncOptions {
   channel: SyncChannel;
@@ -27,6 +27,10 @@ export class HostSync {
   private readonly onStatus?: (s: HostStatus) => void;
   private seq: number;
   private status: HostStatus = 'starting';
+  private published: HostStatus = 'starting'; // outcome of the newest publish to settle
+  private connected = true;
+  private everConnected = false; // a service still connecting is not an outage
+  private unwatch: (() => void) | null = null;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null; // open while a throttle window runs
   private pending: Pending | null = null;
@@ -40,6 +44,12 @@ export class HostSync {
     this.onStatus = opts.onStatus;
     this.seq = this.now();
     this.emit('starting');
+    // An offline write neither succeeds nor fails, so only the connection tells the dealer
+    try {
+      this.unwatch = this.channel.watchConnection((s) => this.onConnection(s));
+    } catch {
+      // without it the status follows the publishes alone
+    }
   }
 
   update(state: GameState, challengerId: string): void {
@@ -52,7 +62,7 @@ export class HostSync {
         this.pending = { state, challengerId };
       }
     } catch {
-      this.setStatus('error'); // building the snapshot must never reach the game
+      this.setPublished('error'); // building the snapshot must never reach the game
     }
   }
 
@@ -61,6 +71,8 @@ export class HostSync {
     this.pending = null;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    this.unwatch?.();
+    this.unwatch = null;
   }
 
   async close(): Promise<void> {
@@ -82,7 +94,7 @@ export class HostSync {
         this.publish(next);
         this.openWindow();
       } catch {
-        this.setStatus('error');
+        this.setPublished('error');
       }
     }, this.throttleMs);
   }
@@ -95,7 +107,8 @@ export class HostSync {
     const settle = (status: HostStatus) => {
       if (this.stopped || seq < this.lastSettledSeq) return;
       this.lastSettledSeq = seq;
-      this.setStatus(status);
+      if (status === 'live') this.everConnected = true;
+      this.setPublished(status);
     };
     try {
       this.channel.publish(this.roomId, json).then(
@@ -107,7 +120,20 @@ export class HostSync {
     }
   }
 
-  private setStatus(s: HostStatus): void {
+  private onConnection(status: ChannelStatus): void {
+    if (status === 'connecting') return;
+    this.connected = status === 'live';
+    if (this.connected) this.everConnected = true;
+    this.refresh();
+  }
+
+  private setPublished(s: HostStatus): void {
+    this.published = s;
+    this.refresh();
+  }
+
+  private refresh(): void {
+    const s = this.everConnected && !this.connected ? 'offline' : this.published;
     if (this.stopped || s === this.status) return;
     this.emit(s);
   }

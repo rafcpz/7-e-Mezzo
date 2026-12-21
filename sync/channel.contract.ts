@@ -19,6 +19,15 @@ export function runChannelContract(
       return { onJson, onStatus, stop, last };
     }
 
+    it('the host is told about the connection at once', () => {
+      const { host } = make();
+      const onStatus = vi.fn<(status: ChannelStatus) => void>();
+      const stop = host.watchConnection(onStatus);
+      expect(onStatus).toHaveBeenCalled();
+      for (const [status] of onStatus.mock.calls) expect(STATUSES).toContain(status);
+      stop();
+    });
+
     it('a viewer sees the latest published json', async () => {
       const { host, viewer } = make();
       const id = room();

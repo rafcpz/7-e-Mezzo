@@ -15,6 +15,7 @@ interface Props {
 const STATUS_TEXT: Record<HostStatus, string> = {
   live: 'In diretta',
   starting: 'Collegamento in corso…',
+  offline: 'Sei senza rete: chi guarda non si aggiorna. La partita continua lo stesso',
   error: 'Non riesco a pubblicare: la partita continua lo stesso',
 };
 

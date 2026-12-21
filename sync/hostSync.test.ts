@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { HostSync, HostStatus } from './hostSync';
 import { parseSnapshot, ViewSnapshot } from './snapshot';
-import { SyncChannel } from './channel';
+import { ChannelStatus, SyncChannel } from './channel';
 import { createGameState, DEFAULT_RULES } from '../gameState';
 import { GameState } from '../types';
 
@@ -15,10 +15,25 @@ interface FakeChannel extends SyncChannel {
   closed: string[];
   mode: 'ok' | 'reject' | 'throw' | 'hang';
   closeFails: boolean;
+  connection(status: ChannelStatus): void;
+  listeners: number;
 }
 
 const fakeChannel = (): FakeChannel => {
+  const listeners = new Set<(s: ChannelStatus) => void>();
   const ch: FakeChannel = {
+    listeners: 0,
+    connection(status) {
+      for (const l of [...listeners]) l(status);
+    },
+    watchConnection(onStatus) {
+      listeners.add(onStatus);
+      ch.listeners = listeners.size;
+      return () => {
+        listeners.delete(onStatus);
+        ch.listeners = listeners.size;
+      };
+    },
     published: [],
     closed: [],
     mode: 'ok',
@@ -168,5 +183,45 @@ describe('HostSync', () => {
     rejects[0](new Error('late'));
     await vi.advanceTimersByTimeAsync(0);
     expect(seen).toEqual(['starting', 'live']);
+  });
+
+  it('reports offline when the connection drops and live again when it returns', async () => {
+    const ch = fakeChannel();
+    const seen: HostStatus[] = [];
+    make(ch, (s) => seen.push(s)).update(stateWithPot(1), 'p2');
+    await vi.advanceTimersByTimeAsync(0);
+    ch.connection('offline');
+    ch.connection('live');
+    expect(seen).toEqual(['starting', 'live', 'offline', 'live']);
+  });
+
+  it('a move made offline stays offline until the connection returns', async () => {
+    const ch = fakeChannel();
+    const seen: HostStatus[] = [];
+    const h = make(ch, (s) => seen.push(s));
+    h.update(stateWithPot(1), 'p2');
+    await vi.advanceTimersByTimeAsync(300);
+    ch.connection('offline');
+    ch.mode = 'hang';
+    h.update(stateWithPot(2), 'p2');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(seen[seen.length - 1]).toBe('offline');
+  });
+
+  it('a disconnected report before the first connection is not an outage', () => {
+    const ch = fakeChannel();
+    ch.mode = 'hang';
+    const seen: HostStatus[] = [];
+    make(ch, (s) => seen.push(s)).update(stateWithPot(1), 'p2');
+    ch.connection('offline');
+    expect(seen).toEqual(['starting']);
+  });
+
+  it('stop stops listening to the connection', () => {
+    const ch = fakeChannel();
+    const h = make(ch);
+    expect(ch.listeners).toBe(1);
+    h.stop();
+    expect(ch.listeners).toBe(0);
   });
 });
