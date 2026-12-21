@@ -1,32 +1,128 @@
 import { initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
-import { getAuth, signInAnonymously } from 'firebase/auth';
-import { getDatabase, onValue, ref, remove, serverTimestamp, set } from 'firebase/database';
+import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
+import {
+  connectDatabaseEmulator,
+  getDatabase,
+  onDisconnect,
+  onValue,
+  ref,
+  remove,
+  runTransaction,
+  serverTimestamp,
+  set,
+  update,
+  type DataSnapshot,
+} from 'firebase/database';
 import type { SyncChannel } from './channel';
+import { parseProposal, type Proposal } from './proposal';
 
 const APP_NAME = '7-e-mezzo-sync';
+const RETRY_MS = 3000;
+
+export interface FirebaseChannelOptions {
+  appName?: string;
+  /** Tests only: talk to the local Firebase emulators instead of the project in the config. */
+  emulator?: { databaseHost: string; databasePort: number; authUrl: string };
+}
+
+const ignore = () => {};
+
+function quietly(run: () => void): void {
+  try {
+    run();
+  } catch {
+    // a faulty listener or a path the SDK refuses must not escape
+  }
+}
 
 /** Firebase Realtime Database channel. Only reached through `import()` from `loadChannel.ts`. */
-export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
+export function createFirebaseChannel(config: FirebaseOptions, options: FirebaseChannelOptions = {}): SyncChannel {
   let app: FirebaseApp | null = null;
-  const getApp = () => (app ??= initializeApp(config, APP_NAME));
+  const getApp = () => {
+    if (app) return app;
+    const fresh = initializeApp(config, options.appName ?? APP_NAME);
+    const { emulator } = options;
+    if (emulator) {
+      connectDatabaseEmulator(getDatabase(fresh), emulator.databaseHost, emulator.databasePort);
+      connectAuthEmulator(getAuth(fresh), emulator.authUrl, { disableWarnings: true });
+    }
+    return (app = fresh);
+  };
+  const db = () => getDatabase(getApp());
 
-  // Anonymous sign-in happens once, and only for the host (viewers never sign in).
+  // Anonymous sign-in happens once: for the host, and for a viewer who proposes or counts as
+  // connected. Just watching a room needs no sign-in.
   let signedIn: Promise<string> | null = null;
   const signIn = (): Promise<string> => {
     if (!signedIn) {
-      const attempt = signInAnonymously(getAuth(getApp())).then((cred) => cred.user.uid);
+      // In an async function, so that a failing set-up rejects instead of throwing
+      const attempt = (async () => (await signInAnonymously(getAuth(getApp()))).user.uid)();
       signedIn = attempt;
       attempt.catch(() => {
-        if (signedIn === attempt) signedIn = null; // allow a retry on the next publish
+        if (signedIn === attempt) signedIn = null; // allow a retry on the next call
       });
     }
     return signedIn;
   };
 
+  /**
+   * Runs `start` once signed in. If the sign-in fails, or `start` calls `retry`, it runs again a few
+   * seconds later. The returned function gives up for good, before or after `start` has run, and
+   * calls what `start` returned.
+   */
+  function whenSignedIn(start: (uid: string, retry: () => void) => () => void, onFailure: () => void = ignore) {
+    let active = true;
+    let stop: () => void = ignore;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const retry = () => {
+      if (!active) return;
+      quietly(onFailure);
+      timer = setTimeout(attempt, RETRY_MS);
+    };
+    const attempt = () => {
+      signIn().then((uid) => {
+        if (!active) return;
+        try {
+          stop = start(uid, retry);
+        } catch {
+          retry();
+        }
+      }, retry);
+    };
+    attempt();
+    return () => {
+      if (!active) return; // a second call must not undo what a newer one set up
+      active = false;
+      clearTimeout(timer);
+      quietly(stop);
+    };
+  }
+
+  /**
+   * A listener that needs the signed-in user. The database cancels it while the read is refused (the
+   * room is not written yet, or is gone): it is attached again later, until stopped.
+   */
+  function listen(path: (uid: string) => string, onData: (snap: DataSnapshot, uid: string) => void, onRefused = ignore) {
+    return whenSignedIn((uid, retry) => {
+      let attached = true;
+      const off = onValue(
+        ref(db(), path(uid)),
+        (snap) => {
+          if (attached) quietly(() => onData(snap, uid));
+        },
+        retry,
+      );
+      return () => {
+        attached = false;
+        off();
+      };
+    }, onRefused);
+  }
+
   return {
     async publish(roomId, json) {
       const uid = await signIn();
-      await set(ref(getDatabase(getApp()), `rooms/${roomId}`), {
+      await set(ref(db(), `rooms/${roomId}`), {
         owner: uid,
         snapshot: json,
         updatedAt: serverTimestamp(),
@@ -34,12 +130,27 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
     },
     async closeRoom(roomId) {
       await signIn();
-      await remove(ref(getDatabase(getApp()), `rooms/${roomId}`));
+      try {
+        // One update: once the room is gone, the right to delete the rest goes with it
+        await update(ref(db()), {
+          [`rooms/${roomId}`]: null,
+          [`proposals/${roomId}`]: null,
+          [`viewers/${roomId}`]: null,
+        });
+      } catch {
+        // Rules published before proposals existed refuse the whole update: the room must still go
+        try {
+          await remove(ref(db(), `rooms/${roomId}`));
+        } catch (error) {
+          // Refused: the room is someone else's, and closing it does nothing
+          if ((error as { code?: unknown }).code !== 'PERMISSION_DENIED') throw error;
+        }
+      }
     },
     watchConnection(onStatus) {
       try {
         return onValue(
-          ref(getDatabase(getApp()), '.info/connected'),
+          ref(db(), '.info/connected'),
           (snap) => onStatus(snap.val() === true ? 'live' : 'offline'),
           () => onStatus('offline'),
         );
@@ -52,10 +163,9 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
       let active = true;
       const stops: Array<() => void> = [];
       try {
-        const db = getDatabase(getApp());
         stops.push(
           onValue(
-            ref(db, `rooms/${roomId}/snapshot`),
+            ref(db(), `rooms/${roomId}/snapshot`),
             (snap) => {
               if (!active) return;
               const val: unknown = snap.val();
@@ -68,7 +178,7 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
         );
         stops.push(
           onValue(
-            ref(db, '.info/connected'),
+            ref(db(), '.info/connected'),
             (snap) => {
               if (active) handlers.onStatus(snap.val() === true ? 'live' : 'offline');
             },
@@ -84,6 +194,84 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
         active = false;
         for (const stop of stops) stop();
       };
+    },
+
+    watchProposals(roomId, onProposals) {
+      return listen(
+        () => `proposals/${roomId}`,
+        (snap) => {
+          const list: Proposal[] = [];
+          snap.forEach((child) => {
+            const proposal = parseProposal(child.key, child.val());
+            if (proposal) list.push(proposal);
+          });
+          onProposals(list);
+        },
+      );
+    },
+    async answerProposal(roomId, uid, seq, result) {
+      await signIn();
+      await runTransaction(
+        ref(db(), `proposals/${roomId}/${uid}`),
+        (current: unknown) => {
+          // Not cached here: offering the same nothing makes the database reply with what it has
+          if (current === null) return null;
+          if (typeof current !== 'object' || (current as { seq?: unknown }).seq !== seq) return undefined; // abort
+          return { ...current, result };
+        },
+        { applyLocally: false },
+      );
+    },
+    watchViewers(roomId, onCount) {
+      return listen(
+        () => `viewers/${roomId}`,
+        (snap) => onCount(snap.size),
+        () => onCount(null),
+      );
+    },
+    async sendProposal(roomId, draft) {
+      const uid = await signIn();
+      const { playerId, amountCents, seq } = draft; // nothing else may be written
+      await set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
+    },
+    watchOwnProposal(roomId, onProposal) {
+      return listen(
+        (uid) => `proposals/${roomId}/${uid}`,
+        (snap, uid) => onProposal(parseProposal(uid, snap.val())),
+      );
+    },
+    announceViewer(roomId) {
+      return whenSignedIn((uid) => {
+        const node = ref(db(), `viewers/${roomId}/${uid}`);
+        const page = typeof document === 'undefined' ? null : document;
+        let present = true;
+        let connected = false;
+        // The removal on a dropped line is arranged first, the node written only afterwards
+        const write = () => {
+          if (!present || !connected) return;
+          onDisconnect(node)
+            .remove()
+            .then(() => (present ? set(node, serverTimestamp()) : undefined))
+            .catch(ignore);
+        };
+        const onVisible = () => {
+          if (page?.visibilityState === 'visible') quietly(write);
+        };
+        // Fires now and at every reconnection, when the database has already dropped the node
+        const offLine = onValue(ref(db(), '.info/connected'), (snap) => {
+          connected = snap.val() === true;
+          quietly(write);
+        });
+        page?.addEventListener('visibilitychange', onVisible);
+        return () => {
+          present = false;
+          offLine();
+          page?.removeEventListener('visibilitychange', onVisible);
+          // In this order: if the line drops in between, the arranged removal still takes place
+          remove(node).catch(ignore);
+          onDisconnect(node).cancel().catch(ignore);
+        };
+      });
     },
   };
 }
