@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { GameState } from '../types';
 import { formatAmountInput, formatEuro, parseAmount, toCurrency } from '../balances';
-import { giroLimitReached, isAllInAllowed } from '../gameState';
+import { canChangeSeats, giroLimitReached, isAllInAllowed, seatedPlayers } from '../gameState';
 import { haptic } from '../haptics';
 import { coinImage, noteImage, paintCoins } from '../tavolo/coinArt';
 import { addToBet, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
@@ -27,9 +27,10 @@ interface Props {
   onCollect: () => void;
   onPlay: (winner: 'player' | 'dealer') => void;
   onCloseBank: () => void;
+  onSeatChanges: () => void;
 }
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   const [showField, setShowField] = useState(false);
   const [faces, setFaces] = useState<Record<number, string>>({});
   const tap = (ms: number) => haptic(ms, sound);
@@ -54,14 +55,22 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           onClick={() => { tap(10); onCollect(); }}
           className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
         >
-          Raccogli le puntate ({formatEuro(toCurrency(game.players.length * game.ante))})
+          Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
         </button>
+        {canChangeSeats(game) && (
+          <button
+            onClick={() => { tap(6); onSeatChanges(); }}
+            className="mt-2.5 w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
+          >
+            Chi entra, chi esce?
+          </button>
+        )}
       </div>
     );
   }
 
   const challenger = game.players.find(p => p.id === challengerId);
-  const challengers = game.players.filter(p => p.id !== game.currentDealerId);
+  const challengers = seatedPlayers(game.players).filter(p => p.id !== game.currentDealerId);
   const hasError = !!error;
   const amount = parseAmount(bet);
   const current = Number.isNaN(amount) ? 0 : amount;

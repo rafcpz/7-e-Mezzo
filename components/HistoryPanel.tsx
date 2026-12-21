@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info } from 'lucide-react';
+import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus } from 'lucide-react';
 import { GameLog } from '../types';
 import { formatEuro, potAfterLogs } from '../balances';
 
@@ -19,6 +19,8 @@ const LOG_ICON: Record<GameLog['type'], typeof Coins> = {
 const LOG_TONE: Record<GameLog['type'], string> = {
   ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint',
 };
+
+const iconFor = (log: GameLog) => (log.type === 'seat' ? (log.message.startsWith('Esce') ? UserMinus : UserPlus) : LOG_ICON[log.type]);
 
 export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
   // The pot after each entry, replayed from the movements (newest entries are at the top)
@@ -40,7 +42,7 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
             <li className="py-8 text-center text-felt-faint">Nessun movimento registrato</li>
           ) : (
             logs.map(log => {
-              const Icon = LOG_ICON[log.type];
+              const Icon = iconFor(log);
               const pot = pots.get(log.id);
               return (
                 <li key={log.id} className="flex items-start gap-3 py-2.5">

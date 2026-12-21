@@ -28,7 +28,7 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
               <h2 className="font-display text-xl font-bold text-white mb-4">Partita in corso</h2>
               <p className="flex items-center gap-2 text-felt-text mb-2">
                 <Users size={18} className="text-felt-faint" />
-                {players.length} giocatori
+                {players.filter(p => !p.away).length} giocatori
                 <span className="text-felt-faint">·</span>
                 <Coins size={18} className="text-gold" />
                 Piatto <span className="font-display font-bold tabular-nums text-white">{formatEuro(pot)}</span>
