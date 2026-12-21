@@ -75,7 +75,7 @@ async function startGame(page: Page, opts: { ante?: string; players?: string[] }
     await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
     await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
   }
-  if (opts.ante) await page.getByLabel('Ante in euro').fill(opts.ante);
+  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
@@ -104,7 +104,7 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'Storico' }).click();
   const history = page.getByRole('dialog', { name: 'Storico' });
-  await expect(history).toContainText('Tutti pagano la puntata iniziale (0,20 €)');
+  await expect(history).toContainText("Tutti pagano l'imposta (0,20 €)");
   await expect(history).toContainText('Piatto 0,60 €');
   await expect(history).toContainText('Piatto 0,40 €');
   await history.getByRole('button', { name: 'Chiudi lo storico' }).click();
@@ -174,7 +174,7 @@ test('5 and 10 cent coins unlock once the bet reaches the minimum', async ({ pag
   await expect(hint).toContainText('Punta almeno 0,20 €');
 
   // Reaching the minimum (0,20 €) unlocks 5c and 10c: 0,20 + 0,05 + 0,10 = 0,35
-  await page.getByRole('button', { name: 'Ante', exact: true }).click();
+  await page.getByRole('button', { name: 'Imposta', exact: true }).click();
   await expect(c5).toBeEnabled();
   await expect(c10).toBeEnabled();
   await expect(hint).toBeHidden();
@@ -250,7 +250,7 @@ test('reduced-motion notice does not cover the menu and can be dismissed for goo
   await expect(notice).toBeHidden();
   // The choice survives a reload (resume the saved game: the notice stays away)
   await page.reload();
-  await expect(page.getByText(/Ultima mossa: Tutti pagano la puntata iniziale/)).toBeVisible();
+  await expect(page.getByText(/Ultima mossa: Tutti pagano l'imposta/)).toBeVisible();
   await page.getByRole('button', { name: 'Riprendi' }).click();
   await expect(pot(page)).toHaveText('0,40 €');
   await expect(notice).toBeHidden();
@@ -265,7 +265,7 @@ test('setup: reorder with the arrows and pick the ante from the presets', async 
   await page.getByRole('button', { name: 'Sposta su Carla' }).click();
   await expect(page.getByRole('button', { name: 'Sposta su Carla' })).toBeDisabled();
   await page.getByRole('button', { name: '1,00 €' }).click();
-  await expect(page.getByLabel('Ante in euro')).toHaveValue('1,00');
+  await expect(page.getByLabel('Imposta in euro')).toHaveValue('1,00');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate \(3,00 €\)/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();

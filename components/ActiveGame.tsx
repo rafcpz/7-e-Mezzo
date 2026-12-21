@@ -169,8 +169,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
           <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
         </button>
-        <span className="text-sm text-felt-muted whitespace-nowrap text-center px-1">
-          Giro {gameState.gameRound}<span className="max-[359px]:hidden">, ante {formatEuro(gameState.ante)}</span>
+        <span className="min-w-0 flex flex-col items-center leading-tight text-sm text-felt-muted whitespace-nowrap text-center px-1">
+          Giro {gameState.gameRound}
+          <span className="text-xs max-[359px]:hidden">imposta {formatEuro(gameState.ante)}</span>
         </span>
         <div className="flex items-center">
           <button

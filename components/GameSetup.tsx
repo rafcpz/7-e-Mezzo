@@ -14,7 +14,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const ante = parseAmount(anteInput);
   const anteError =
     validateAmount(anteInput) ??
-    (isNaN(ante) || ante <= 0 ? "L'ante deve essere maggiore di zero" : null);
+    (isNaN(ante) || ante <= 0 ? "L'imposta deve essere maggiore di zero" : null);
   const [newName, setNewName] = useState('');
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   
@@ -117,7 +117,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         <div className="setup-ante p-5 border-b border-white/10">
           <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
             <Coins className="text-gold" />
-            Puntata Iniziale (Ante)
+            Imposta
           </h2>
           <div className="mt-4 flex flex-col gap-3">
             <div className="relative flex-1">
@@ -125,7 +125,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <input
                 type="text"
                 inputMode="decimal"
-                aria-label="Ante in euro"
+                aria-label="Imposta in euro"
                 value={anteInput}
                 onChange={(e) => setAnteInput(e.target.value)}
                 className={`w-full pl-8 pr-4 min-h-[48px] bg-black/30 rounded-xl outline-none text-lg text-white tabular-nums focus:ring-2 ${

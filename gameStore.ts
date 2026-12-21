@@ -129,7 +129,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
           roundActive: true,
           logs: [
             makeLog(
-              `Tutti pagano la puntata iniziale (${formatEuro(state.ante)})`,
+              `Tutti pagano l'imposta (${formatEuro(state.ante)})`,
               'ante',
               totalAnte,
               anteMovements(state.players.map((p) => p.id), state.ante),
