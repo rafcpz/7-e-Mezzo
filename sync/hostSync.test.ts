@@ -3,6 +3,9 @@ import { HostSync, HostStatus } from './hostSync';
 import { parseSnapshot, ViewSnapshot } from './snapshot';
 import { ChannelStatus, SyncChannel } from './channel';
 import { createGameState, DEFAULT_RULES } from '../gameState';
+import { createGameStore } from '../gameStore';
+import { Proposal, ProposalResult, SEQ_SPAN } from './proposal';
+import type { AcceptedBet } from './proposalDesk';
 import { GameState } from '../types';
 
 const stateWithPot = (pot: number): GameState => {
@@ -229,5 +232,311 @@ describe('HostSync', () => {
     expect(ch.listeners).toBe(1);
     h.stop();
     expect(ch.listeners).toBe(0);
+  });
+});
+
+// A channel that also carries proposals and presence; `events` records what was listened to and when
+const tableChannel = () => {
+  const ch = fakeChannel();
+  const events: string[] = [];
+  const answers: Array<[string, number, ProposalResult]> = [];
+  let onProposals: ((list: Proposal[]) => void) | null = null;
+  let onCount: ((count: number | null) => void) | null = null;
+  ch.watchProposals = (_room, listener) => {
+    events.push('watch proposals');
+    onProposals = listener;
+    return () => void events.push('stop proposals');
+  };
+  ch.watchViewers = (_room, listener) => {
+    events.push('watch viewers');
+    onCount = listener;
+    return () => void events.push('stop viewers');
+  };
+  ch.answerProposal = (_room, uid, seq, result) => {
+    answers.push([uid, seq, result]);
+    return Promise.resolve();
+  };
+  const closeRoom = ch.closeRoom;
+  ch.closeRoom = (roomId) => {
+    events.push('close room');
+    return closeRoom(roomId);
+  };
+  return Object.assign(ch, {
+    events,
+    answers,
+    propose: (list: Proposal[]) => onProposals!(list),
+    count: (n: number | null) => onCount!(n),
+  });
+};
+
+describe('HostSync, proposals and connected phones', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  // A real game at its first hand (p1 deals, p2 is up), shared by a HostSync whose first seq is 5000
+  const shared = (names = ['Carla', 'Anna'], ch = tableChannel()) => {
+    let n = 0;
+    const initial = createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`);
+    const store = createGameStore(
+      { version: 1, state: initial, history: [] },
+      { save: () => {}, newId: () => `l${++n}`, now: () => 1 },
+    );
+    const table = { challengerId: store.getState().collectAntes() };
+    const accepted: AcceptedBet[] = [];
+    const counts: Array<number | null> = [];
+    const host = new HostSync({
+      channel: ch,
+      roomId: 'room-1',
+      now: () => 5000,
+      throttleMs: 300,
+      current: () => ({ state: store.getState().state, challengerId: table.challengerId }),
+      onAccepted: (bet) => accepted.push(bet),
+      onViewers: (count) => counts.push(count),
+    });
+    const update = () => host.update(store.getState().state, table.challengerId);
+    let clock = 0;
+    let phone = 0;
+    /** Delivers a new phone's 0,40 bet made on snapshot `on`, and returns what that phone is told. */
+    const propose = (on: number): ProposalResult | undefined => {
+      const uid = `phone${++phone}`;
+      ch.propose([{ uid, playerId: table.challengerId, amountCents: 40, seq: on * SEQ_SPAN, at: ++clock }]);
+      return ch.answers.filter((a) => a[0] === uid)[0]?.[2];
+    };
+    return { ch, store, table, host, update, accepted, counts, propose };
+  };
+
+  // Publishes and lets the publication settle and the throttle window close
+  const settle = () => vi.advanceTimersByTimeAsync(1000);
+
+  it('listens only after the first successful publication, and only once', async () => {
+    const ch = tableChannel();
+    ch.mode = 'reject';
+    const t = shared(undefined, ch);
+    t.update();
+    await settle();
+    expect(ch.events).toEqual([]);
+    ch.mode = 'ok';
+    t.update();
+    await settle();
+    t.update();
+    await settle();
+    expect(ch.events).toEqual(['watch proposals', 'watch viewers']);
+  });
+
+  it('a publication that succeeds after stop starts no listener', async () => {
+    const t = shared();
+    t.update();
+    t.host.stop();
+    await settle();
+    expect(t.ch.events).toEqual([]);
+  });
+
+  it('stop stops listening, once', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    t.host.stop();
+    t.host.stop();
+    expect(t.ch.events).toEqual(['watch proposals', 'watch viewers', 'stop proposals', 'stop viewers']);
+    t.ch.count(3);
+    expect(t.propose(5000)).toBeUndefined(); // a late delivery is ignored
+    expect(t.counts).toEqual([]);
+    expect(t.accepted).toEqual([]);
+  });
+
+  it('close stops listening before it closes the room', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    await t.host.close();
+    expect(t.ch.events.slice(2)).toEqual(['stop proposals', 'stop viewers', 'close room']);
+  });
+
+  it('accepts a proposal made on the published snapshot and answers it', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    expect(t.propose(5000)).toBe('accepted');
+    expect(t.accepted).toMatchObject([{ playerId: 'p2', name: 'Anna', amountCents: 40 }]);
+  });
+
+  it('a republication of the same turn keeps the earlier snapshots good', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    t.update();
+    await settle();
+    expect(t.propose(5000)).toBe('accepted');
+    expect(t.propose(5001)).toBe('accepted');
+    expect(t.propose(5002)).toBe('rejected'); // not published
+  });
+
+  it('after a hand only the new snapshot is good, also while its publication is still queued', async () => {
+    const t = shared();
+    t.update(); // 5000, and the throttle window opens
+    await vi.advanceTimersByTimeAsync(0);
+    t.store.getState().playHand('p2', 0.2, 'dealer'); // Anna is up again
+    t.update(); // queued: it will be 5001
+    expect(t.ch.published).toHaveLength(1);
+    expect(t.propose(5000)).toBe('rejected');
+    expect(t.propose(5001)).toBe('rejected'); // nobody can have seen it yet
+    await settle();
+    expect(t.propose(5000)).toBe('rejected');
+    expect(t.propose(5001)).toBe('accepted');
+  });
+
+  it('a move undone before its publication still makes the earlier snapshot old', async () => {
+    const t = shared();
+    t.update(); // 5000
+    await vi.advanceTimersByTimeAsync(0);
+    t.store.getState().playHand('p2', 0.2, 'dealer');
+    t.update();
+    t.store.getState().undo();
+    t.update(); // the same turn key as 5000, but only 5001 will be accepted
+    await settle();
+    expect(t.propose(5000)).toBe('rejected');
+    expect(t.propose(5001)).toBe('accepted');
+  });
+
+  it('a change of challenger and back makes the earlier snapshot old', async () => {
+    const t = shared(['Carla', 'Anna', 'Bruno']);
+    t.update();
+    await settle();
+    t.table.challengerId = 'p3';
+    t.update();
+    await settle();
+    t.table.challengerId = 'p2';
+    t.update();
+    await settle();
+    expect(t.propose(5000)).toBe('rejected');
+    expect(t.propose(5002)).toBe('accepted');
+  });
+
+  it('sees a move that it has not been told about yet', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    t.store.getState().playHand('p2', 0.2, 'dealer'); // no update() yet
+    expect(t.propose(5000)).toBe('rejected');
+  });
+
+  it('a queued snapshot published after a newer move does not count for that move', async () => {
+    const t = shared();
+    t.update(); // 5000
+    await vi.advanceTimersByTimeAsync(0);
+    t.store.getState().playHand('p2', 0.2, 'dealer');
+    t.update(); // queued
+    t.store.getState().playHand('p2', 0.2, 'dealer'); // not yet passed to update()
+    expect(t.propose(5000)).toBe('rejected'); // the desk looks at the newest turn
+    await vi.advanceTimersByTimeAsync(300); // the queued, older turn goes out as 5001
+    expect(t.propose(5001)).toBe('rejected');
+    t.update();
+    await settle();
+    expect(t.propose(5001)).toBe('rejected');
+    expect(t.propose(5002)).toBe('accepted');
+  });
+
+  it("refuses a proposal made on the previous host's snapshot (the dealer's page was reloaded)", async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    expect(t.propose(4999)).toBe('rejected');
+  });
+
+  it('passes the number of connected phones on, also when it is unknown', async () => {
+    const t = shared();
+    t.update();
+    await settle();
+    t.ch.count(0);
+    t.ch.count(2);
+    t.ch.count(null);
+    expect(t.counts).toEqual([0, 2, null]);
+  });
+
+  it('without a table it counts the phones and leaves the proposals alone', async () => {
+    const ch = tableChannel();
+    const h = new HostSync({ channel: ch, roomId: 'room-1', onViewers: () => {} });
+    h.update(stateWithPot(1), 'p2');
+    await settle();
+    expect(ch.events).toEqual(['watch viewers']);
+  });
+
+  it('a channel that cannot watch proposals does not break publishing', async () => {
+    const ch = tableChannel();
+    ch.watchProposals = () => {
+      throw new Error('sync boom');
+    };
+    const t = shared(undefined, ch);
+    t.update();
+    await settle();
+    t.store.getState().closeBank();
+    t.update();
+    await settle();
+    expect(ch.published).toHaveLength(2);
+    ch.count(1);
+    expect(t.counts).toEqual([1]);
+    expect(() => t.host.stop()).not.toThrow();
+    expect(ch.events).toEqual(['watch viewers', 'stop viewers']);
+  });
+
+  it('no error of the channel or of the callbacks comes out', async () => {
+    const ch = tableChannel();
+    const boom = () => {
+      throw new Error('boom');
+    };
+    ch.watchViewers = (_room, listener) => {
+      listener(1); // at once, as a channel may do
+      return boom;
+    };
+    const h = new HostSync({
+      channel: ch,
+      roomId: 'room-1',
+      now: () => 5000,
+      current: boom,
+      onAccepted: boom,
+      onViewers: boom,
+    });
+    h.update(stateWithPot(1), 'p2');
+    await settle();
+    const p: Proposal = { uid: 'a', playerId: 'p2', amountCents: 20, seq: 5000 * SEQ_SPAN, at: 1 };
+    expect(() => ch.propose([p])).not.toThrow();
+    expect(() => h.stop()).not.toThrow();
+  });
+
+  it('an answer cut off by a dropped line is sent again when the proposal comes back, 3 times at most', async () => {
+    const ch = tableChannel();
+    const sent: Array<[string, number, ProposalResult]> = [];
+    ch.answerProposal = (_room, uid, seq, result) => {
+      sent.push([uid, seq, result]);
+      return Promise.reject(new Error('disconnect'));
+    };
+    const t = shared(undefined, ch);
+    t.update();
+    await settle();
+    const p: Proposal = { uid: 'a', playerId: 'p2', amountCents: 40, seq: 5000 * SEQ_SPAN, at: 1 };
+    for (let i = 0; i < 5; i++) {
+      ch.propose([p]);
+      await settle(); // an unhandled rejection would fail the run
+    }
+    expect(sent).toEqual(Array(3).fill(['a', p.seq, 'accepted']));
+    expect(t.accepted).toHaveLength(1);
+  });
+
+  it('an answer the channel refuses, or fails to send, is ignored', async () => {
+    for (const answerProposal of [
+      () => Promise.reject(new Error('refused')),
+      () => {
+        throw new Error('sync boom');
+      },
+    ]) {
+      const ch = tableChannel();
+      ch.answerProposal = answerProposal;
+      const t = shared(undefined, ch);
+      t.update();
+      await settle();
+      expect(() => t.propose(5000)).not.toThrow();
+      expect(t.accepted).toHaveLength(1);
+      await settle(); // an unhandled rejection would fail the run
+    }
   });
 });

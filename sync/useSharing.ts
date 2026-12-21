@@ -1,23 +1,36 @@
-// Thin React hook over HostSync: the dealer's phone shares the game read-only. It sits outside the
-// game rules and never blocks a move. The HostSync is created in effects (never in a render), so a
-// StrictMode double mount just stops it and resumes the same stored room.
-import { useCallback, useEffect, useState } from 'react';
+// Thin React hook over HostSync: the dealer's phone shares the game, hears the bet proposals and
+// counts the connected phones. It sits outside the game rules and never blocks a move. The HostSync
+// is created in effects (never in a render), so a StrictMode double mount just stops it and resumes
+// the same stored room.
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameState } from '../types';
 import type { HostStatus, HostSync } from './hostSync';
+import type { AcceptedBet, TableNow } from './proposalDesk';
 import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './room';
 import { loadChannel } from './loadChannel';
 import { syncAvailable } from './syncConfig';
+
+/** How the proposals reach the game screen. */
+export interface TableBridge {
+  current: () => TableNow; // the game and the selected challenger as they are right now
+  onAccepted: (bet: AcceptedBet) => void; // only fills the bet field: the dealer plays the hand
+}
 
 export interface Sharing {
   available: boolean;
   roomId: string | null;
   status: 'off' | HostStatus;
+  viewers: number | null; // connected phones; null when not sharing, not live or unknown
   start(): Promise<void>;
   stop(): Promise<void>;
 }
 
-export function useSharing(state: GameState, challengerId: string): Sharing {
+export function useSharing(state: GameState, challengerId: string, table?: TableBridge): Sharing {
   const [available] = useState(() => syncAvailable());
+  // The latest bridge, so that the HostSync need not be created again when it changes
+  const tableRef = useRef(table);
+  tableRef.current = table;
+  const [viewers, setViewers] = useState<number | null>(null);
   // A room stored on this device is resumed without a new warning: consent was given for this game
   const [roomId, setRoomId] = useState<string | null>(() => (syncAvailable() ? loadHostedRoom() : null));
   const [status, setStatus] = useState<'off' | HostStatus>(() => (roomId ? 'starting' : 'off'));
@@ -35,8 +48,18 @@ export function useSharing(state: GameState, challengerId: string): Sharing {
       ([channel, { HostSync }]) => {
         if (cancelled) return; // unmounted while the channel loaded: nothing may stay live
         if (!channel) { setStatus('error'); return; }
+        const bridge = tableRef.current && {
+          current: () => tableRef.current!.current(),
+          onAccepted: (bet: AcceptedBet) => tableRef.current!.onAccepted(bet),
+        };
         try {
-          created = new HostSync({ channel, roomId, onStatus: s => { if (!cancelled) setStatus(s); } });
+          created = new HostSync({
+            channel,
+            roomId,
+            onStatus: s => { if (!cancelled) setStatus(s); },
+            onViewers: n => { if (!cancelled) setViewers(n); },
+            ...bridge,
+          });
         } catch {
           setStatus('error');
           return;
@@ -48,6 +71,7 @@ export function useSharing(state: GameState, challengerId: string): Sharing {
     return () => {
       cancelled = true;
       created?.stop();
+      setViewers(null);
     };
   }, [roomId, attempt]);
 
@@ -89,5 +113,5 @@ export function useSharing(state: GameState, challengerId: string): Sharing {
     }
   }, [roomId, host]);
 
-  return { available, roomId, status, start, stop };
+  return { available, roomId, status, viewers: status === 'live' ? viewers : null, start, stop };
 }
