@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { GameState } from '../types';
 import { formatAmountInput, formatEuro, parseAmount, toCurrency } from '../balances';
+import { giroLimitReached, isAllInAllowed } from '../gameState';
 import { haptic } from '../haptics';
 import { coinImage, noteImage, paintCoins } from '../tavolo/coinArt';
 import { addToBet, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
@@ -64,7 +65,8 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const hasError = !!error;
   const amount = parseAmount(bet);
   const current = Number.isNaN(amount) ? 0 : amount;
-  const allInDisabled = game.gameRound === 1;
+  const allInDisabled = !isAllInAllowed(game);
+  const limitReached = giroLimitReached(game);
   const tooLittle = game.pot < game.ante;
   const pieceOfPot = Math.max(0, toCurrency(game.pot - game.ante));
   const minBet = minimumBet(game.ante, game.pot);
@@ -189,6 +191,9 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         )}
       </div>
 
+      {limitReached && (
+        <p className="text-sm font-semibold text-gold text-center -mb-1">{game.rules.giriPerDealer}° giro finito: passa il mazzo</p>
+      )}
       {playHint && <p className="text-xs text-felt-faint text-center -mb-1">{playHint}</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <button
@@ -212,7 +217,9 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       <button
         onClick={() => { tap(6); onCloseBank(); }}
         disabled={hasError}
-        className="self-center text-sm font-medium text-felt-soft underline underline-offset-4 px-2 py-1 disabled:opacity-50"
+        className={limitReached
+          ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold disabled:opacity-50'
+          : 'self-center text-sm font-medium text-felt-soft underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
       >
         Chiudi banco e passa il mazzo
       </button>
