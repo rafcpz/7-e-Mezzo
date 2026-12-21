@@ -8,7 +8,7 @@ View the original app in AI Studio: https://ai.studio/apps/drive/10C33PORUxs_Z1v
 
 ## Run locally
 
-**Prerequisites:** Node.js 20+
+**Prerequisites:** Node.js 22.12+ (or 24/26)
 
 1. Install dependencies: `npm ci`
 2. Start the dev server: `npm run dev`

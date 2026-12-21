@@ -27,7 +27,7 @@ Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Play
 
 ## Tailwind / deploy
 
-- Tailwind only scans paths in `tailwind.config.js` `content`: `index.html`, `components/**`, root `*.{js,ts,jsx,tsx}`, `tavolo/**`. Add any new source folder there or its classes are silently dropped; restart the dev server after changing the config (cache can serve stale CSS).
+- Tailwind v4 via `@tailwindcss/vite` (no `tailwind.config.js` / PostCSS config): design tokens and keyframes are in the `@theme` block of `index.css`, classes are discovered automatically from the source files. Custom unlayered CSS in `index.css` wins over Tailwind utilities.
 - Deployed to GitHub Pages on push to `main` via `.github/workflows/deploy.yml`; `base: '/7-e-Mezzo/'` in `vite.config.ts`, so never hard-code `/` asset URLs. The bundle is public: never inject secrets at build time.
 - Modals/overlays such as `HistoryPanel` and `ExitSummary` render above the animated canvas; check z-index layering when adding UI.
 - Responsive layout is in `index.css` (`.game-root`, `.game-layout` with `--plate-size`, `.setup-card`, `.hand-controls`, `.outcome-btn`, `max-height` media queries): single column on phones, plate + controls side by side on tablets/desktops and landscape phones; the player strip is a wrapping grid so no card hides off-screen.

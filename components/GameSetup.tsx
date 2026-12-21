@@ -203,7 +203,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                   <div className={`hidden sm:block text-[#9DBFA9] ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
                     <GripVertical size={20} />
                   </div>
-                  <span className="w-8 h-8 rounded-full bg-porcelain text-ink font-display flex flex-shrink-0 items-center justify-center text-sm font-bold select-none">
+                  <span className="w-8 h-8 rounded-full bg-porcelain text-ink font-display flex shrink-0 items-center justify-center text-sm font-bold select-none">
                     {idx + 1}
                   </span>
                   

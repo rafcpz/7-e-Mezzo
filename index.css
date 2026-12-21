@@ -1,6 +1,26 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bodoni Moda", ui-serif, Georgia, serif;
+  --color-felt: #1E5B3A;
+  --color-felt-deep: #113522;
+  --color-porcelain: #F8F8F5;
+  --color-gold: #C9A445;
+  --color-ink: #1A2620;
+  --color-win: #9FE0B0;
+  --color-loss: #FFB4A8;
+}
+
+/* v3 kept a pointer cursor on buttons; v4's preflight uses the browser default */
+@layer base {
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 /* Opaque fallback (overscroll areas, safe areas, before the fixed layer paints).
    Keep it on html: a background on body would paint over the negative z-index layer. */
@@ -16,7 +36,7 @@ html { background-color: #1E5B3A; }
    - felt-grain-Nx.png: the 768x768 grain SVG (drawn at 256px and repeated) sampled at
      256*N device px, one file per device pixel ratio: image-set picks the file matching
      the screen (the only one downloaded), reproducing the former per-dpr filter output.
-   Both live in an image-set (single candidate for the haze; Autoprefixer adds
+   Both live in an image-set (single candidate for the haze; the CSS pipeline adds
    -webkit-image-set) so Vite prefixes their /textures/ URLs with the deploy base.
    Sizes, repeat and layer order are unchanged. */
 body.panno-biliardo::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 45% at 50% 26%, rgba(255,236,190,.16), transparent 70%), radial-gradient(130% 90% at 50% 30%, transparent 35%, rgba(0,0,0,.6) 100%), image-set(url("/textures/felt-haze.png") 1x), image-set(url("/textures/felt-grain-1x.png") 1x, url("/textures/felt-grain-2x.png") 2x, url("/textures/felt-grain-3x.png") 3x, url("/textures/felt-grain-4x.png") 4x); background-size: auto, auto, cover, 256px 256px; background-repeat: no-repeat, no-repeat, no-repeat, repeat; }
@@ -45,8 +65,8 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
   .outcome-btn { min-height: 52px; }
 }
 @media (max-height: 560px) {
-  .game-root { padding-top: max(2px, env(safe-area-inset-top)); padding-bottom: max(2px, env(safe-area-inset-bottom)); }
-  .hand-controls { padding-top: 0; gap: .3125rem; }
+  .game-root { padding-top: 0; padding-bottom: 0; }
+  .hand-controls { padding-top: 0; gap: .25rem; }
   .outcome-btn { min-height: 48px; }
 }
 
