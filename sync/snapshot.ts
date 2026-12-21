@@ -82,7 +82,9 @@ export const serializeSnapshot = (s: ViewSnapshot): string => JSON.stringify(s);
 export type ParsedSnapshot = { ok: true; snapshot: ViewSnapshot } | { ok: false; reason: 'invalid' | 'newer' };
 
 const INVALID: ParsedSnapshot = { ok: false, reason: 'invalid' };
-const LOG_TYPES: ReadonlySet<string> = new Set<GameLog['type']>(['ante', 'win', 'loss', 'collect', 'info', 'seat']);
+// Exhaustive on purpose: tsc fails here when a new log type is added
+const LOG_TYPES: Record<GameLog['type'], true> = { ante: true, win: true, loss: true, collect: true, info: true, seat: true };
+const isLogType = (x: string): x is GameLog['type'] => Object.prototype.hasOwnProperty.call(LOG_TYPES, x);
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -101,9 +103,9 @@ function parsePlayer(x: unknown): ViewPlayer | null {
 function parseLog(x: unknown): ViewLog | null {
   if (!isObj(x)) return null;
   const { id, type, message, amount, timestamp } = x;
-  if (!isStr(id) || !isStr(type) || !LOG_TYPES.has(type) || !isStr(message) || !isNum(timestamp)) return null;
+  if (!isStr(id) || !isStr(type) || !isLogType(type) || !isStr(message) || !isNum(timestamp)) return null;
   if (amount !== undefined && !isNum(amount)) return null;
-  const log: ViewLog = { id, type: type as GameLog['type'], message, timestamp };
+  const log: ViewLog = { id, type, message, timestamp };
   if (amount !== undefined) log.amount = amount;
   return log;
 }
