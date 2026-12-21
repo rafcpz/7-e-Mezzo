@@ -1,4 +1,4 @@
-import { GameState, Movement } from './types';
+import { GameLog, GameState, Movement, Player } from './types';
 import { isApproximatelyZero, toCurrency } from './balances';
 
 // End-of-night statistics, derived only from `GameState` (players and logs), never stored:
@@ -36,6 +36,39 @@ const positiveSum = (movements: Movement[]): number =>
 const positivePlayer = (movements: Movement[]): string | undefined =>
   movements.find((m) => m.amount > 0)?.playerId;
 
+// Saves written before seat changes have no `dealerId` on their logs and no `firstDealerId`.
+// Their `players` are still in the original order, where the bank simply passed to the next
+// player, so we replay the logs once at load time and write the dealer each entry produced.
+// Later seat changes reorder `players`, which is why this must happen before they do.
+// Returns new log objects (logs are immutable once written); newest-first like `state.logs`.
+export const backfillDealerIds = (players: Pick<Player, 'id'>[], logs: GameLog[], firstDealerId?: string): GameLog[] => {
+  if (players.length === 0) return logs;
+  let idx = Math.max(0, players.findIndex((p) => p.id === firstDealerId));
+  let pot = 0;
+  const filled = new Map<string, string>();
+  const rotate = (log: GameLog) => {
+    idx = (idx + 1) % players.length;
+    if (log.dealerId === undefined) filled.set(log.id, players[idx].id);
+  };
+  for (const log of [...logs].reverse()) {
+    const movements = (log.movements ?? []).filter((m) => Number.isFinite(m.amount));
+    if (log.type === 'ante' || log.type === 'win') {
+      for (const m of movements) if (m.amount < 0) pot = toCurrency(pot - m.amount);
+    } else if (log.type === 'loss') {
+      if (positivePlayer(movements) === undefined) continue;
+      pot = toCurrency(pot - positiveSum(movements));
+      if (isApproximatelyZero(pot)) {
+        pot = 0;
+        rotate(log);
+      }
+    } else if (log.type === 'collect') {
+      pot = 0;
+      rotate(log);
+    }
+  }
+  return logs.map((l) => (filled.has(l.id) ? { ...l, dealerId: filled.get(l.id) } : l));
+};
+
 export const computeStats = (state: GameState): GameStats => {
   const { players } = state;
   const known = new Set(players.map((p) => p.id));
@@ -52,9 +85,9 @@ export const computeStats = (state: GameState): GameStats => {
   const addGiro = () => {
     if (dealerId !== null) giri.set(dealerId, (giri.get(dealerId) ?? 0) + 1);
   };
-  // The log entry names the new dealer when it knows it (every save written since seat changes
-  // exist does); the next player in `players` order is only the fallback for older saves,
-  // which have no seat changes, so that order is the rotation.
+  // The log entry names the new dealer (every entry does: saves from before seat changes get
+  // their dealerId filled in when loaded, see backfillDealerIds). The next player in `players`
+  // order is only a safety net for a log that still lacks it or names an unknown player.
   const rotateDealer = (newDealerId?: string) => {
     if (newDealerId !== undefined && known.has(newDealerId)) {
       dealerId = newDealerId;

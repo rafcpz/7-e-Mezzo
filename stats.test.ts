@@ -4,6 +4,7 @@ import { createGameStore, GameStore } from './gameStore';
 import { createGameState, DEFAULT_RULES } from './gameState';
 import { anteMovements, handMovements, collectMovements } from './balances';
 import { GameLog, GameState, Movement, SavedGame } from './types';
+import { STORAGE_KEY, loadGame } from './storage';
 
 const NAMES = ['Anna', 'Bruno', 'Carla'];
 
@@ -568,5 +569,83 @@ describe('computeStats', () => {
       expect(sbancatiOf(s)).toEqual([0, 0, 1]);
       expect(s.players.every((p) => !p.away)).toBe(true);
     });
+  });
+});
+
+describe('old saves (no dealerId, rules or firstDealerId)', () => {
+  const makeStorage = () => {
+    const m = new Map<string, string>();
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+
+  // Plays a real game, then strips what only newer versions write, and loads it back.
+  const oldSave = (play: (store: GameStore) => void) => {
+    const { store } = setup();
+    play(store);
+    const { state, history } = store.getState();
+    const strip = (s: GameState) => {
+      const { rules, firstDealerId, ...rest } = s;
+      return { ...rest, logs: s.logs?.map(({ dealerId, ...l }) => l) };
+    };
+    const raw = { version: 1, state: strip(state), history: history.map((h) => ({ ...h, state: strip(h.state as GameState) })) };
+    const storage = makeStorage();
+    storage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    return { before: computeStats(state), game: loadGame(storage)! };
+  };
+  const playClose = (store: GameStore) => {
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno deals
+  };
+  const playSbancato = (store: GameStore) => {
+    playClose(store);
+    const g = store.getState();
+    g.collectAntes();
+    const ids = store.getState().state.players.map((p) => p.id);
+    store.getState().playHand(ids[2], 0.6, 'player'); // Carla empties the pot: sbancato, Carla deals
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Anna deals
+  };
+
+  it('loading fills dealerId on every rotating entry and keeps the stats', () => {
+    const { before, game } = oldSave(playClose);
+    expect(game.state.logs.filter((l) => l.type === 'collect').map((l) => l.dealerId)).toEqual(['p2']);
+    expect(computeStats(game.state)).toEqual(before);
+    expect(giriOf(before)).toEqual([1, 1, 0]);
+  });
+
+  it('adding a player after loading does not change the stats of the others', () => {
+    const { before, game } = oldSave(playClose);
+    const store = createGameStore(game, { save: vi.fn(), newId: () => 'new1', now: () => 9999 });
+    expect(store.getState().addPlayer('Dario')).toBeNull();
+    const after = statsOf(store);
+    expect(giriOf(after)).toEqual([1, 0, 1, 0]); // players: Anna, Dario, Bruno, Carla
+    expect(after.players.map((p) => [p.name, p.giri])).toEqual([['Anna', 1], ['Dario', 0], ['Bruno', 1], ['Carla', 0]]);
+    expect(before.players.map((p) => p.giri)).toEqual([1, 1, 0]);
+  });
+
+  it('an old save with a sbancato keeps the stats after a seat change', () => {
+    const { before, game } = oldSave(playSbancato);
+    expect(giriOf(before)).toEqual([2, 1, 1]);
+    expect(sbancatiOf(before)).toEqual([0, 0, 1]);
+    expect(game.state.logs.filter((l) => l.dealerId !== undefined).map((l) => l.dealerId).reverse()).toEqual(['p2', 'p3', 'p1']);
+    expect(computeStats(game.state)).toEqual(before);
+    const store = createGameStore(game, { save: vi.fn(), newId: () => 'new1', now: () => 9999 });
+    expect(store.getState().addPlayer('Dario')).toBeNull();
+    const after = statsOf(store);
+    const byName = Object.fromEntries(after.players.map((p) => [p.name, [p.giri, p.sbancati]]));
+    expect(byName).toEqual({ Anna: [2, 0], Bruno: [1, 0], Carla: [1, 1], Dario: [0, 0] });
+  });
+
+  it('undo after loading restores a snapshot that has rules and firstDealerId', () => {
+    const { game } = oldSave(playClose);
+    const store = createGameStore(game, { save: vi.fn(), newId: () => 'new1', now: () => 9999 });
+    store.getState().undo();
+    const s = store.getState().state;
+    expect(s.rules).toEqual(DEFAULT_RULES);
+    expect(s.firstDealerId).toBe('p1');
   });
 });

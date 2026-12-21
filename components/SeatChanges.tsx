@@ -62,6 +62,9 @@ export const SeatChanges: React.FC<Props> = ({ players, balances, onAdd, onRemov
               </button>
             )))}
           </ul>
+          {seated.length <= 2 && (
+            <p className="text-felt-muted text-sm mt-2">Al tavolo devono restare almeno 2 giocatori.</p>
+          )}
           {away.length > 0 && (
             <>
               <p className="text-sm text-felt-faint mt-3 mb-1">Usciti</p>

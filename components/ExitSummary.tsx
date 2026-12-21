@@ -109,7 +109,7 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
         <div className="p-5 sm:p-6 flex flex-col min-h-0 flex-1">
           <h3 className="font-display text-xl text-white mb-3 text-center shrink-0">Riepilogo della serata</h3>
           {/* One scroll area for standings, pot, statistics and copy, so the dialog always fits the screen */}
-          <div className="min-h-0 flex-1 overflow-y-auto mb-3 space-y-3">
+          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] mb-3 space-y-3">
             <ol className="divide-y divide-white/10">
               {rankPlayers(players, balances).map((p, i) => (
                 <li key={p.id} className="flex items-center justify-between py-2 gap-3">

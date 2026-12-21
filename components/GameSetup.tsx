@@ -314,8 +314,6 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           {anteError && (
             <p className="text-loss text-sm mt-2 font-medium">{anteError}</p>
           )}
-        
-
           <div className="mt-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <span id="tutto-label" className="text-base font-bold text-white">Puntare tutto il banco al primo giro</span>

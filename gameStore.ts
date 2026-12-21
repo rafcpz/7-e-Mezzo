@@ -242,9 +242,8 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       if (!canChangeSeats(state)) return NOT_NOW;
       const name = rawName.trim();
       if (!name) return 'Scrivi il nome del giocatore.';
-      if (state.players.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) {
-        return "C'è già un giocatore con questo nome.";
-      }
+      const same = state.players.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+      if (same) return same.away ? `${same.name} è uscito: usa Rientra.` : "C'è già un giocatore con questo nome.";
       const player: Player = { id: newId(), name, isDealer: false, roundsPlayed: 0 };
       set({
         history: pushHistory(history, state),
