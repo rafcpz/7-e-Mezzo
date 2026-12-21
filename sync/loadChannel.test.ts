@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseBackend, syncAvailable } from './syncConfig';
+import { FIREBASE_CONFIG, chooseBackend, syncAvailable } from './syncConfig';
 
 describe('chooseBackend', () => {
   it('is null without configuration and without the local flag', () => {
@@ -17,7 +17,8 @@ describe('chooseBackend', () => {
 });
 
 describe('syncAvailable', () => {
-  it('is false with no flag and a null FIREBASE_CONFIG', () => {
-    expect(syncAvailable()).toBe(false);
+  it('is on once the Firebase project configuration is filled in', () => {
+    expect(FIREBASE_CONFIG).not.toBeNull();
+    expect(syncAvailable()).toBe(true);
   });
 });
