@@ -238,3 +238,135 @@ describe('gameStore', () => {
     expect(save).toHaveBeenLastCalledWith({ version: 1, state, history });
   });
 });
+
+describe('seat changes', () => {
+  const allIds = (store: GameStore) => store.getState().state.players.map((p) => p.id);
+  const names = (store: GameStore) => store.getState().state.players.map((p) => p.name);
+  const NOT_NOW = 'Si cambia giocatori solo quando passa il banco.';
+
+  it('seat changes are refused during a round and before the first collect', () => {
+    const { store, ids } = setup();
+    expect(store.getState().addPlayer('Dario')).toBe(NOT_NOW);
+    store.getState().collectAntes();
+    expect(store.getState().addPlayer('Dario')).toBe(NOT_NOW);
+    expect(store.getState().removePlayer(ids[2])).toBe(NOT_NOW);
+    expect(store.getState().rejoinPlayer(ids[2])).toBe(NOT_NOW);
+    expect(store.getState().history).toHaveLength(1); // only the collect
+  });
+
+  it('a joiner pays the next imposta, plays, and gets the bank last', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno is the dealer
+    expect(store.getState().addPlayer('Dario')).toBeNull();
+    expect(names(store)).toEqual(['Anna', 'Dario', 'Bruno', 'Carla']);
+    const first = store.getState().collectAntes();
+    const s = store.getState().state;
+    expect(s.pot).toBe(0.8);
+    const ante = s.logs[0];
+    expect(ante.movements!.map((m) => m.playerId).sort()).toEqual([...allIds(store)].sort());
+    const dario = s.players.find((p) => p.name === 'Dario')!.id;
+    expect(first).toBe(ids[2]); // Carla
+    expect(store.getState().playHand(ids[2], 0.2, 'dealer')).toEqual({ ok: true, nextChallengerId: ids[0] });
+    expect(store.getState().playHand(ids[0], 0.2, 'dealer')).toEqual({ ok: true, nextChallengerId: dario });
+    store.getState().playHand(dario, 0.2, 'dealer');
+    expect(store.getState().state.gameRound).toBe(2);
+    expect(zeroSum(store, allIds(store))).toBe(true);
+    store.getState().closeBank(); // Bruno -> Carla
+    store.getState().closeBank(); // Carla -> Anna
+    store.getState().closeBank(); // Anna -> Dario last
+    expect(store.getState().state.currentDealerId).toBe(dario);
+  });
+
+  it('a leaver keeps the balance and stops paying', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().playHand(ids[1], 0.5, 'dealer');
+    store.getState().closeBank();
+    expect(store.getState().removePlayer(ids[2])).toBeNull();
+    expect(store.getState().state.logs[0].message).toBe('Esce Carla con −0,20 €');
+    expect(store.getState().state.logs[0].movements).toBeUndefined();
+    const before = bal(store, ids)[ids[2]];
+    store.getState().collectAntes();
+    expect(store.getState().state.pot).toBe(0.4);
+    expect(store.getState().state.logs[0].movements).toHaveLength(2);
+    expect(bal(store, ids)[ids[2]]).toBe(before);
+    expect(zeroSum(store, ids)).toBe(true);
+    store.getState().closeBank();
+    expect(store.getState().removePlayer(ids[0])).toBe('Al tavolo devono restare almeno 2 giocatori.');
+  });
+
+  it('the designated dealer leaving passes the bank on', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno
+    expect(store.getState().removePlayer(ids[1])).toBeNull();
+    const s = store.getState().state;
+    expect(s.currentDealerId).toBe(ids[2]);
+    expect(s.players.find((p) => p.id === ids[2])!.isDealer).toBe(true);
+    expect(s.players.find((p) => p.id === ids[1])!.isDealer).toBe(false);
+    expect(s.logs[0].dealerId).toBe(ids[2]);
+  });
+
+  it('a rejoiner keeps the balance and sits last', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Bruno
+    store.getState().removePlayer(ids[2]); // Carla leaves
+    const before = bal(store, ids)[ids[2]];
+    store.getState().collectAntes();
+    store.getState().closeBank(); // Anna (Bruno -> Anna)
+    expect(store.getState().rejoinPlayer(ids[2])).toBeNull();
+    expect(names(store)).toEqual(['Anna', 'Bruno', 'Carla']); // dealer Anna at index 0: Carla appended last
+    expect(store.getState().state.players.find((p) => p.id === ids[2])!.away).toBeUndefined();
+    expect(bal(store, ids)[ids[2]]).toBe(before);
+    expect(store.getState().state.logs[0].message).toBe('Rientra Carla');
+    expect(zeroSum(store, ids)).toBe(true);
+  });
+
+  it('undo of a seat change restores seating and dealer', () => {
+    const moves: [string, (s: GameStore, ids: string[]) => string | null][] = [
+      ['Entra Dario', (s) => s.getState().addPlayer('Dario')],
+      ['Esce Bruno con −0,20 €', (s, ids) => s.getState().removePlayer(ids[1])],
+    ];
+    for (const [msg, move] of moves) {
+      const { store, ids } = setup();
+      store.getState().collectAntes();
+      store.getState().closeBank(); // Bruno
+      const before = structuredClone(store.getState().state);
+      expect(move(store, ids)).toBeNull();
+      expect(store.getState().undo()).toBe(`Annullato: ${msg}`);
+      expect(store.getState().state).toEqual(before);
+    }
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    store.getState().removePlayer(ids[2]);
+    const before = structuredClone(store.getState().state);
+    store.getState().rejoinPlayer(ids[2]);
+    expect(store.getState().undo()).toBe('Annullato: Rientra Carla');
+    expect(store.getState().state).toEqual(before);
+  });
+
+  it('rotating entries record the new dealer', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    expect(store.getState().state.logs[0].type).toBe('collect');
+    expect(store.getState().state.logs[0].dealerId).toBe(ids[1]);
+    store.getState().collectAntes();
+    store.getState().playHand(ids[2], 0.6, 'player'); // sbancato, Carla beats Bruno
+    const [banner, win] = store.getState().state.logs;
+    expect(win.dealerId).toBe(ids[2]);
+    expect(banner.dealerId).toBeUndefined();
+  });
+
+  it('duplicate and empty names are refused', () => {
+    const { store } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    expect(store.getState().addPlayer(' anna ')).toBe("C'è già un giocatore con questo nome.");
+    expect(store.getState().addPlayer('')).not.toBeNull();
+    expect(store.getState().addPlayer('   ')).not.toBeNull();
+  });
+});

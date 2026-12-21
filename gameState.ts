@@ -1,4 +1,4 @@
-import { GameRules, GameState, HistoryEntry } from './types';
+import { GameRules, GameState, HistoryEntry, Player } from './types';
 import { toCurrency, formatBalance } from './balances';
 
 export const UNDO_LIMIT = 200;
@@ -13,6 +13,12 @@ export const isAllInAllowed = (state: GameState): boolean =>
 
 export const giroLimitReached = (state: GameState): boolean =>
   state.rules.giriPerDealer !== null && state.gameRound > state.rules.giriPerDealer;
+
+// Players at the table (not away), in table order
+export const seatedPlayers = (players: Player[]): Player[] => players.filter((p) => !p.away);
+
+// Seats change only between banks, once the game has started
+export const canChangeSeats = (state: GameState): boolean => !state.roundActive && state.logs.length > 0;
 
 export const createGameState = (
   names: string[],

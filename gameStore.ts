@@ -1,6 +1,6 @@
 import { createStore, StoreApi } from 'zustand/vanilla';
-import { GameLog, GameState, HistoryEntry, Movement, SavedGame } from './types';
-import { pushHistory, undo as undoMove, describeUndo, nextChallengerId, giroAfterHand } from './gameState';
+import { GameLog, GameState, HistoryEntry, Movement, Player, SavedGame } from './types';
+import { pushHistory, undo as undoMove, describeUndo, nextChallengerId, giroAfterHand, seatedPlayers, canChangeSeats } from './gameState';
 import { saveGame } from './storage';
 import {
   toCurrency,
@@ -9,6 +9,8 @@ import {
   handMovements,
   collectMovements,
   formatEuro,
+  formatBalance,
+  computeBalances,
 } from './balances';
 
 export type HandResult = { ok: true; nextChallengerId: string } | { ok: false; error: string | null };
@@ -19,6 +21,9 @@ export interface GameStoreState {
   collectAntes(): string; // id of the first challenger to propose; '' and no change if a round is already active
   playHand(challengerId: string, amount: number, winner: 'player' | 'dealer'): HandResult;
   closeBank(): void; // no change without a current dealer
+  addPlayer(name: string): string | null; // Italian error, or null when done
+  removePlayer(id: string): string | null;
+  rejoinPlayer(id: string): string | null;
   undo(): string | null; // describeUndo message, or null when there is nothing to undo
 }
 
@@ -41,7 +46,18 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     amount?: number,
     movements?: Movement[],
     timestamp: number = now(),
-  ): GameLog => ({ id: newId(), timestamp, message, type, amount, movements });
+    dealerId?: string,
+  ): GameLog => ({ id: newId(), timestamp, message, type, amount, movements, ...(dealerId ? { dealerId } : {}) });
+
+  const NOT_NOW = 'Si cambia giocatori solo quando passa il banco.';
+
+  // Players with `id` moved (or inserted) just before the current dealer, i.e. last in the rotation
+  const seatLast = (players: Player[], dealerId: string | null, player: Player): Player[] => {
+    const rest = players.filter((p) => p.id !== player.id);
+    const dealerIdx = rest.findIndex((p) => p.id === dealerId);
+    if (dealerIdx <= 0) return [...rest, player];
+    return [...rest.slice(0, dealerIdx), player, ...rest.slice(dealerIdx)];
+  };
 
   // Bank passes to the next player (used by closeBank and sbancato)
   const switchDealer = (
@@ -50,9 +66,10 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     finalPot: number,
     challenger?: { id: string; name: string },
   ): GameState => {
-    const currentIdx = state.players.findIndex((p) => p.id === state.currentDealerId);
-    const nextDealer = state.players[(currentIdx + 1) % state.players.length];
-    const currentDealer = state.players[currentIdx];
+    const seated = seatedPlayers(state.players);
+    const currentIdx = seated.findIndex((p) => p.id === state.currentDealerId);
+    const nextDealer = seated[(currentIdx + 1) % seated.length];
+    const currentDealer = state.players.find((p) => p.id === state.currentDealerId)!;
 
     const newLogs: GameLog[] = [];
     if (reason === 'sbancato' && challenger) {
@@ -69,6 +86,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
           -finalPot,
           handMovements(challenger.id, finalPot, 'player'),
           now() - 1,
+          nextDealer.id,
         ),
       );
     } else {
@@ -78,6 +96,8 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
           'collect',
           finalPot,
           collectMovements(currentDealer.id, finalPot),
+          undefined,
+          nextDealer.id,
         ),
       );
     }
@@ -119,8 +139,9 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     collectAntes: () => {
       const { state, history } = get();
       if (state.roundActive) return '';
-      const totalAnte = toCurrency(state.players.length * state.ante);
-      const first = nextChallengerId(state.players, state.currentDealerId, [], null);
+      const seated = seatedPlayers(state.players);
+      const totalAnte = toCurrency(seated.length * state.ante);
+      const first = nextChallengerId(seated, state.currentDealerId, [], null);
       set({
         history: pushHistory(history, state),
         state: {
@@ -132,7 +153,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
               `Tutti pagano l'imposta (${formatEuro(state.ante)})`,
               'ante',
               totalAnte,
-              anteMovements(state.players.map((p) => p.id), state.ante),
+              anteMovements(seated.map((p) => p.id), state.ante),
             ),
             ...state.logs,
           ],
@@ -152,14 +173,14 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
         return { ok: false, error: 'Impossibile pagare più del piatto disponibile.' };
       }
       const challenger = state.players.find((p) => p.id === challengerId);
-      if (!challenger || state.playersPlayedThisRound.includes(challenger.id)) {
+      if (!challenger || challenger.away || state.playersPlayedThisRound.includes(challenger.id)) {
         return { ok: false, error: null };
       }
       // A win within the tolerance above the pot is clamped to the pot
       const amount = winner === 'player' ? Math.min(rounded, state.pot) : rounded;
       const nextHistory = pushHistory(history, state);
       // The giro change and the next proposal come from this one calculation
-      const giro = giroAfterHand(state.players, state.currentDealerId, state.playersPlayedThisRound, challenger.id);
+      const giro = giroAfterHand(seatedPlayers(state.players), state.currentDealerId, state.playersPlayedThisRound, challenger.id);
 
       if (winner === 'player') {
         const remainingPot = toCurrency(state.pot - amount);
@@ -214,6 +235,77 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       const { state, history } = get();
       if (!state.players.some((p) => p.id === state.currentDealerId)) return;
       set({ history: pushHistory(history, state), state: switchDealer(state, 'collect', state.pot) });
+    },
+
+    addPlayer: (rawName) => {
+      const { state, history } = get();
+      if (!canChangeSeats(state)) return NOT_NOW;
+      const name = rawName.trim();
+      if (!name) return 'Scrivi il nome del giocatore.';
+      if (state.players.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) {
+        return "C'è già un giocatore con questo nome.";
+      }
+      const player: Player = { id: newId(), name, isDealer: false, roundsPlayed: 0 };
+      set({
+        history: pushHistory(history, state),
+        state: {
+          ...state,
+          players: seatLast(state.players, state.currentDealerId, player),
+          logs: [makeLog(`Entra ${name}`, 'seat'), ...state.logs],
+        },
+      });
+      return null;
+    },
+
+    removePlayer: (id) => {
+      const { state, history } = get();
+      if (!canChangeSeats(state)) return NOT_NOW;
+      const leaver = state.players.find((p) => p.id === id);
+      if (!leaver || leaver.away) return 'Giocatore non trovato.';
+      const seated = seatedPlayers(state.players);
+      if (seated.length < 3) return 'Al tavolo devono restare almeno 2 giocatori.';
+      const balance = computeBalances(state.players.map((p) => p.id), state.logs)[id] ?? 0;
+      let dealerId = state.currentDealerId;
+      let newDealerId: string | undefined;
+      if (id === state.currentDealerId) {
+        const idx = seated.findIndex((p) => p.id === id);
+        newDealerId = seated[(idx + 1) % seated.length].id;
+        dealerId = newDealerId;
+      }
+      set({
+        history: pushHistory(history, state),
+        state: {
+          ...state,
+          currentDealerId: dealerId,
+          players: state.players.map((p) => ({
+            ...p,
+            away: p.id === id ? true : p.away,
+            isDealer: p.id === dealerId,
+          })),
+          logs: [
+            makeLog(`Esce ${leaver.name} con ${formatBalance(balance)}`, 'seat', undefined, undefined, now(), newDealerId),
+            ...state.logs,
+          ],
+        },
+      });
+      return null;
+    },
+
+    rejoinPlayer: (id) => {
+      const { state, history } = get();
+      if (!canChangeSeats(state)) return NOT_NOW;
+      const player = state.players.find((p) => p.id === id);
+      if (!player || !player.away) return 'Giocatore non trovato.';
+      const { away: _away, ...back } = player;
+      set({
+        history: pushHistory(history, state),
+        state: {
+          ...state,
+          players: seatLast(state.players, state.currentDealerId, back),
+          logs: [makeLog(`Rientra ${player.name}`, 'seat'), ...state.logs],
+        },
+      });
+      return null;
     },
 
     undo: () => {
