@@ -3,7 +3,7 @@
 // StrictMode double mount just stops it and resumes the same stored room.
 import { useCallback, useEffect, useState } from 'react';
 import { GameState } from '../types';
-import { HostStatus, HostSync } from './hostSync';
+import type { HostStatus, HostSync } from './hostSync';
 import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './room';
 import { loadChannel } from './loadChannel';
 import { syncAvailable } from './syncConfig';
@@ -22,17 +22,25 @@ export function useSharing(state: GameState, challengerId: string): Sharing {
   const [roomId, setRoomId] = useState<string | null>(() => (syncAvailable() ? loadHostedRoom() : null));
   const [status, setStatus] = useState<'off' | HostStatus>(() => (roomId ? 'starting' : 'off'));
   const [host, setHost] = useState<HostSync | null>(null);
+  // Bumped on a state change after a failed load, so the load is tried again (never in a loop)
+  const [attempt, setAttempt] = useState(0);
 
   // Creates the HostSync when a room is set; stops it on unmount (the room stays, to resume it)
   useEffect(() => {
     if (roomId === null) return;
     let cancelled = false;
     let created: HostSync | null = null;
-    loadChannel().then(
-      channel => {
+    // The sync code loads together with the channel, so it stays out of the main chunk
+    Promise.all([loadChannel(), import('./hostSync')]).then(
+      ([channel, { HostSync }]) => {
         if (cancelled) return; // unmounted while the channel loaded: nothing may stay live
         if (!channel) { setStatus('error'); return; }
-        created = new HostSync({ channel, roomId, onStatus: s => { if (!cancelled) setStatus(s); } });
+        try {
+          created = new HostSync({ channel, roomId, onStatus: s => { if (!cancelled) setStatus(s); } });
+        } catch {
+          setStatus('error');
+          return;
+        }
         setHost(created);
       },
       () => { if (!cancelled) setStatus('error'); },
@@ -41,11 +49,16 @@ export function useSharing(state: GameState, challengerId: string): Sharing {
       cancelled = true;
       created?.stop();
     };
-  }, [roomId]);
+  }, [roomId, attempt]);
 
   // Publishes the current state; also runs once the HostSync exists, so a resume publishes promptly
   useEffect(() => {
     host?.update(state, challengerId);
+    // A failed load is tried again on the next change of the game
+    if (host === null && roomId !== null && status === 'error') {
+      setStatus('starting');
+      setAttempt(a => a + 1);
+    }
   }, [host, state, challengerId]);
 
   const start = useCallback(async () => {

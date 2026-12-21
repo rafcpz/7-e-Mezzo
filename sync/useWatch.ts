@@ -28,10 +28,14 @@ export function useWatch(roomId: string): WatchState & { now: number } {
             setState(s => applyJson(s, null, Date.now()));
             return;
           }
-          stop = channel.watch(roomId, {
-            onJson: json => setState(s => applyJson(s, json, Date.now())),
-            onStatus: status => setState(s => applyStatus(s, status)),
-          });
+          try {
+            stop = channel.watch(roomId, {
+              onJson: json => setState(s => applyJson(s, json, Date.now())),
+              onStatus: status => setState(s => applyStatus(s, status)),
+            });
+          } catch {
+            retry = setTimeout(start, RETRY_LOAD_MS);
+          }
         },
         () => {
           if (!disposed) retry = setTimeout(start, RETRY_LOAD_MS);
