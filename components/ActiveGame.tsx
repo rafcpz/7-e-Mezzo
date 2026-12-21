@@ -15,6 +15,8 @@ import { HandControls } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
 import { ExitSummary } from './ExitSummary';
+import { SharePanel } from './SharePanel';
+import { useSharing } from '../sync/useSharing';
 
 interface ActiveGameProps {
   initialGame: SavedGame;
@@ -58,6 +60,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const sharing = useSharing(gameState, selectedChallengerId);
 
   useWakeLock(true);
 
@@ -197,6 +201,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 >
                   Storico
                 </button>
+                {sharing.available && (
+                  <button
+                    role="menuitem"
+                    className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
+                    onClick={() => { setShowShare(true); setShowMenu(false); }}
+                  >
+                    Condividi partita{sharing.status === 'live' && <span className="text-felt-faint"> · in diretta</span>}
+                  </button>
+                )}
                 <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Animazioni</div>
                 {([['auto', 'Come il sistema'], ['full', 'Sempre']] as const).map(([value, label]) => (
                   <button
@@ -303,6 +316,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           onRemove={id => store.getState().removePlayer(id)}
           onRejoin={id => store.getState().rejoinPlayer(id)}
           onClose={() => setShowSeats(false)}
+        />
+      )}
+      {showShare && (
+        <SharePanel
+          roomId={sharing.roomId}
+          status={sharing.status}
+          onStart={() => { void sharing.start(); }}
+          onStop={() => { void sharing.stop(); }}
+          onClose={() => setShowShare(false)}
         />
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}

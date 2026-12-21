@@ -6,7 +6,13 @@ import { GameRules, GameView, SavedGame } from './types';
 import { createGameState } from './gameState';
 import { loadSettings, saveSettings } from './settings';
 import { clearGame, loadGame } from './storage';
-import { parseWatchHash } from './sync/room';
+import { endHosting, parseWatchHash } from './sync/room';
+import { loadChannel } from './sync/loadChannel';
+
+// Closes the room this device hosts, if any, and forgets it; never waits, never throws
+const closeHostedRoom = () => {
+  void loadChannel().then(channel => endHosting(channel), () => endHosting(null)).catch(() => {});
+};
 
 // The watch page never touches the game store, the sounds or the plate: its own chunk
 const WatchView = lazy(() => import('./components/WatchView'));
@@ -17,6 +23,11 @@ function App() {
   const [game, setGame] = useState<SavedGame | null>(null);
   // A game saved on this device from an earlier visit, if any
   const [saved, setSaved] = useState<SavedGame | null>(() => loadGame());
+
+  // A room left without a saved game (the game was deleted elsewhere) is closed at start
+  useEffect(() => {
+    if (loadGame() === null) closeHostedRoom();
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => setHash(location.hash);
@@ -31,6 +42,7 @@ function App() {
 
   const handleNewGame = () => {
     clearGame();
+    closeHostedRoom();
     setSaved(null);
   };
 
@@ -44,6 +56,7 @@ function App() {
   // Leaving the table ends the evening: the saved game is deleted
   const handleExit = () => {
     clearGame();
+    closeHostedRoom();
     setGame(null);
     setSaved(null);
     setCurrentView(GameView.SETUP);
