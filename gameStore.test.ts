@@ -162,7 +162,7 @@ describe('gameStore', () => {
     const earlier = store.getState().state;
     store.getState().playHand(ids[1], 0.5, 'dealer');
     const msg = store.getState().undo();
-    expect(msg).toBe('Annullato: Bruno perde. Paga al piatto +0,50 €');
+    expect(msg).toBe('Annullato: Bruno perde. Paga al piatto −0,50 €');
     expect(store.getState().state).toEqual(earlier);
     expect(store.getState().history).toHaveLength(1);
   });
@@ -177,7 +177,7 @@ describe('gameStore', () => {
     expect(store.getState().state.pot).toBe(0);
     const msg = store.getState().undo();
     // The money entry, not the informational SBANCATO banner, names the undo
-    expect(msg).toBe('Annullato: Carla vince la mano contro il banco −0,90 €');
+    expect(msg).toBe('Annullato: Carla vince la mano contro il banco +0,90 €');
     expect(store.getState().state).toEqual(before);
     expect(store.getState().state.pot).toBe(0.9);
     expect(zeroSum(store, ids)).toBe(true);
