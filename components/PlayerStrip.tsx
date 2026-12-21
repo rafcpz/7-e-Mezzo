@@ -68,7 +68,7 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, balances, play
         <div
           key={p.id}
           ref={el => cardRef(p.id, el)}
-          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl bg-black/20 px-2 py-1.5 ${
+          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl bg-black/25 px-2 py-1.5 ${
             p.id === dealerId ? 'shadow-[inset_0_0_0_1.5px_var(--color-gold)]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
           }`}
         >

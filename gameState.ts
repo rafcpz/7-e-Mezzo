@@ -1,5 +1,5 @@
 import { GameRules, GameState, HistoryEntry, Player } from './types';
-import { toCurrency, formatBalance } from './balances';
+import { toCurrency, formatBalance, shownAmount } from './balances';
 
 export const UNDO_LIMIT = 200;
 
@@ -69,9 +69,8 @@ export const describeUndo = (current: GameState, restored: GameState): string =>
   if (added <= 0) return 'Annullato';
   // The oldest entry the move added is the move itself (later ones are follow-ups like "Giro 2")
   const entry = current.logs[added - 1];
-  const amount =
-    entry.amount === undefined ? '' : ` ${formatBalance(entry.amount)}`;
-  return `Annullato: ${entry.message}${amount}`;
+  const amount = shownAmount(entry);
+  return `Annullato: ${entry.message}${amount === undefined ? '' : ` ${formatBalance(amount)}`}`;
 };
 
 // One play per player per dealer giro. Returns the updated list of who played;

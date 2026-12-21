@@ -1,7 +1,8 @@
 import React from 'react';
 import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus } from 'lucide-react';
 import { GameLog } from '../types';
-import { formatEuro, potAfterLogs } from '../balances';
+import { formatBalance, formatEuro, potAfterLogs, shownAmount } from '../balances';
+import { balanceTone } from './PlayerStrip';
 
 interface Props {
   logs: GameLog[];
@@ -12,12 +13,13 @@ interface Props {
 // with a long history. Italian 24h time, e.g. "14:05:09".
 const logTimeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-// An icon and a colour per kind of move, so the history reads at a glance
+// An icon and a colour per kind of move, so the history reads at a glance. 'win' and 'loss' are
+// the bank's side: a 'win' entry is a player who lost the hand, so it points down
 const LOG_ICON: Record<GameLog['type'], typeof Coins> = {
-  ante: Coins, win: TrendingUp, loss: TrendingDown, collect: HandCoins, info: Info, seat: Info,
+  ante: Coins, win: TrendingDown, loss: TrendingUp, collect: HandCoins, info: Info, seat: Info,
 };
 const LOG_TONE: Record<GameLog['type'], string> = {
-  ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint',
+  ante: 'text-gold', win: 'text-loss', loss: 'text-win', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint',
 };
 
 const iconFor = (log: GameLog) => (log.type === 'seat' ? (log.message.startsWith('Esce') ? UserMinus : UserPlus) : LOG_ICON[log.type]);
@@ -44,6 +46,7 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
             logs.map(log => {
               const Icon = iconFor(log);
               const pot = pots.get(log.id);
+              const amount = shownAmount(log);
               return (
                 <li key={log.id} className="flex items-start gap-3 py-2.5">
                   <span className={`mt-0.5 shrink-0 ${LOG_TONE[log.type]}`} aria-hidden="true"><Icon size={16} /></span>
@@ -54,9 +57,9 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
                       {pot !== undefined && <> · Piatto {formatEuro(pot)}</>}
                     </p>
                   </div>
-                  {log.amount !== undefined && (
-                    <span className={`font-display font-bold tabular-nums whitespace-nowrap ${log.type === 'loss' ? 'text-loss' : 'text-win'}`}>
-                      {log.type === 'loss' ? '−' : '+'}{formatEuro(Math.abs(log.amount))}
+                  {amount !== undefined && (
+                    <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(amount)}`}>
+                      {formatBalance(amount)}
                     </span>
                   )}
                 </li>

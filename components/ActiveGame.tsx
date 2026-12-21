@@ -167,7 +167,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   );
   const stats = useMemo(() => computeStats(gameState), [gameState]);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
-  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-soft disabled:opacity-40';
+  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
 
   return (
     <div className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
@@ -176,7 +176,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
           <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
         </button>
-        <span className="min-w-0 flex flex-col items-center leading-tight text-sm text-felt-muted whitespace-nowrap text-center px-1">
+        <span className="min-w-0 flex flex-col items-center leading-tight text-sm text-felt-text whitespace-nowrap text-center px-1">
           Giro {gameState.gameRound}
           <span className="text-xs max-[359px]:hidden">imposta {formatEuro(gameState.ante)}</span>
         </span>
