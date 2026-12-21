@@ -5,6 +5,12 @@
   --font-display: "Bodoni Moda", ui-serif, Georgia, serif;
   --color-felt: #1E5B3A;
   --color-felt-deep: #113522;
+  --color-felt-dark: #0E2E1D;
+  /* Light greens for text on the felt, from brightest to faintest */
+  --color-felt-text: #EAF3EC;
+  --color-felt-soft: #CFE5D6;
+  --color-felt-muted: #B5D3BF;
+  --color-felt-faint: #9DBFA9;
   --color-porcelain: #F8F8F5;
   --color-gold: #C9A445;
   --color-ink: #1A2620;

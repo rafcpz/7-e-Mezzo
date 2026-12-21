@@ -89,7 +89,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   return (
     <div className="hand-controls mt-auto flex flex-col">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-sm text-[#B5D3BF] mr-0.5">Chi gioca</span>
+        <span className="text-sm text-felt-muted mr-0.5">Chi gioca</span>
         {challengers.map(p => {
           const done = game.playersPlayedThisRound.includes(p.id);
           return (
@@ -107,10 +107,10 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       </div>
 
       <div>
-        <div className="flex justify-between items-baseline text-sm text-[#B5D3BF] mb-1">
+        <div className="flex justify-between items-baseline text-sm text-felt-muted mb-1">
           <span className="min-w-0 truncate">
             Puntata
-            {pieces && <span className="ml-1.5 text-xs text-[#9DBFA9] tabular-nums">{pieces}</span>}
+            {pieces && <span className="ml-1.5 text-xs text-felt-faint tabular-nums">{pieces}</span>}
           </span>
           <button
             onClick={() => onBet('')}
@@ -169,7 +169,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           </button>
         </div>
         {tooLittle && !hasError && (
-          <p className="text-xs text-[#9DBFA9] mt-1">Il piatto è meno dell'ante: si può puntare solo il piatto.</p>
+          <p className="text-xs text-felt-faint mt-1">Il piatto è meno dell'ante: si può puntare solo il piatto.</p>
         )}
         {showField && (
           <input
@@ -189,7 +189,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         )}
       </div>
 
-      {playHint && <p className="text-xs text-[#9DBFA9] text-center -mb-1">{playHint}</p>}
+      {playHint && <p className="text-xs text-felt-faint text-center -mb-1">{playHint}</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
@@ -202,7 +202,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         <button
           onClick={() => { tap(14); onPlay('player'); }}
           disabled={!canPlayHand}
-          className="outcome-btn rounded-2xl bg-[#0E2E1D] text-white font-bold text-[17px] leading-tight flex flex-col items-center justify-center shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40"
+          className="outcome-btn rounded-2xl bg-felt-dark text-white font-bold text-[17px] leading-tight flex flex-col items-center justify-center shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40"
         >
           <span className="truncate max-w-full px-1">Vince {challenger ? challenger.name : 'lo sfidante'}</span>
           <small className="font-semibold text-[12px] opacity-85">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
@@ -212,7 +212,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       <button
         onClick={() => { tap(6); onCloseBank(); }}
         disabled={hasError}
-        className="self-center text-sm font-medium text-[#CFE5D6] underline underline-offset-4 px-2 py-1 disabled:opacity-50"
+        className="self-center text-sm font-medium text-felt-soft underline underline-offset-4 px-2 py-1 disabled:opacity-50"
       >
         Chiudi banco e passa il mazzo
       </button>
