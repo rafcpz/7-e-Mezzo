@@ -115,7 +115,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   };
 
   return (
-    <div className="w-full max-w-[440px] md:max-w-3xl mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
+    <div className="w-full max-w-[440px] md:max-w-4xl mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
       <div className="text-center mb-8 [@media(max-height:620px)]:mb-4">
         <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
         <p className="text-felt-muted text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
@@ -200,7 +200,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         {name}
                       </span>
                       {idx === 0 && (
-                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap">
+                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-nowrap max-w-full truncate">
                           Primo Mazziere
                         </span>
                       )}
