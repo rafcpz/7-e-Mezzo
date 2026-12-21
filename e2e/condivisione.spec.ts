@@ -157,3 +157,54 @@ test('players who leave stay visible to the viewer', async ({ browser }) => {
   await expect(viewer.getByText(/Usciti:.*Anna/)).toBeVisible();
   await context.close();
 });
+
+test('stopping sharing ends the room for the viewer', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const viewer = await context.newPage();
+  const link = await startShared(host);
+
+  await viewer.goto(link);
+  await viewer.getByRole('button', { name: 'Bruno' }).click();
+  await expect(balance(viewer)).toBeVisible();
+
+  await openSharePanel(host);
+  await host.getByRole('button', { name: 'Smetti di condividere' }).click();
+  await expect(viewer.getByText('La partita non esiste o è finita.')).toBeVisible();
+  await context.close();
+});
+
+test('a new game is not shared without asking again', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  await startShared(host);
+
+  await host.getByRole('button', { name: 'Esci dalla partita' }).click();
+  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
+  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
+
+  await host.getByRole('button', { name: 'Menu' }).click();
+  const item = host.getByRole('menuitem', { name: /Condividi partita/ });
+  await expect(item).toBeVisible();
+  await expect(item).not.toContainText('in diretta');
+  await item.click();
+  const dialog = host.getByRole('dialog', { name: 'Condividi partita' });
+  await expect(dialog.getByRole('button', { name: 'Condividi', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Link alla partita' })).toHaveCount(0);
+  await context.close();
+});
+
+test('an unknown identity asks Chi sei? again', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const viewer = await context.newPage();
+  const link = await startShared(host);
+
+  const roomId = link.split('#/guarda/')[1];
+  await viewer.goto(link);
+  await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
+  await viewer.evaluate(id => localStorage.setItem('7-e-mezzo:chi-sei:' + id, 'giocatore-che-non-esiste'), roomId);
+  await viewer.reload();
+  await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
+  await context.close();
+});
