@@ -327,6 +327,43 @@ test('fits phones (portrait and landscape), tablets and desktops without hidden 
   }
 });
 
+for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena', 'Fabio']]) {
+  test(`${extra.length + 2} players: the hand buttons stay on screen for the whole giro`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await startGame(page, { players: extra });
+    const picker = page.getByRole('group', { name: 'Chi gioca' });
+    const checkFits = async (when: string) => {
+      // iPhone SE, iPhone 14 with and without Safari's bars, a small Android, a phone turned landscape
+      for (const [width, height] of [[375, 667], [375, 812], [390, 664], [390, 745], [360, 740], [844, 390]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const m = await page.evaluate(() => {
+          const last = Array.from(document.querySelectorAll('button')).find((b) => b.textContent!.includes('Chiudi banco'))!;
+          return { bottom: last.getBoundingClientRect().bottom + scrollY, h: innerHeight, scrollW: document.documentElement.scrollWidth, w: document.documentElement.clientWidth };
+        });
+        expect(m.bottom, `${when}, ${width}x${height}`).toBeLessThanOrEqual(m.h);
+        expect(m.scrollW, `${when}, ${width}x${height} horizontal overflow`).toBeLessThanOrEqual(m.w);
+        // The proposed challenger is always in view, even when the names do not all fit
+        await expect(picker.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
+      }
+      await page.setViewportSize({ width: 375, height: 812 });
+    };
+    await checkFits('start of the giro');
+
+    // Two hands in table order: who has played leaves the picker (the tick stays on the card)
+    for (const name of ['Giocatore 2', 'Anna']) {
+      await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+      await page.getByRole('button', { name: /Vince il banco/ }).click();
+      await expect(picker.getByRole('button', { name })).toHaveCount(0);
+    }
+    await checkFits('after two hands');
+
+    // The last one at the table can be picked and the picker follows
+    await picker.getByRole('button', { name: extra[extra.length - 1] }).click();
+    await checkFits('last player picked');
+  });
+}
+
 test('players join and leave when the bank passes', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page, { players: ['Anna'] });          // Giocatore 1, Giocatore 2, Anna: imposta 0,20
@@ -385,5 +422,28 @@ test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ 
   await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await page.getByRole('button', { name: /Vince il banco/ }).click();
-  await expect(page.getByText('1° giro finito: passa il mazzo')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chiudi banco e passa il mazzo 1° giro finito' })).toBeVisible();
+});
+
+test('past the giro limit the big "Chiudi banco" button is on screen on a short phone', async ({ page }) => {
+  await openSetup(page);
+  for (const name of ['Anna', 'Bruno', 'Carla']) {
+    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
+    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  }
+  await page.getByRole('button', { name: '1', exact: true }).click();
+  await page.getByRole('button', { name: 'Inizia Partita' }).click();
+  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  for (const name of ['Giocatore 2', 'Anna', 'Bruno', 'Carla']) {
+    await expect(page.getByRole('button', { name: `Vince ${name}` })).toBeVisible();
+    await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+    await page.getByRole('button', { name: /Vince il banco/ }).click();
+  }
+  const close = page.getByRole('button', { name: /Chiudi banco e passa il mazzo.*1° giro finito/ });
+  for (const [width, height] of [[375, 667], [390, 664], [375, 812]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(100);
+    const bottom = await close.evaluate((el) => el.getBoundingClientRect().bottom + scrollY);
+    expect(bottom, `${width}x${height}`).toBeLessThanOrEqual(height);
+  }
 });

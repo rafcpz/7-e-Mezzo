@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { GameState } from '../types';
 import { formatAmountInput, formatEuro, parseAmount, toCurrency } from '../balances';
@@ -13,8 +13,9 @@ const BET_COINS = [5, 10, 20, 50, 100, 200] as const;
 const BET_NOTES = [500, 1000] as const;
 const SMALL_COINS: readonly number[] = [5, 10];
 
-const chip = 'min-h-[44px] rounded-full px-3 py-2 text-sm font-semibold bg-porcelain text-ink aria-pressed:bg-gold disabled:bg-white/10 disabled:text-white/45';
-const quick = 'min-h-[44px] rounded-full px-3 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
+const chip = 'shrink-0 min-h-[44px] rounded-full px-3 py-2 text-sm font-semibold bg-porcelain text-ink aria-pressed:bg-gold';
+// Tighter on 360px phones, where the four would not fit on one row
+const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
 
 interface Props {
   game: GameState;
@@ -34,6 +35,27 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const [showField, setShowField] = useState(false);
   const [faces, setFaces] = useState<Record<number, string>>({});
   const tap = (ms: number) => haptic(ms, sound);
+
+  // The names sit on one row that scrolls sideways: keep the selected one in view. Only the row
+  // moves (scrollIntoView could also scroll the page).
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = pickerRef.current;
+    if (!row) return;
+    const reveal = () => {
+      const picked = row.querySelector('[aria-pressed="true"]');
+      if (!picked) return;
+      const r = row.getBoundingClientRect();
+      const p = picked.getBoundingClientRect();
+      const margin = 16;
+      if (p.left < r.left + margin) row.scrollLeft += p.left - r.left - margin;
+      else if (p.right > r.right - margin) row.scrollLeft += p.right - r.right + margin;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal); // the phone was turned
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [challengerId, game.roundActive, game.playersPlayedThisRound]);
 
   // The coin faces are painted once the fonts are in
   useEffect(() => {
@@ -70,7 +92,10 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   }
 
   const challenger = game.players.find(p => p.id === challengerId);
-  const challengers = seatedPlayers(game.players).filter(p => p.id !== game.currentDealerId);
+  // Who already played in this giro is not offered again (their card keeps the tick)
+  const challengers = seatedPlayers(game.players).filter(
+    p => p.id !== game.currentDealerId && !game.playersPlayedThisRound.includes(p.id),
+  );
   const hasError = !!error;
   const amount = parseAmount(bet);
   const current = Number.isNaN(amount) ? 0 : amount;
@@ -99,22 +124,20 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
   return (
     <div className="hand-controls mt-auto flex flex-col">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-sm text-felt-text mr-0.5">Chi gioca</span>
-        {challengers.map(p => {
-          const done = game.playersPlayedThisRound.includes(p.id);
-          return (
+      <div className="flex items-center gap-2">
+        <span id="chi-gioca" className="shrink-0 text-sm text-felt-text">Chi gioca</span>
+        <div ref={pickerRef} role="group" aria-labelledby="chi-gioca" className="picker min-w-0 flex-1 flex gap-1.5 overflow-x-auto">
+          {challengers.map(p => (
             <button
               key={p.id}
               className={chip}
               aria-pressed={challengerId === p.id}
-              disabled={done}
               onClick={() => { tap(6); onChallenger(p.id); }}
             >
-              {p.name}{done ? ' ✓' : ''}
+              {p.name}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       <div>
@@ -200,10 +223,8 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         )}
       </div>
 
-      {limitReached && (
-        <p className="text-sm font-semibold text-white text-center -mb-1">{game.rules.giriPerDealer}° giro finito: passa il mazzo</p>
-      )}
-      {playHint && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
+      {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
+      {playHint && !limitReached && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
@@ -227,10 +248,11 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         onClick={() => { tap(6); onCloseBank(); }}
         disabled={hasError}
         className={limitReached
-          ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold disabled:opacity-50'
+          ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold leading-tight flex flex-col items-center justify-center disabled:opacity-50'
           : 'self-center text-sm font-medium text-felt-text underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
       >
         Chiudi banco e passa il mazzo
+        {limitReached && <small className="font-semibold text-[12px] opacity-80">{game.rules.giriPerDealer}° giro finito</small>}
       </button>
     </div>
   );
