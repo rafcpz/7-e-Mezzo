@@ -6,11 +6,13 @@ import { GameRules, GameView, SavedGame } from './types';
 import { createGameState } from './gameState';
 import { loadSettings, saveSettings } from './settings';
 import { clearGame, loadGame } from './storage';
-import { endHosting, parseWatchHash } from './sync/room';
+import { endHosting, loadHostedRoom, parseWatchHash } from './sync/room';
 import { loadChannel } from './sync/loadChannel';
 
 // Closes the room this device hosts, if any, and forgets it; never waits, never throws
 const closeHostedRoom = () => {
+  // Nothing hosted: do not download the sync layer for people who never share
+  if (loadHostedRoom() === null) return;
   void loadChannel().then(channel => endHosting(channel), () => endHosting(null)).catch(() => {});
 };
 
