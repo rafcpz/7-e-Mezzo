@@ -151,10 +151,10 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         </div>
         <div className="flex gap-1.5 flex-wrap mt-1.5">
           <button className={quick} disabled={tooLittle || hasError} onClick={() => { tap(6); onBet(formatAmountInput(game.ante)); }}>
-            Ante
+            Imposta
           </button>
           <button className={quick} disabled={pieceOfPot <= 0 || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
-            Piatto − ante
+            Piatto − imposta
           </button>
           <button
             className={quick}
@@ -169,7 +169,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           </button>
         </div>
         {tooLittle && !hasError && (
-          <p className="text-xs text-felt-faint mt-1">Il piatto è meno dell'ante: si può puntare solo il piatto.</p>
+          <p className="text-xs text-felt-faint mt-1">Il piatto è meno dell'imposta: si può puntare solo il piatto.</p>
         )}
         {showField && (
           <input
