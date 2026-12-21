@@ -17,7 +17,8 @@ const defaultStorage = (): GameStorage | undefined => {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 const isPlayer = (p: unknown): boolean =>
-  isObject(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.isDealer === 'boolean';
+  isObject(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.isDealer === 'boolean' &&
+  (p.away === undefined || typeof p.away === 'boolean');
 
 // Absent in saves from before the rules existed (filled in by normalize)
 const isRules = (r: unknown): boolean =>

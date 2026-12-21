@@ -115,3 +115,16 @@ describe('rules in the game state', () => {
     expect(giroLimitReached({ ...limited, gameRound: 4 })).toBe(true);
   });
 });
+
+describe('seats', () => {
+  it('seatedPlayers skips away players; canChangeSeats needs a finished bank', async () => {
+    const { seatedPlayers, canChangeSeats, createGameState } = await import('./gameState');
+    const s = createGameState(['A', 'B', 'C'], 0.2);
+    s.players[1].away = true;
+    expect(seatedPlayers(s.players).map((p) => p.name)).toEqual(['A', 'C']);
+    expect(canChangeSeats(s)).toBe(false); // no logs yet
+    const log = { id: 'l', timestamp: 1, message: 'm', type: 'info' as const };
+    expect(canChangeSeats({ ...s, logs: [log] })).toBe(true);
+    expect(canChangeSeats({ ...s, logs: [log], roundActive: true })).toBe(false);
+  });
+});
