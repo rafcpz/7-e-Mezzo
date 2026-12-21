@@ -211,7 +211,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 <div className="mt-1 border-t border-white/10 px-3 pt-2 pb-1 text-xs">
                   <div className="text-felt-faint">Regole della partita</div>
                   <p className="mt-1 text-felt-soft">Imposta {formatEuro(gameState.ante)}</p>
-                  <p className="text-felt-soft">"Tutto" al primo giro: {gameState.rules.allowAllInFirstGiro ? 'permesso' : 'vietato'}</p>
+                  <p className="text-felt-soft">Tutto il banco al primo giro: {gameState.rules.allowAllInFirstGiro ? 'permesso' : 'vietato'}</p>
                   <p className="text-felt-soft">Giri per mazziere: {gameState.rules.giriPerDealer === null ? 'senza limite' : gameState.rules.giriPerDealer}</p>
                 </div>
               </div>

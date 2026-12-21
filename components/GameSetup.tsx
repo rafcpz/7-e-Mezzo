@@ -318,7 +318,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
           <div className="mt-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
-              <span id="tutto-label" className="text-base font-bold text-white">Puntare "Tutto" al primo giro</span>
+              <span id="tutto-label" className="text-base font-bold text-white">Puntare tutto il banco al primo giro</span>
               <button
                 type="button"
                 role="switch"
