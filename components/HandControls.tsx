@@ -154,7 +154,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
             Imposta
           </button>
           <button className={quick} disabled={pieceOfPot <= 0 || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
-            Piatto − imposta
+            Banco − imposta
           </button>
           <button
             className={quick}
