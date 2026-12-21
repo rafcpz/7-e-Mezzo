@@ -33,10 +33,13 @@ export const computeBalances = (playerIds: string[], logs: GameLog[]): Record<st
   return balances;
 };
 
-// The amount to show next to a log entry: only entries that move money have one. The SBANCATO
-// banner repeats the amount of the winning hand below it, so showing both reads as paid twice.
+// The amount to show next to a log entry, from the players' side: a lost bet and the antes are
+// negative, a win and a collect positive, like the balances (`log.amount` is the pot's side).
+// Entries that move no money show none: the SBANCATO banner repeats the winning hand below it.
 export const shownAmount = (log: GameLog): number | undefined =>
-  log.movements === undefined ? undefined : log.amount;
+  log.movements === undefined
+    ? undefined
+    : toCurrency(log.movements.reduce((sum, m) => (Number.isFinite(m.amount) ? sum + m.amount : sum), 0));
 
 /**
  * The pot after each log entry (keyed by log id), replayed oldest→newest from the movements:

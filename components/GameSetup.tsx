@@ -118,7 +118,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
     <div className="setup-wrap w-full max-w-[440px] mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
       <div className="text-center mb-8 [@media(max-height:620px)]:mb-4">
         <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
-        <p className="text-felt-muted text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
+        <p className="text-felt-text text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
       </div>
 
       <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">

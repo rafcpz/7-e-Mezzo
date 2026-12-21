@@ -59,12 +59,22 @@ describe('balances', () => {
     expect(computeBalances(['A', 'B', 'C'], logs)).toEqual({ A: -0.2, B: 0.4, C: -0.2 });
   });
 
-  it('shownAmount: only entries that move money show an amount', () => {
-    const win = { ...log(handMovements('B', 0.6, 'player')), type: 'loss' as const, amount: -0.6 };
-    const banner = { ...log(), type: 'loss' as const, amount: -0.6 };
-    expect(shownAmount(win)).toBe(-0.6);
-    expect(shownAmount(banner)).toBeUndefined();
-    expect(shownAmount({ ...log(collectMovements('A', 0)), type: 'collect' as const, amount: 0 })).toBe(0);
+  it("shownAmount: the players' side of the move, not the pot's", () => {
+    // `amount` is the pot's side: a lost bet is +0.50 for the pot and -0.50 for who played
+    expect(shownAmount({ ...log(handMovements('B', 0.5, 'dealer')), type: 'win', amount: 0.5 })).toBe(-0.5);
+    expect(shownAmount({ ...log(handMovements('B', 0.6, 'player')), type: 'loss', amount: -0.6 })).toBe(0.6);
+    expect(shownAmount({ ...log(anteMovements(['A', 'B', 'C'], 0.1)), type: 'ante', amount: 0.3 })).toBe(-0.3);
+    expect(shownAmount({ ...log(collectMovements('A', 0.7)), type: 'collect', amount: 0.7 })).toBe(0.7);
+    expect(shownAmount({ ...log(collectMovements('A', 0)), type: 'collect', amount: 0 })).toBe(0);
+  });
+
+  it('shownAmount: entries that move no money show nothing', () => {
+    expect(shownAmount({ ...log(), type: 'loss', amount: -0.6 })).toBeUndefined(); // the SBANCATO banner
+    expect(shownAmount({ ...log(), type: 'info' })).toBeUndefined();
+  });
+
+  it('shownAmount: a damaged movement never shows NaN', () => {
+    expect(shownAmount(log([{ playerId: 'A', amount: NaN }, { playerId: 'B', amount: -0.2 }]))).toBe(-0.2);
   });
 
   it('ignores logs without movements', () => {
