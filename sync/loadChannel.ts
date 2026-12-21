@@ -23,7 +23,13 @@ let loading: Promise<SyncChannel | null> | null = null;
  * sharing is not available. Firebase and the local channel never enter the main bundle.
  */
 export function loadChannel(): Promise<SyncChannel | null> {
-  if (!loading) loading = pickChannel();
+  if (!loading) {
+    const attempt: Promise<SyncChannel | null> = pickChannel().catch((error: unknown) => {
+      if (loading === attempt) loading = null; // a failed load must not stick: allow a retry
+      throw error;
+    });
+    loading = attempt;
+  }
   return loading;
 }
 

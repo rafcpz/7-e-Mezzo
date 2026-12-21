@@ -14,9 +14,10 @@ export function createFirebaseChannel(config: FirebaseOptions): SyncChannel {
   let signedIn: Promise<string> | null = null;
   const signIn = (): Promise<string> => {
     if (!signedIn) {
-      signedIn = signInAnonymously(getAuth(getApp())).then((cred) => cred.user.uid);
-      signedIn.catch(() => {
-        signedIn = null; // allow a retry on the next publish
+      const attempt = signInAnonymously(getAuth(getApp())).then((cred) => cred.user.uid);
+      signedIn = attempt;
+      attempt.catch(() => {
+        if (signedIn === attempt) signedIn = null; // allow a retry on the next publish
       });
     }
     return signedIn;
