@@ -326,3 +326,64 @@ test('fits phones (portrait and landscape), tablets and desktops without hidden 
     expect(m.potBottom).toBeLessThanOrEqual(m.innerH);
   }
 });
+
+test('players join and leave when the bank passes', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await startGame(page, { players: ['Anna'] });          // Giocatore 1, Giocatore 2, Anna: imposta 0,20
+  await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,60 €\)/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
+  const panel = page.getByRole('dialog', { name: 'Chi entra, chi esce?' });
+  await panel.getByLabel('Nome di chi entra').fill('Dario');
+  await panel.getByRole('button', { name: 'Aggiungi' }).click();
+  await expect(panel.getByRole('button', { name: 'Esce Dario' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Esce Anna' }).click();
+  await expect(panel.getByRole('button', { name: 'Rientra Anna' })).toBeVisible();
+  // A duplicate name is refused with a message
+  await panel.getByLabel('Nome di chi entra').fill('dario');
+  await panel.getByRole('button', { name: 'Aggiungi' }).click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await panel.getByRole('button', { name: 'Fatto' }).click();
+  await expect(panel).toBeHidden();
+
+  const cards = page.locator('.player-strip > div');
+  await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,60 €\)/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(pot(page)).toHaveText('0,60 €');
+  await expect(cards).toHaveCount(3);
+  await expect(page.locator('.player-strip')).toContainText('Dario');
+  await expect(page.locator('.player-strip')).not.toContainText('Anna');
+
+  // Undo the collection, then the last seat change (Anna leaving): Anna is back at the table
+  await undoBtn(page).click();
+  await undoBtn(page).click();
+  await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
+  await expect(cards).toHaveCount(4);
+  await expect(page.locator('.player-strip')).toContainText('Anna');
+
+  // Make Anna leave again: the end-of-night summary marks her
+  await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
+  await panel.getByRole('button', { name: 'Esce Anna' }).click();
+  await panel.getByRole('button', { name: 'Fatto' }).click();
+  await exitBtn(page).click();
+  const summary = page.getByRole('dialog', { name: 'Riepilogo della serata' });
+  await expect(summary).toContainText('uscito');
+  await summary.getByRole('button', { name: /Copia riepilogo/ }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Anna .*\(uscito\)/);
+});
+
+test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ page }) => {
+  await openSetup(page);
+  const tutto = page.getByRole('switch');
+  if ((await tutto.getAttribute('aria-checked')) !== 'true') await tutto.click();
+  await expect(tutto).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: '1', exact: true }).click();
+  await expect(page.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Inizia Partita' }).click();
+  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+  await page.getByRole('button', { name: /Vince il banco/ }).click();
+  await expect(page.getByText('1° giro finito: passa il mazzo')).toBeVisible();
+});

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useStore } from 'zustand';
 import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
-import { nextChallengerId } from '../gameState';
+import { nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { computeBalances, formatEuro, isApproximatelyZero, parseAmount, validateAmount } from '../balances';
 import { computeStats } from '../stats';
@@ -13,6 +13,7 @@ import { useWakeLock } from '../tavolo/useWakeLock';
 import { PlayerStrip, revealCard, celebrateCard } from './PlayerStrip';
 import { HandControls } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
+import { SeatChanges } from './SeatChanges';
 import { ExitSummary } from './ExitSummary';
 
 interface ActiveGameProps {
@@ -23,7 +24,7 @@ interface ActiveGameProps {
 // Who should play next in this giro (none when no round is active)
 const proposeChallenger = (state: GameState) =>
   state.roundActive
-    ? nextChallengerId(state.players, state.currentDealerId, state.playersPlayedThisRound, null)
+    ? nextChallengerId(seatedPlayers(state.players), state.currentDealerId, state.playersPlayedThisRound, null)
     : '';
 
 // The system's reduced-motion preference, read once per mount and kept up to date if it changes
@@ -56,6 +57,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showSeats, setShowSeats] = useState(false);
 
   useWakeLock(true);
 
@@ -265,7 +267,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           </div>
 
           <PlayerStrip
-            players={gameState.players}
+            players={seatedPlayers(gameState.players)}
             dealerId={gameState.currentDealerId}
             balances={balances}
             played={gameState.playersPlayedThisRound}
@@ -284,6 +286,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           onCollect={startRound}
           onPlay={handleTransaction}
           onCloseBank={closeBank}
+          onSeatChanges={() => setShowSeats(true)}
         />
       </div>
 
@@ -291,6 +294,16 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[45] pointer-events-none bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
           {toast}
         </div>
+      )}
+      {showSeats && (
+        <SeatChanges
+          players={gameState.players}
+          balances={balances}
+          onAdd={name => store.getState().addPlayer(name)}
+          onRemove={id => store.getState().removePlayer(id)}
+          onRejoin={id => store.getState().rejoinPlayer(id)}
+          onClose={() => setShowSeats(false)}
+        />
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (

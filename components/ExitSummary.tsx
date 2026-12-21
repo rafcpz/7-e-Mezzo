@@ -17,7 +17,7 @@ interface Props {
 // Plain-text summary of the evening, ready to paste in the group chat
 const summaryText = (players: Player[], balances: Record<string, number>, pot: number, stats: GameStats): string => {
   const lines = ['7 e Mezzo — Riepilogo della serata'];
-  rankPlayers(players, balances).forEach((p, i) => lines.push(`${i + 1}. ${p.name} ${formatBalance(balances[p.id] ?? 0)}`));
+  rankPlayers(players, balances).forEach((p, i) => lines.push(`${i + 1}. ${p.name} ${formatBalance(balances[p.id] ?? 0)}${p.away ? ' (uscito)' : ''}`));
   if (!isApproximatelyZero(pot)) lines.push(`Ancora nel piatto: ${formatEuro(pot)}`);
   if (stats.hasActivity) {
     lines.push(`Chi ha sbancato: ${stats.sbancatiRanking.length ? stats.sbancatiRanking.map((p) => `${p.name} ×${p.sbancati}`).join(', ') : 'nessuno'}`);
@@ -116,6 +116,7 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
                   <span className="flex items-center gap-3 min-w-0">
                     <span className="text-felt-faint tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
                     <span className="font-display text-white truncate">{p.name}</span>
+                    {p.away && <span className="shrink-0 text-xs text-felt-faint">uscito</span>}
                   </span>
                   <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
                     {formatBalance(balances[p.id] ?? 0)}
