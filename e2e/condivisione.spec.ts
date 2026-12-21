@@ -233,3 +233,35 @@ test('an unknown identity asks Chi sei? again', async ({ browser }) => {
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
   await context.close();
 });
+
+test('the share panel says so when it cannot load, and the game stays', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  await startGame(host);
+  await host.route('**/components/SharePanel.tsx*', route => route.abort());
+
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await host.getByRole('menuitem', { name: 'Condividi partita' }).click();
+  const dialog = host.getByRole('dialog', { name: 'Condividi partita' });
+  await expect(dialog).toContainText('Controlla la connessione');
+  await expect(host.getByTestId('pot-total')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(host.getByText('Chi gioca', { exact: true })).toBeVisible();
+  await context.close();
+});
+
+test('the dealer is told when the network drops', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  await startShared(host);
+  await openSharePanel(host);
+  const status = host.getByTestId('share-status');
+  await expect(status).toHaveText('In diretta');
+
+  await context.setOffline(true);
+  await expect(status).toContainText('Sei senza rete');
+  await context.setOffline(false);
+  await expect(status).toHaveText('In diretta');
+  await context.close();
+});

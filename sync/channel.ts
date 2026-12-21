@@ -17,6 +17,11 @@ export interface SyncChannel {
   publish(roomId: string, json: string): Promise<void>;
   /** Deletes the room (does nothing if it is not the caller's or does not exist); viewers get `null`. */
   closeRoom(roomId: string): Promise<void>;
+  /**
+   * Tells the host whether this device reaches the service: at once, then on every change.
+   * The returned function stops listening.
+   */
+  watchConnection(onStatus: (status: ChannelStatus) => void): () => void;
   /** Emits the current state at once, then on every change. The returned function stops listening. */
   watch(roomId: string, handlers: RoomHandlers): () => void;
 }

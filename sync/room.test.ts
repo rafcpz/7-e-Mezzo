@@ -40,6 +40,7 @@ const throwingStorage: KeyValueStorage = {
 const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 
 const fakeChannel = (closeRoom: SyncChannel['closeRoom'] = async () => {}): SyncChannel => ({
+  watchConnection: () => () => {},
   publish: vi.fn(async () => {}),
   closeRoom: vi.fn(closeRoom),
   watch: vi.fn(() => () => {}),
