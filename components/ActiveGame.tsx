@@ -160,16 +160,16 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   );
   const stats = useMemo(() => computeStats(gameState), [gameState]);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
-  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-[#CFE5D6] disabled:opacity-40';
+  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-soft disabled:opacity-40';
 
   return (
-    <div className="game-root font-sans text-[#EAF3EC] min-h-[100dvh] flex flex-col px-4">
+    <div className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
       {/* The bar sits above the coins' canvas (z 5) and above the motion notice (z 10), so its menu is never covered */}
       <div className="relative z-30 flex items-center justify-between text-[15px]">
         <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
           <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
         </button>
-        <span className="text-sm text-[#B5D3BF] whitespace-nowrap text-center px-1">
+        <span className="text-sm text-felt-muted whitespace-nowrap text-center px-1">
           Giro {gameState.gameRound}<span className="max-[359px]:hidden">, ante {formatEuro(gameState.ante)}</span>
         </span>
         <div className="flex items-center">
@@ -194,7 +194,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 >
                   Storico
                 </button>
-                <div className="px-3 pt-2 pb-1 text-xs text-[#9DBFA9]">Animazioni</div>
+                <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Animazioni</div>
                 {([['auto', 'Come il sistema'], ['full', 'Sempre']] as const).map(([value, label]) => (
                   <button
                     key={value}

@@ -4,7 +4,7 @@ import { Player } from '../types';
 import { formatBalance, formatEuro, isApproximatelyZero } from '../balances';
 
 export const balanceTone = (value: number): string =>
-  isApproximatelyZero(value) ? 'text-[#CFE5D6]' : value > 0 ? 'text-win' : 'text-loss';
+  isApproximatelyZero(value) ? 'text-felt-soft' : value > 0 ? 'text-win' : 'text-loss';
 
 /** Scrolls a player's card into view when it sits outside the visible area (before coins fly to it). */
 export async function revealCard(el: Element | null | undefined, reduced: boolean): Promise<void> {
@@ -69,7 +69,7 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, balances, play
           key={p.id}
           ref={el => cardRef(p.id, el)}
           className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl bg-black/20 px-2 py-1.5 ${
-            p.id === dealerId ? 'shadow-[inset_0_0_0_1.5px_#C9A445]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
+            p.id === dealerId ? 'shadow-[inset_0_0_0_1.5px_var(--color-gold)]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
           }`}
         >
           <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>

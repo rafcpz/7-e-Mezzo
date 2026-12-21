@@ -110,10 +110,10 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
     <div className="w-full max-w-[440px] md:max-w-3xl mx-auto px-4 py-6 [@media(max-height:620px)]:py-3">
       <div className="text-center mb-8 [@media(max-height:620px)]:mb-4">
         <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
-        <p className="text-[#B5D3BF] text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
+        <p className="text-felt-muted text-lg [@media(max-height:620px)]:text-base">Configurazione Tavolo</p>
       </div>
 
-      <div className="setup-card bg-felt-deep text-[#EAF3EC] rounded-2xl shadow-2xl overflow-hidden">
+      <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
         <div className="setup-ante p-5 border-b border-white/10">
           <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
             <Coins className="text-gold" />
@@ -121,7 +121,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           </h2>
           <div className="mt-4 flex flex-col gap-3">
             <div className="relative flex-1">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#B5D3BF]">€</span>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-felt-muted">€</span>
               <input
                 type="text"
                 inputMode="decimal"
@@ -143,14 +143,14 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setAnteInput(label)}
-                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-[#CFE5D6] hover:bg-black/40'}`}
+                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
                   >
                     {formatEuro(v)}
                   </button>
                 );
               })}
             </div>
-            <p className="text-sm text-[#B5D3BF]">
+            <p className="text-sm text-felt-muted">
               Ogni giocatore metterà questa somma nel piatto all'inizio del giro.
             </p>
           </div>
@@ -165,7 +165,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <Users className="text-gold" />
               Giocatori ({names.length})
             </h2>
-            <span className="text-xs text-[#9DBFA9] uppercase tracking-wide font-medium">Ordine di gioco</span>
+            <span className="text-xs text-felt-faint uppercase tracking-wide font-medium">Ordine di gioco</span>
           </div>
 
           <form onSubmit={addPlayer} className="flex gap-2 mb-6">
@@ -174,7 +174,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nome nuovo giocatore..."
-              className="flex-1 px-4 min-h-[48px] bg-black/30 rounded-xl text-white placeholder:text-[#9DBFA9] outline-none focus:ring-2 focus:ring-gold min-w-0"
+              className="flex-1 px-4 min-h-[48px] bg-black/30 rounded-xl text-white placeholder:text-felt-faint outline-none focus:ring-2 focus:ring-gold min-w-0"
             />
             <button
               type="submit"
@@ -200,7 +200,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 } ${editingIndex === idx ? 'ring-2 ring-gold' : 'cursor-move'}`}
               >
                 <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-                  <div className={`hidden sm:block text-[#9DBFA9] ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
+                  <div className={`hidden sm:block text-felt-faint ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
                     <GripVertical size={20} />
                   </div>
                   <span className="w-8 h-8 rounded-full bg-porcelain text-ink font-display flex shrink-0 items-center justify-center text-sm font-bold select-none">
@@ -253,7 +253,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       disabled={idx === 0}
                       aria-label={`Sposta su ${name}`}
                       title="Sposta su"
-                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ArrowUp size={18} />
                     </button>
@@ -263,7 +263,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       disabled={idx === names.length - 1}
                       aria-label={`Sposta giù ${name}`}
                       title="Sposta giù"
-                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ArrowDown size={18} />
                     </button>
@@ -273,7 +273,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         e.stopPropagation();
                         startEditing(idx);
                       }}
-                      className="text-[#9DBFA9] hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                       title="Modifica"
                       aria-label={`Modifica ${name}`}
                     >
@@ -285,7 +285,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         e.stopPropagation();
                         removePlayer(idx);
                       }}
-                      className="text-[#9DBFA9] hover:text-loss p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                      className="text-felt-faint hover:text-loss p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                       title="Rimuovi"
                       aria-label={`Rimuovi ${name}`}
                     >
@@ -296,13 +296,13 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               </div>
             ))}
             {names.length === 0 && (
-              <p className="text-center text-[#9DBFA9] italic py-4">Aggiungi almeno 2 giocatori per iniziare</p>
+              <p className="text-center text-felt-faint italic py-4">Aggiungi almeno 2 giocatori per iniziare</p>
             )}
             {names.length > 0 && names.length < 2 && (
               <p className="text-center text-gold text-sm py-2">Serve almeno un altro giocatore.</p>
             )}
           </div>
-          <p className="text-xs text-center text-[#9DBFA9] mt-2">
+          <p className="text-xs text-center text-felt-faint mt-2">
             Usa le frecce (o trascina i nomi) per cambiare l'ordine dei turni.
           </p>
         </div>

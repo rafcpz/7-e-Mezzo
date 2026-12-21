@@ -31,14 +31,14 @@ const summaryText = (players: Player[], balances: Record<string, number>, pot: n
 const SeasonStats: React.FC<{ stats: GameStats }> = ({ stats }) => (
   <section aria-label="Statistiche della serata" className="rounded-xl bg-black/20 px-3 py-2.5 text-sm space-y-2.5">
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[#9DBFA9] shrink-0">Chi ha sbancato</span>
+      <span className="text-felt-faint shrink-0">Chi ha sbancato</span>
       {stats.sbancatiRanking.length === 0 ? (
-        <span className="text-[#9DBFA9]">Nessuno</span>
+        <span className="text-felt-faint">Nessuno</span>
       ) : (
         <span className="text-right text-white min-w-0">
           {stats.sbancatiRanking.map((p, i) => (
             <React.Fragment key={p.id}>
-              {i > 0 && <span className="text-[#9DBFA9]">, </span>}
+              {i > 0 && <span className="text-felt-faint">, </span>}
               <span className="font-display">{p.name}</span>
               <span className="font-display font-bold text-gold tabular-nums"> ×{p.sbancati}</span>
             </React.Fragment>
@@ -47,19 +47,19 @@ const SeasonStats: React.FC<{ stats: GameStats }> = ({ stats }) => (
       )}
     </div>
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[#9DBFA9] shrink-0">Vincita più grande</span>
+      <span className="text-felt-faint shrink-0">Vincita più grande</span>
       {stats.biggestWin ? (
         <span className="text-right text-white min-w-0">
           <span className="font-display">{stats.biggestWin.name}</span>{' '}
           <span className="font-display font-bold text-win tabular-nums whitespace-nowrap">{formatEuro(stats.biggestWin.amount)}</span>
-          <span className="text-xs text-[#9DBFA9]"> ({stats.biggestWin.kind === 'collect' ? 'banco' : 'mano'})</span>
+          <span className="text-xs text-felt-faint"> ({stats.biggestWin.kind === 'collect' ? 'banco' : 'mano'})</span>
         </span>
       ) : (
-        <span className="text-[#9DBFA9]">Nessuna</span>
+        <span className="text-felt-faint">Nessuna</span>
       )}
     </div>
     <div>
-      <p className="text-[#9DBFA9] mb-1">Giri da mazziere</p>
+      <p className="text-felt-faint mb-1">Giri da mazziere</p>
       <ul className="divide-y divide-white/5">
         {stats.players.map((p) => (
           <li key={p.id} className="flex items-baseline justify-between gap-3 py-1">
@@ -67,7 +67,7 @@ const SeasonStats: React.FC<{ stats: GameStats }> = ({ stats }) => (
               {p.name}
               {p.isCurrentDealer && <span className="ml-2 font-sans text-xs text-gold">in banca</span>}
             </span>
-            <span className={`font-display font-bold tabular-nums whitespace-nowrap ${p.giri > 0 ? 'text-white' : 'text-[#9DBFA9]'}`}>
+            <span className={`font-display font-bold tabular-nums whitespace-nowrap ${p.giri > 0 ? 'text-white' : 'text-felt-faint'}`}>
               {p.giri} {p.giri === 1 ? 'giro' : 'giri'}
             </span>
           </li>
@@ -105,7 +105,7 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4">
-      <div role="dialog" aria-label="Riepilogo della serata" className="w-full max-w-sm max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden rounded-2xl bg-felt-deep text-[#EAF3EC] shadow-2xl animate-[fade-in_0.2s_ease-out]">
+      <div role="dialog" aria-label="Riepilogo della serata" className="w-full max-w-sm max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden rounded-2xl bg-felt-deep text-felt-text shadow-2xl animate-[fade-in_0.2s_ease-out]">
         <div className="p-5 sm:p-6 flex flex-col min-h-0 flex-1">
           <h3 className="font-display text-xl text-white mb-3 text-center shrink-0">Riepilogo della serata</h3>
           {/* One scroll area for standings, pot, statistics and copy, so the dialog always fits the screen */}
@@ -114,7 +114,7 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
               {rankPlayers(players, balances).map((p, i) => (
                 <li key={p.id} className="flex items-center justify-between py-2 gap-3">
                   <span className="flex items-center gap-3 min-w-0">
-                    <span className="text-[#9DBFA9] tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
+                    <span className="text-felt-faint tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
                     <span className="font-display text-white truncate">{p.name}</span>
                   </span>
                   <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
@@ -132,12 +132,12 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
             {stats.hasActivity && <SeasonStats stats={stats} />}
             <button
               onClick={copy}
-              className="w-full min-h-[40px] rounded-lg bg-white/10 hover:bg-white/15 text-[#EAF3EC] text-sm font-semibold inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[40px] rounded-lg bg-white/10 hover:bg-white/15 text-felt-text text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
               {copied ? <Check size={16} className="text-win" /> : <Copy size={16} />}
               <span aria-live="polite">{copied ? 'Copiato!' : 'Copia riepilogo'}</span>
             </button>
-            <p className="flex items-start gap-2 text-[#B5D3BF] text-sm">
+            <p className="flex items-start gap-2 text-felt-muted text-sm">
               <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
               <span>Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.</span>
             </p>

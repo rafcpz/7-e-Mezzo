@@ -17,7 +17,7 @@ const LOG_ICON: Record<GameLog['type'], typeof Coins> = {
   ante: Coins, win: TrendingUp, loss: TrendingDown, collect: HandCoins, info: Info,
 };
 const LOG_TONE: Record<GameLog['type'], string> = {
-  ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-[#9DBFA9]',
+  ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-felt-faint',
 };
 
 export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
@@ -28,16 +28,16 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
       <div
         role="dialog"
         aria-label="Storico"
-        className="w-full max-w-[440px] max-h-[calc(100dvh-24px)] sm:max-h-[80vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-felt-deep text-[#EAF3EC] shadow-2xl"
+        className="w-full max-w-[440px] max-h-[calc(100dvh-24px)] sm:max-h-[80vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-felt-deep text-felt-text shadow-2xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <h3 className="font-display text-xl text-white">Storico</h3>
-          <button onClick={onClose} aria-label="Chiudi lo storico" className="p-2 text-[#CFE5D6]"><X size={20} /></button>
+          <button onClick={onClose} aria-label="Chiudi lo storico" className="p-2 text-felt-soft"><X size={20} /></button>
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 divide-y divide-white/10">
           {logs.length === 0 ? (
-            <li className="py-8 text-center text-[#9DBFA9]">Nessun movimento registrato</li>
+            <li className="py-8 text-center text-felt-faint">Nessun movimento registrato</li>
           ) : (
             logs.map(log => {
               const Icon = LOG_ICON[log.type];
@@ -47,7 +47,7 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
                   <span className={`mt-0.5 shrink-0 ${LOG_TONE[log.type]}`} aria-hidden="true"><Icon size={16} /></span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{log.message}</p>
-                    <p className="text-xs text-[#9DBFA9]">
+                    <p className="text-xs text-felt-faint">
                       {logTimeFormat.format(new Date(log.timestamp))}
                       {pot !== undefined && <> · Piatto {formatEuro(pot)}</>}
                     </p>

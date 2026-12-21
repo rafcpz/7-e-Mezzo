@@ -21,24 +21,24 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
         <h1 className="font-display text-5xl font-bold text-white mb-1 [@media(max-height:620px)]:text-3xl">7 e Mezzo</h1>
       </div>
 
-      <div className="bg-felt-deep text-[#EAF3EC] rounded-2xl shadow-2xl overflow-hidden">
+      <div className="bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
         {!confirming ? (
           <>
             <div className="p-5">
               <h2 className="font-display text-xl font-bold text-white mb-4">Partita in corso</h2>
-              <p className="flex items-center gap-2 text-[#EAF3EC] mb-2">
-                <Users size={18} className="text-[#9DBFA9]" />
+              <p className="flex items-center gap-2 text-felt-text mb-2">
+                <Users size={18} className="text-felt-faint" />
                 {players.length} giocatori
-                <span className="text-[#9DBFA9]">·</span>
+                <span className="text-felt-faint">·</span>
                 <Coins size={18} className="text-gold" />
                 Piatto <span className="font-display font-bold tabular-nums text-white">{formatEuro(pot)}</span>
               </p>
-              <p className="flex items-center gap-2 text-[#EAF3EC]">
+              <p className="flex items-center gap-2 text-felt-text">
                 <Crown size={18} className="text-gold" />
                 Mazziere: <strong className="font-display text-white">{dealer?.name ?? '—'}</strong>
               </p>
-              <p className="flex items-start gap-2 text-sm text-[#B5D3BF] mt-2">
-                <History size={16} className="text-[#9DBFA9] shrink-0 mt-0.5" />
+              <p className="flex items-start gap-2 text-sm text-felt-muted mt-2">
+                <History size={16} className="text-felt-faint shrink-0 mt-0.5" />
                 <span>
                   {lastLog
                     ? <>Ultima mossa: {lastLog.message}{lastLog.amount !== undefined && ` (${formatEuro(Math.abs(lastLog.amount))})`}</>
@@ -69,7 +69,7 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
                 <Trash2 size={24} />
               </div>
               <h2 className="font-display text-lg font-bold text-white mb-2">Cancellare la partita salvata?</h2>
-              <p className="text-[#B5D3BF] text-sm">Il piatto, i saldi e lo storico della partita in corso verranno persi.</p>
+              <p className="text-felt-muted text-sm">Il piatto, i saldi e lo storico della partita in corso verranno persi.</p>
             </div>
             <div className="flex bg-black/20 p-2 gap-2">
               <button
