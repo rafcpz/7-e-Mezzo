@@ -2,10 +2,18 @@ import type { FirebaseOptions } from 'firebase/app';
 
 /**
  * Configurazione web del progetto Firebase. È pubblica per progettazione (la sicurezza sono le
- * regole del database in `firebase/database.rules.json`). Resta `null` finché non si seguono i
- * passi di `firebase/SETUP.md`: poi incollare qui la configurazione web del progetto.
+ * regole del database in `firebase/database.rules.json`). Progetto `sette-e-mezzo-11bd5`
+ * (regione europe-west1). Con `null` la condivisione resta spenta.
  */
-export const FIREBASE_CONFIG: FirebaseOptions | null = null;
+export const FIREBASE_CONFIG: FirebaseOptions | null = {
+  apiKey: 'AIzaSyDyyuuEQeL9w1S0dd0lke1Tca4CjVU-LiQ',
+  authDomain: 'sette-e-mezzo-11bd5.firebaseapp.com',
+  databaseURL: 'https://sette-e-mezzo-11bd5-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: 'sette-e-mezzo-11bd5',
+  storageBucket: 'sette-e-mezzo-11bd5.firebasestorage.app',
+  messagingSenderId: '427270262096',
+  appId: '1:427270262096:web:b4d817f8dd71954c363055',
+};
 
 /** Chiave `localStorage` che accende il canale locale (solo in sviluppo). */
 export const LOCAL_CHANNEL_FLAG = '7-e-mezzo:canale';
