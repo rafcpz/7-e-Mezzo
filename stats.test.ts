@@ -58,9 +58,9 @@ describe('computeStats', () => {
     it('with no logs: current dealer holds 1 giro, nobody else has activity', () => {
       const s = computeStats(baseState());
       expect(s.players).toEqual([
-        { id: 'p1', name: 'Anna', sbancati: 0, giri: 1, isCurrentDealer: true },
-        { id: 'p2', name: 'Bruno', sbancati: 0, giri: 0, isCurrentDealer: false },
-        { id: 'p3', name: 'Carla', sbancati: 0, giri: 0, isCurrentDealer: false },
+        { id: 'p1', name: 'Anna', sbancati: 0, giri: 1, isCurrentDealer: true, away: false },
+        { id: 'p2', name: 'Bruno', sbancati: 0, giri: 0, isCurrentDealer: false, away: false },
+        { id: 'p3', name: 'Carla', sbancati: 0, giri: 0, isCurrentDealer: false, away: false },
       ]);
       expect(s.biggestWin).toBeNull();
       expect(s.sbancatiRanking).toEqual([]);
@@ -492,6 +492,81 @@ describe('computeStats', () => {
       };
       const s = computeStats(empty);
       expect(s).toEqual({ players: [], sbancatiRanking: [], biggestWin: null, hasActivity: false });
+    });
+  });
+  describe('players joining and leaving', () => {
+    const idOf = (store: GameStore, name: string) => store.getState().state.players.find((p) => p.name === name)!.id;
+    const by = (stats: GameStats, id: string) => stats.players.find((p) => p.id === id)!;
+
+    it('follows a joiner and a leaver: each player gets the giri actually held', () => {
+      const { store } = setup();
+      const g = store.getState;
+      g().collectAntes();
+      g().closeBank(); // Anna 1 -> Bruno
+      expect(g().addPlayer('Dina')).toBeNull(); // seated just before Bruno
+      g().collectAntes(); // pot 0.80
+      expect(g().playHand('p3', 0.8, 'player')).toEqual({ ok: true, nextChallengerId: '' }); // Carla sbanca -> Carla
+      expect(g().removePlayer('p1')).toBeNull(); // Anna leaves, not the dealer
+      g().collectAntes();
+      g().closeBank(); // Carla 1 -> Dina
+      const s = statsOf(store);
+      const dina = idOf(store, 'Dina');
+      expect(g().state.currentDealerId).toBe(dina);
+      expect(s.players.map((p) => [p.name, p.giri])).toEqual([
+        ['Anna', 1],
+        ['Dina', 1],
+        ['Bruno', 1],
+        ['Carla', 1],
+      ]);
+      expect(by(s, 'p3').sbancati).toBe(1);
+      expect(by(s, 'p1').away).toBe(true);
+      expect(s.players.filter((p) => p.away).map((p) => p.name)).toEqual(['Anna']);
+      expect(by(s, dina).isCurrentDealer).toBe(true);
+      expect(s.sbancatiRanking.map((p) => p.name)).toEqual(['Carla']);
+    });
+
+    it('the designated dealer leaves after a sbancato: the stint goes to the new dealer', () => {
+      const { store } = setup();
+      const g = store.getState;
+      g().collectAntes();
+      expect(g().playHand('p2', 0.6, 'player')).toEqual({ ok: true, nextChallengerId: '' }); // Bruno sbanca -> Bruno dealer
+      expect(g().removePlayer('p2')).toBeNull();
+      expect(g().state.currentDealerId).toBe('p3');
+      const s = statsOf(store);
+      expect(s.players.map((p) => [p.name, p.giri])).toEqual([
+        ['Anna', 1],
+        ['Bruno', 0],
+        ['Carla', 1],
+      ]);
+      expect(by(s, 'p2').sbancati).toBe(1);
+      expect(by(s, 'p2').away).toBe(true);
+      expect(by(s, 'p3').isCurrentDealer).toBe(true);
+      expect(by(s, 'p2').isCurrentDealer).toBe(false);
+    });
+
+    it('a seat entry that names the same dealer, or none, changes nothing', () => {
+      const { store } = setup();
+      const g = store.getState;
+      g().collectAntes();
+      g().closeBank();
+      g().addPlayer('Dina');
+      g().removePlayer('p3');
+      const s = statsOf(store);
+      expect(s.players.map((p) => [p.name, p.giri])).toEqual([
+        ['Anna', 1],
+        ['Dina', 0],
+        ['Bruno', 1],
+        ['Carla', 0],
+      ]);
+    });
+
+    it('a log from today\'s format (no dealerId, no firstDealerId) keeps the same numbers', () => {
+      const state = withLogs([ante(), collect('p1', 0.6), ante(), playerWin('p3', 0.6)]);
+      const old = { ...state, firstDealerId: undefined } as unknown as GameState;
+      const s = computeStats(old);
+      expect(giriOf(s)).toEqual([1, 1, 1]);
+      expect(sbancatiOf(s)).toEqual([0, 0, 1]);
+      expect(s.players.every((p) => !p.away)).toBe(true);
     });
   });
 });
