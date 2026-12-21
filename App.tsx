@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { GameSetup } from './components/GameSetup';
 import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
-import { GameView, SavedGame } from './types';
-import { createGameState } from './gameState';
+import { GameRules, GameView, SavedGame } from './types';
+import { createGameState, SETUP_DEFAULT_RULES } from './gameState';
 import { clearGame, loadGame } from './storage';
 
 function App() {
@@ -22,8 +22,8 @@ function App() {
     setSaved(null);
   };
 
-  const handleStartGame = (playerNames: string[], anteAmount: number) => {
-    setGame({ version: 1, state: createGameState(playerNames, anteAmount), history: [] });
+  const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules = SETUP_DEFAULT_RULES) => {
+    setGame({ version: 1, state: createGameState(playerNames, anteAmount, rules), history: [] });
     setCurrentView(GameView.PLAY);
   };
 

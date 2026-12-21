@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createGameStore, GameStore } from './gameStore';
-import { createGameState } from './gameState';
+import { createGameState, DEFAULT_RULES } from './gameState';
 import { computeBalances, isApproximatelyZero } from './balances';
 import { SavedGame } from './types';
 
 const setup = () => {
   let n = 0;
   const seq = () => `p${++n}`;
-  const initial: SavedGame = { version: 1, state: createGameState(['Anna', 'Bruno', 'Carla'], 0.2, seq), history: [] };
+  const initial: SavedGame = { version: 1, state: createGameState(['Anna', 'Bruno', 'Carla'], 0.2, DEFAULT_RULES, seq), history: [] };
   const save = vi.fn();
   let k = 0;
   const store: GameStore = createGameStore(initial, { save, newId: () => `id${++k}`, now: () => 1000 + k });

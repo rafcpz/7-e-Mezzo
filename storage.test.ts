@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { SavedGame } from './types';
-import { createGameState } from './gameState';
+import { createGameState, DEFAULT_RULES } from './gameState';
 import { STORAGE_KEY, loadGame, saveGame, clearGame } from './storage';
 
 const fake = () => {
@@ -78,6 +78,37 @@ describe('storage', () => {
     it('history entry pointing past the logs', () => {
       const { logs: _logs, ...rest } = game.state;
       rejected({ ...game, history: [{ state: rest, logCount: 5 }] });
+    });
+  });
+
+  describe('old saves', () => {
+    const old = () => {
+      const { rules: _r, firstDealerId: _f, ...state } = game.state;
+      return { version: 1, state, history: [{ state: { ...state }, logCount: 0 }] };
+    };
+
+    it('opens with today\'s rules, in the state and in every history snapshot', () => {
+      const s = fake();
+      s.setItem(STORAGE_KEY, JSON.stringify(old()));
+      const loaded = loadGame(s)!;
+      expect(loaded.state.rules).toEqual(DEFAULT_RULES);
+      expect(loaded.state.firstDealerId).toBe(loaded.state.players[0].id);
+      expect(loaded.history[0].state.rules).toEqual(DEFAULT_RULES);
+      expect(loaded.history[0].state.firstDealerId).toBe(loaded.state.players[0].id);
+    });
+
+    it('rejects invalid rules', () => {
+      for (const rules of [{ allowAllInFirstGiro: 'x', giriPerDealer: null }, { allowAllInFirstGiro: true, giriPerDealer: 0 }, { allowAllInFirstGiro: true, giriPerDealer: 1.5 }]) {
+        const s = fake();
+        s.setItem(STORAGE_KEY, JSON.stringify({ ...game, state: { ...game.state, rules } }));
+        expect(loadGame(s)).toBeNull();
+      }
+    });
+
+    it('rejects a firstDealerId that is not a string', () => {
+      const s = fake();
+      s.setItem(STORAGE_KEY, JSON.stringify({ ...game, state: { ...game.state, firstDealerId: 5 } }));
+      expect(loadGame(s)).toBeNull();
     });
   });
 });

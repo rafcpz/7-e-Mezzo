@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { computeStats, GameStats } from './stats';
 import { createGameStore, GameStore } from './gameStore';
-import { createGameState } from './gameState';
+import { createGameState, DEFAULT_RULES } from './gameState';
 import { anteMovements, handMovements, collectMovements } from './balances';
 import { GameLog, GameState, Movement, SavedGame } from './types';
 
@@ -10,7 +10,7 @@ const NAMES = ['Anna', 'Bruno', 'Carla'];
 // Player ids are always p1 = Anna (first dealer), p2 = Bruno, p3 = Carla.
 const baseState = (names: string[] = NAMES): GameState => {
   let n = 0;
-  return createGameState(names, 0.2, () => `p${++n}`);
+  return createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`);
 };
 
 let logSeq = 0;

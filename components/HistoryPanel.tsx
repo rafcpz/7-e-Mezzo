@@ -14,10 +14,10 @@ const logTimeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute
 
 // An icon and a colour per kind of move, so the history reads at a glance
 const LOG_ICON: Record<GameLog['type'], typeof Coins> = {
-  ante: Coins, win: TrendingUp, loss: TrendingDown, collect: HandCoins, info: Info,
+  ante: Coins, win: TrendingUp, loss: TrendingDown, collect: HandCoins, info: Info, seat: Info,
 };
 const LOG_TONE: Record<GameLog['type'], string> = {
-  ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-felt-faint',
+  ante: 'text-gold', win: 'text-win', loss: 'text-loss', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint',
 };
 
 export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {

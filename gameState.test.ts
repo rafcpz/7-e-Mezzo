@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GameState, HistoryEntry } from './types';
-import { createGameState, pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, giroAfterHand } from './gameState';
+import { createGameState, DEFAULT_RULES, isAllInAllowed, giroLimitReached, pushHistory, undo, describeUndo, advanceGiro, nextChallengerId, giroAfterHand } from './gameState';
 
 let i = 0;
 const ids = () => `p${i++}`;
@@ -17,7 +17,7 @@ const withMove = (state: GameState, pot: number, message: string, amount: number
 
 describe('gameState', () => {
   it('creates a game with the first player as dealer', () => {
-    const s = createGameState(['Anna', 'Bruno'], 0.2, ids);
+    const s = createGameState(['Anna', 'Bruno'], 0.2, DEFAULT_RULES, ids);
     expect(s.players.map((p) => [p.id, p.name, p.isDealer])).toEqual([
       ['p0', 'Anna', true],
       ['p1', 'Bruno', false],
@@ -27,7 +27,7 @@ describe('gameState', () => {
   });
 
   it('undo restores the exact previous state', () => {
-    const s0 = createGameState(['A', 'B', 'C'], 0.2, ids);
+    const s0 = createGameState(['A', 'B', 'C'], 0.2, DEFAULT_RULES, ids);
     const s1 = withMove(s0, 0.6, 'Tutti pagano', 0.6);
     const h1 = pushHistory([], s0);
     const s2 = { ...withMove(s1, 0, 'B vince', -0.6), currentDealerId: 'p1' };
@@ -39,26 +39,26 @@ describe('gameState', () => {
   });
 
   it('undo on empty history returns null', () => {
-    expect(undo([], createGameState(['A', 'B'], 0.2, ids))).toBeNull();
+    expect(undo([], createGameState(['A', 'B'], 0.2, DEFAULT_RULES, ids))).toBeNull();
   });
 
   it('history keeps at most the limit', () => {
     let h: HistoryEntry[] = [];
-    const s = createGameState(['A', 'B'], 0.2, ids);
+    const s = createGameState(['A', 'B'], 0.2, DEFAULT_RULES, ids);
     for (let n = 0; n < 201; n++) h = pushHistory(h, { ...s, pot: n });
     expect(h).toHaveLength(200);
     expect(h[0].state.pot).toBe(1);
   });
 
   it('snapshots do not store the logs', () => {
-    const s = withMove(createGameState(['A', 'B'], 0.2, ids), 0.4, 'x', 0.4);
+    const s = withMove(createGameState(['A', 'B'], 0.2, DEFAULT_RULES, ids), 0.4, 'x', 0.4);
     const entry = pushHistory([], s)[0];
     expect(entry.logCount).toBe(1);
     expect('logs' in entry.state).toBe(false);
   });
 
   it('describes the undone move', () => {
-    const s0 = createGameState(['A', 'B'], 0.2, ids);
+    const s0 = createGameState(['A', 'B'], 0.2, DEFAULT_RULES, ids);
     const s1 = withMove(s0, 0.4, "Tutti pagano l'imposta (0,20 €)", 0.4);
     expect(describeUndo(s1, s0)).toBe("Annullato: Tutti pagano l'imposta (0,20 €) +0,40 €");
     const s2 = withMove(withMove(s1, 0.2, 'B vince la mano contro il banco', -0.2), 0.2, 'Giro 2', undefined);
@@ -85,5 +85,33 @@ describe('gameState', () => {
       expect(giroAfterHand([{ id: 'A' }, { id: 'B' }], 'A', [], 'B')).toEqual({ played: [], giroComplete: true, nextId: 'B' }));
     it('without a dealer the first player not yet played is proposed', () =>
       expect(nextChallengerId(P, null, ['A'], null)).toBe('B'));
+  });
+});
+
+describe('rules in the game state', () => {
+  it('defaults to today\'s rules and records the first dealer', () => {
+    const s = createGameState(['A', 'B'], 0.2);
+    expect(s.rules).toEqual(DEFAULT_RULES);
+    expect(s.firstDealerId).toBe(s.players[0].id);
+  });
+
+  it('stores the given rules', () => {
+    const rules = { allowAllInFirstGiro: true, giriPerDealer: 3 };
+    expect(createGameState(['A', 'B'], 0.2, rules).rules).toEqual(rules);
+  });
+
+  it('allows "Tutto" from the second giro, or always when the rule says so', () => {
+    const s = createGameState(['A', 'B'], 0.2);
+    expect(isAllInAllowed(s)).toBe(false);
+    expect(isAllInAllowed({ ...s, gameRound: 2 })).toBe(true);
+    expect(isAllInAllowed({ ...s, rules: { allowAllInFirstGiro: true, giriPerDealer: null } })).toBe(true);
+  });
+
+  it('reaches the giro limit only past giriPerDealer', () => {
+    const s = createGameState(['A', 'B'], 0.2);
+    expect(giroLimitReached({ ...s, gameRound: 99 })).toBe(false);
+    const limited = { ...s, rules: { allowAllInFirstGiro: false, giriPerDealer: 3 } };
+    expect(giroLimitReached({ ...limited, gameRound: 3 })).toBe(false);
+    expect(giroLimitReached({ ...limited, gameRound: 4 })).toBe(true);
   });
 });
