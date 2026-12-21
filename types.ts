@@ -3,6 +3,7 @@ export interface Player {
   name: string;
   isDealer: boolean;
   roundsPlayed: number;
+  away?: boolean; // left the table; still counted in balances and statistics
 }
 
 export interface Movement {
@@ -15,14 +16,22 @@ export interface GameLog {
   timestamp: number;
   message: string;
   amount?: number;
-  type: 'ante' | 'win' | 'loss' | 'collect' | 'info';
+  type: 'ante' | 'win' | 'loss' | 'collect' | 'info' | 'seat';
   movements?: Movement[]; // per-player money movements caused by this entry
+  dealerId?: string; // the dealer after this entry, when it changes the dealer
+}
+
+export interface GameRules {
+  allowAllInFirstGiro: boolean; // "Tutto" allowed in the dealer's first giro
+  giriPerDealer: number | null; // suggested giri per dealer, null = no limit
 }
 
 export interface GameState {
   players: Player[];
   pot: number;
   ante: number;
+  rules: GameRules;
+  firstDealerId: string | null;
   currentDealerId: string | null;
   roundActive: boolean;
   logs: GameLog[];

@@ -1,11 +1,23 @@
-import { GameState, HistoryEntry } from './types';
+import { GameRules, GameState, HistoryEntry } from './types';
 import { toCurrency, formatBalance } from './balances';
 
 export const UNDO_LIMIT = 200;
 
+// Today's behaviour, also used for saves written before the rules existed
+export const DEFAULT_RULES: GameRules = { allowAllInFirstGiro: false, giriPerDealer: null };
+// What the setup screen proposes
+export const SETUP_DEFAULT_RULES: GameRules = { allowAllInFirstGiro: false, giriPerDealer: 3 };
+
+export const isAllInAllowed = (state: GameState): boolean =>
+  state.rules.allowAllInFirstGiro || state.gameRound > 1;
+
+export const giroLimitReached = (state: GameState): boolean =>
+  state.rules.giriPerDealer !== null && state.gameRound > state.rules.giriPerDealer;
+
 export const createGameState = (
   names: string[],
   ante: number,
+  rules: GameRules = DEFAULT_RULES,
   newId: () => string = () => crypto.randomUUID(),
 ): GameState => {
   const players = names.map((name, i) => ({ id: newId(), name, isDealer: i === 0, roundsPlayed: 0 }));
@@ -13,6 +25,8 @@ export const createGameState = (
     players,
     pot: 0,
     ante: toCurrency(ante), // cents only, so pot and balances round the same way
+    rules: { ...rules },
+    firstDealerId: players[0]?.id ?? null,
     currentDealerId: players[0]?.id ?? null,
     roundActive: false,
     logs: [],

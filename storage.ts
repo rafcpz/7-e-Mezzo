@@ -1,4 +1,5 @@
 import { SavedGame } from './types';
+import { DEFAULT_RULES } from './gameState';
 
 export const STORAGE_KEY = '7-e-mezzo:partita';
 
@@ -18,6 +19,26 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isPlayer = (p: unknown): boolean =>
   isObject(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.isDealer === 'boolean';
 
+// Absent in saves from before the rules existed (filled in by normalize)
+const isRules = (r: unknown): boolean =>
+  r === undefined ||
+  (isObject(r) &&
+    typeof r.allowAllInFirstGiro === 'boolean' &&
+    (r.giriPerDealer === null || (typeof r.giriPerDealer === 'number' && Number.isInteger(r.giriPerDealer) && r.giriPerDealer > 0)));
+
+// Old saves get today's rules and the first player as first dealer, in the state and in each snapshot
+const withRules = <T extends Record<string, any>>(s: T): T => ({
+  ...s,
+  rules: s.rules ?? { ...DEFAULT_RULES },
+  firstDealerId: s.firstDealerId ?? s.players[0].id,
+});
+
+const normalize = (game: SavedGame): SavedGame => ({
+  ...game,
+  state: withRules(game.state),
+  history: game.history.map((h) => ({ ...h, state: withRules(h.state) })),
+});
+
 // Everything the game screen reads from a state, except `logs` (history snapshots have none)
 const isStateCore = (s: unknown): s is Record<string, unknown> =>
   isObject(s) &&
@@ -29,6 +50,8 @@ const isStateCore = (s: unknown): s is Record<string, unknown> =>
   typeof s.gameRound === 'number' &&
   typeof s.roundActive === 'boolean' &&
   Array.isArray(s.playersPlayedThisRound) &&
+  isRules(s.rules) &&
+  (s.firstDealerId === undefined || typeof s.firstDealerId === 'string') &&
   typeof s.currentDealerId === 'string' &&
   (s.players as { id: string }[]).some((p) => p.id === s.currentDealerId);
 
@@ -62,7 +85,7 @@ export const loadGame = (storage: GameStorage | undefined = defaultStorage()): S
     const raw = storage.getItem(STORAGE_KEY);
     if (raw === null) return null;
     const data: unknown = JSON.parse(raw);
-    if (isSavedGame(data)) return data;
+    if (isSavedGame(data)) return normalize(data);
   } catch {
     // fall through: treat as unreadable
   }
