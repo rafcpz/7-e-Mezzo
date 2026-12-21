@@ -1,0 +1,40 @@
+import { describe, it, expect } from 'vitest';
+import { addToBet, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from './bet';
+
+describe('addToBet', () => {
+  it('starts from an empty bet', () => expect(addToBet('', 0.2)).toBe('0,20'));
+  it('adds to a typed amount', () => expect(addToBet('0,20', 0.5)).toBe('0,70'));
+  it('rounds to cents', () => expect(addToBet('1,1', 0.2)).toBe('1,30'));
+  it('counts an invalid field as 0', () => expect(addToBet('abc', 0.2)).toBe('0,20'));
+  it('adds the new small coins', () => expect(addToBet('0,20', 0.05)).toBe('0,25'));
+});
+
+describe('minimumBet and isAtLeastMinimum', () => {
+  it('is the ante while the pot can cover it', () => {
+    expect(minimumBet(0.2, 0.6)).toBe(0.2);
+    expect(minimumBet(0.2, 0.2)).toBe(0.2);
+  });
+  it('is the whole pot when the pot is lower than the ante', () => {
+    expect(minimumBet(0.2, 0.1)).toBe(0.1);
+  });
+  it('unlocks the small coins from the minimum upwards', () => {
+    expect(isAtLeastMinimum(0, 0.2, 0.6)).toBe(false);
+    expect(isAtLeastMinimum(0.15, 0.2, 0.6)).toBe(false);
+    expect(isAtLeastMinimum(0.2, 0.2, 0.6)).toBe(true);
+    expect(isAtLeastMinimum(0.25, 0.2, 0.6)).toBe(true);
+    expect(isAtLeastMinimum(0.1, 0.2, 0.1)).toBe(true);
+  });
+});
+
+describe('bet breakdown', () => {
+  it('lists the pieces of a bet', () => {
+    expect(piecesFor(25)).toEqual([20, 5]);
+    expect(piecesFor(35)).toEqual([20, 10, 5]);
+    expect(piecesFor(1505)).toEqual([1000, 500, 5]);
+    expect(piecesFor(0)).toEqual([]);
+  });
+  it('labels coins in cents and notes in euros', () => {
+    expect([5, 20, 100, 200, 500, 1000].map((d) => pieceLabel(d as 5 | 20 | 100 | 200 | 500 | 1000)))
+      .toEqual(['5c', '20c', '1 €', '2 €', '5 €', '10 €']);
+  });
+});

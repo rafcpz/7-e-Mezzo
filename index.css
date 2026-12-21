@@ -1,3 +1,98 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bodoni Moda", ui-serif, Georgia, serif;
+  --color-felt: #1E5B3A;
+  --color-felt-deep: #113522;
+  --color-felt-dark: #0E2E1D;
+  /* Light greens for text on the felt, from brightest to faintest */
+  --color-felt-text: #EAF3EC;
+  --color-felt-soft: #CFE5D6;
+  --color-felt-muted: #B5D3BF;
+  --color-felt-faint: #9DBFA9;
+  --color-porcelain: #F8F8F5;
+  --color-gold: #C9A445;
+  --color-ink: #1A2620;
+  --color-win: #9FE0B0;
+  --color-loss: #FFB4A8;
+}
+
+/* v3 kept a pointer cursor on buttons; v4's preflight uses the browser default */
+@layer base {
+  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Opaque fallback (overscroll areas, safe areas, before the fixed layer paints).
+   Keep it on html: a background on body would paint over the negative z-index layer. */
+html { background-color: #1E5B3A; }
+
+/* The felt is a fixed layer instead of background-attachment: fixed, which iOS ignores
+   and which makes Android repaint the background while scrolling. Being at z-index -1 in
+   the root stacking context (body creates no stacking context), it sits above the html
+   background and below all app content, the coin canvas (z 5) and the pot total (z 6).
+   The two noise layers are pre-rendered PNGs (public/textures/) of the former inline
+   SVG feTurbulence filters, so no SVG filter is rasterised on load:
+   - felt-haze.png: the 900x900 haze SVG rendered at 2x (1800x1800, black + alpha).
+   - felt-grain-Nx.png: the 768x768 grain SVG (drawn at 256px and repeated) sampled at
+     256*N device px, one file per device pixel ratio: image-set picks the file matching
+     the screen (the only one downloaded), reproducing the former per-dpr filter output.
+   Both live in an image-set (single candidate for the haze; the CSS pipeline adds
+   -webkit-image-set) so Vite prefixes their /textures/ URLs with the deploy base.
+   Sizes, repeat and layer order are unchanged. */
+body.panno-biliardo::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 45% at 50% 26%, rgba(255,236,190,.16), transparent 70%), radial-gradient(130% 90% at 50% 30%, transparent 35%, rgba(0,0,0,.6) 100%), image-set(url("/textures/felt-haze.png") 1x), image-set(url("/textures/felt-grain-1x.png") 1x, url("/textures/felt-grain-2x.png") 2x, url("/textures/felt-grain-3x.png") 3x, url("/textures/felt-grain-4x.png") 4x); background-size: auto, auto, cover, 256px 256px; background-repeat: no-repeat, no-repeat, no-repeat, repeat; }
+
+/* Keyboard focus ring on every control (inputs have their own ring classes) */
+button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemradio"]:focus-visible {
+  outline: 2px solid #D5B24F;
+  outline-offset: 2px;
+}
+
+/* ---- Responsive layouts ---- */
+/* Game screen: single column on phones; plate + controls side by side on tablets/desktops
+   and on phones turned landscape (wide but short). The plate size follows the free height. */
+.game-root { width: 100%; max-width: 440px; margin-inline: auto; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.game-layout { --plate-size: min(74vw, 300px, 30vh); display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; }
+.setup-card { display: flex; flex-direction: column; }
+.hand-controls { padding-top: .75rem; gap: .625rem; }
+.outcome-btn { min-height: 58px; }
+.player-strip { width: 100%; }
+
+/* Short screens (most phones in portrait): tighter spacing and a plate that leaves room for the controls */
+@media (max-height: 720px) {
+  .game-root { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .game-layout { --plate-size: min(74vw, 300px, 26vh); }
+  .hand-controls { padding-top: .5rem; gap: .5rem; }
+  .outcome-btn { min-height: 52px; }
+}
+@media (max-height: 560px) {
+  .game-root { padding-top: 0; padding-bottom: 0; }
+  .hand-controls { padding-top: 0; gap: .25rem; }
+  .outcome-btn { min-height: 48px; }
+}
+
+@media (min-width: 768px), (orientation: landscape) and (min-width: 560px) and (max-height: 560px) {
+  .game-root { max-width: 1024px; }
+  .game-layout {
+    --plate-size: min(40vh, 300px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 52vw, 400px);
+    column-gap: 1.25rem;
+    align-items: center;
+  }
+  .game-layout > .hand-controls { margin-top: 0; padding-top: 0; align-self: center; }
+
+  .setup-wrap { max-width: 56rem; }
+  .setup-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .setup-players { border-right: 1px solid rgba(255,255,255,.1); }
+  .setup-ante { border-top: 0; }
+  .setup-footer { grid-column: 1 / -1; }
+}
+@media (min-width: 768px) and (min-height: 561px) {
+  .hand-controls { padding-top: 0; }
+}
