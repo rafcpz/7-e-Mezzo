@@ -77,6 +77,29 @@ test('a player watches the table live', async ({ browser }) => {
   await context.close();
 });
 
+test('a sbancato shows its amount once, in the history and to the viewer', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const viewer = await context.newPage();
+  const link = await startShared(host);
+  await viewer.goto(link);
+  await viewer.getByRole('button', { name: 'Giocatore 2' }).click();
+
+  // The first challenger takes the whole pot (0,80 €): the bank is broken
+  for (let i = 0; i < 4; i++) await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+  await host.getByRole('button', { name: /Vince Giocatore 2/ }).click();
+  await expect(potOf(viewer)).toHaveText('0,00 €');
+  await expect(viewer.getByText(/SBANCATO!/)).toBeVisible();
+  await expect(viewer.getByText('−0,80 €', { exact: true })).toHaveCount(1);
+
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await host.getByRole('menuitem', { name: 'Storico' }).click();
+  const history = host.getByRole('dialog', { name: 'Storico' });
+  await expect(history.getByText(/SBANCATO!/)).toBeVisible();
+  await expect(history.getByText('−0,80 €', { exact: true })).toHaveCount(1);
+  await context.close();
+});
+
 test('the viewer remembers who you are after a reload', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();

@@ -54,6 +54,16 @@ describe('buildSnapshot', () => {
     expect(snap.players.some((p) => p.balance !== 0)).toBe(true);
   });
 
+  it('a sbancato shows its amount once, on the winning hand and not on the banner', () => {
+    const store = setup();
+    const challenger = store.getState().collectAntes();
+    store.getState().playHand(challenger, 0.6, 'player');
+    const { recent } = buildSnapshot(store.getState().state, '', 1, 1);
+    expect(recent[0].message).toMatch(/^SBANCATO!/);
+    expect(recent[0]).not.toHaveProperty('amount');
+    expect(recent.filter((l) => l.amount === -0.6).map((l) => l.message)).toEqual(['Bruno vince la mano contro il banco']);
+  });
+
   it('lists every player in table order, including those who left', () => {
     const state = baseState();
     const withAway: GameState = {

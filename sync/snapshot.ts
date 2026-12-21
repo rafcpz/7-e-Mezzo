@@ -1,5 +1,5 @@
 import { GameLog, GameState } from '../types';
-import { computeBalances } from '../balances';
+import { computeBalances, shownAmount } from '../balances';
 import { isAllInAllowed } from '../gameState';
 import { minimumBet } from '../tavolo/bet';
 
@@ -71,7 +71,8 @@ export function buildSnapshot(state: GameState, challengerId: string, seq: numbe
     })),
     recent: state.logs.slice(0, RECENT_LOGS).map((l) => {
       const log: ViewLog = { id: l.id, type: l.type, message: l.message, timestamp: l.timestamp };
-      if (l.amount !== undefined) log.amount = l.amount;
+      const amount = shownAmount(l);
+      if (amount !== undefined) log.amount = amount;
       return log;
     }),
   };

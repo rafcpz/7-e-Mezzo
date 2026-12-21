@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus } from 'lucide-react';
 import { GameLog } from '../types';
-import { formatEuro, potAfterLogs } from '../balances';
+import { formatEuro, potAfterLogs, shownAmount } from '../balances';
 
 interface Props {
   logs: GameLog[];
@@ -44,6 +44,7 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
             logs.map(log => {
               const Icon = iconFor(log);
               const pot = pots.get(log.id);
+              const amount = shownAmount(log);
               return (
                 <li key={log.id} className="flex items-start gap-3 py-2.5">
                   <span className={`mt-0.5 shrink-0 ${LOG_TONE[log.type]}`} aria-hidden="true"><Icon size={16} /></span>
@@ -54,9 +55,9 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
                       {pot !== undefined && <> · Piatto {formatEuro(pot)}</>}
                     </p>
                   </div>
-                  {log.amount !== undefined && (
+                  {amount !== undefined && (
                     <span className={`font-display font-bold tabular-nums whitespace-nowrap ${log.type === 'loss' ? 'text-loss' : 'text-win'}`}>
-                      {log.type === 'loss' ? '−' : '+'}{formatEuro(Math.abs(log.amount))}
+                      {log.type === 'loss' ? '−' : '+'}{formatEuro(Math.abs(amount))}
                     </span>
                   )}
                 </li>
