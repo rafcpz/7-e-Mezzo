@@ -74,6 +74,9 @@ describe('links', () => {
     expect(parseWatchHash('#/')).toEqual({ kind: 'none' });
     expect(parseWatchHash(`#/guarda/${ID}`)).toEqual({ kind: 'watch', roomId: ID });
     expect(parseWatchHash(`#/guarda/${ID.toUpperCase()}`)).toEqual({ kind: 'watch', roomId: ID });
+    expect(parseWatchHash('#foo')).toEqual({ kind: 'none' });
+    expect(parseWatchHash('#/altro')).toEqual({ kind: 'none' });
+    expect(parseWatchHash('#/guarda')).toEqual({ kind: 'invalid' });
     expect(parseWatchHash('#/guarda/')).toEqual({ kind: 'invalid' });
     expect(parseWatchHash('#/guarda/xyz')).toEqual({ kind: 'invalid' });
     expect(parseWatchHash(`#/guarda/${ID}/extra`)).toEqual({ kind: 'invalid' });
@@ -122,6 +125,15 @@ describe('endHosting', () => {
     await endHosting(ch, s);
     expect(ch.closeRoom).toHaveBeenCalledWith(ID);
     expect(loadHostedRoom(s)).toBeNull();
+  });
+
+  it('endHosting forgets the room before the close settles', () => {
+    const s = memoryStorage();
+    saveHostedRoom(ID, s);
+    const ch = fakeChannel(() => new Promise<void>(() => {}));
+    void endHosting(ch, s);
+    expect(loadHostedRoom(s)).toBeNull();
+    expect(ch.closeRoom).toHaveBeenCalledWith(ID);
   });
 
   it('endHosting with no stored room does nothing', async () => {

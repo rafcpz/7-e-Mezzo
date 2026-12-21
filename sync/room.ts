@@ -25,6 +25,7 @@ export type WatchRoute = { kind: 'none' } | { kind: 'watch'; roomId: string } | 
 
 export const parseWatchHash = (hash: string): WatchRoute => {
   if (hash === '' || hash === '#' || hash === '#/') return { kind: 'none' };
+  if (!hash.startsWith('#/guarda')) return { kind: 'none' };
   const prefix = '#/guarda/';
   if (hash.startsWith(prefix)) {
     const id = hash.slice(prefix.length);
@@ -76,17 +77,18 @@ export const saveIdentity = (roomId: string, playerId: string, storage: KeyValue
   }
 };
 
-/** Closes the room this device hosts (if any), then forgets it. Channel errors are ignored. */
+/** Forgets the room this device hosts (if any) first, then asks the channel to close it. Channel errors are ignored. */
 export const endHosting = async (
   channel: SyncChannel | null,
   storage: KeyValueStorage | undefined = defaultStorage(),
 ): Promise<void> => {
   const id = loadHostedRoom(storage);
   if (id === null) return;
+  // Forget first: an offline close stays pending, and it must not leave a stale id to resume.
+  clearHostedRoom(storage);
   try {
     await channel?.closeRoom(id);
   } catch {
-    // the room may stay on the server; the device still forgets it
+    // the room may stay on the server; the device has already forgotten it
   }
-  clearHostedRoom(storage);
 };
