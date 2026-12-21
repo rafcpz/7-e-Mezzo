@@ -1,6 +1,6 @@
 # Impostazioni della partita e cambio giocatori
 
-Stato: bozza, da approvare (21 dicembre 2026).
+Stato: approvato dall'utente (21 dicembre 2026).
 
 ## Perché
 
@@ -57,8 +57,8 @@ Obiettivo: rendere configurabili le regole della casa e permettere di entrare e 
   mazzo" diventa il pulsante principale con la scritta "3° giro finito: passa il mazzo". Si può continuare lo
   stesso. Con "senza limite" tutto resta come oggi.
 - **Quando si cambia:** il passo "Chi entra, chi esce?" è disponibile mentre la nuova mano non è ancora iniziata,
-  cioè dopo che il banco è passato (sbancato o "Chiudi banco") e prima di "Raccogli le imposte". Appare come
-  un pulsante accanto a "Raccogli le imposte", non come una schermata obbligatoria. Non serve prima della prima
+  cioè dopo che il banco è passato (sbancato o "Chiudi banco") e prima di "Raccogli le puntate". Appare come
+  un pulsante accanto a "Raccogli le puntate", non come una schermata obbligatoria. Non serve prima della prima
   raccolta (i giocatori si scelgono nella configurazione).
 - **Chi entra:** saldo zero, va in fondo alla rotazione (sarà mazziere per ultimo).
 - **Chi esce:** esce dalla rotazione; il suo saldo resta nel riepilogo finale e nelle statistiche, segnato
