@@ -3,6 +3,12 @@ export interface Player {
   name: string;
   isDealer: boolean;
   roundsPlayed: number;
+  away?: boolean; // left the table; still counted in balances and statistics
+}
+
+export interface Movement {
+  playerId: string;
+  amount: number; // signed: + the player gains, - the player pays
 }
 
 export interface GameLog {
@@ -10,13 +16,22 @@ export interface GameLog {
   timestamp: number;
   message: string;
   amount?: number;
-  type: 'ante' | 'win' | 'loss' | 'collect' | 'info';
+  type: 'ante' | 'win' | 'loss' | 'collect' | 'info' | 'seat';
+  movements?: Movement[]; // per-player money movements caused by this entry
+  dealerId?: string; // the dealer after this entry, when it changes the dealer
+}
+
+export interface GameRules {
+  allowAllInFirstGiro: boolean; // "Tutto" allowed in the dealer's first giro
+  giriPerDealer: number | null; // suggested giri per dealer, null = no limit
 }
 
 export interface GameState {
   players: Player[];
   pot: number;
   ante: number;
+  rules: GameRules;
+  firstDealerId: string | null;
   currentDealerId: string | null;
   roundActive: boolean;
   logs: GameLog[];
@@ -27,4 +42,17 @@ export interface GameState {
 export enum GameView {
   SETUP = 'SETUP',
   PLAY = 'PLAY'
+}
+// One undo step: the state before a move, without the logs (logs are only ever
+// prepended, so the first `logCount` of them can be recovered from the current state).
+export interface HistoryEntry {
+  state: Omit<GameState, 'logs'>;
+  logCount: number;
+}
+
+// What is saved on the device: the current game plus its undo history.
+export interface SavedGame {
+  version: 1;
+  state: GameState;
+  history: HistoryEntry[];
 }
