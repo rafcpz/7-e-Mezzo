@@ -369,6 +369,17 @@ describe('seat changes', () => {
     expect(store.getState().addPlayer('')).toBe('Scrivi il nome del giocatore.');
     expect(store.getState().addPlayer('   ')).toBe('Scrivi il nome del giocatore.');
   });
+
+  it('adding the name of an away player points to Rientra', () => {
+    const { store, ids } = setup();
+    store.getState().collectAntes();
+    store.getState().closeBank();
+    store.getState().removePlayer(ids[2]); // Carla leaves
+    expect(store.getState().addPlayer(' carla ')).toBe('Carla è uscito: usa Rientra.');
+    expect(store.getState().addPlayer('anna')).toBe("C'è già un giocatore con questo nome.");
+    expect(names(store)).toEqual(['Anna', 'Bruno', 'Carla']);
+  });
+
   it('a rejoiner who left before the dealer sits just before the current dealer', () => {
     const { store, ids } = setup();
     store.getState().collectAntes();

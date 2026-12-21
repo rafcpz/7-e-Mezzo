@@ -1,5 +1,6 @@
 import { SavedGame } from './types';
 import { DEFAULT_RULES } from './gameState';
+import { backfillDealerIds } from './stats';
 
 export const STORAGE_KEY = '7-e-mezzo:partita';
 
@@ -34,9 +35,16 @@ const withRules = <T extends Record<string, any>>(s: T): T => ({
   firstDealerId: s.firstDealerId ?? s.players[0].id,
 });
 
+// An old save (no firstDealerId) has its players in the original order: write down who dealt
+// after each rotating log entry now, before seat changes can reorder the players.
+const withDealerIds = (state: SavedGame['state']): SavedGame['state'] =>
+  state.firstDealerId === undefined
+    ? { ...state, logs: backfillDealerIds(state.players, state.logs, state.players[0].id) }
+    : state;
+
 const normalize = (game: SavedGame): SavedGame => ({
   ...game,
-  state: withRules(game.state),
+  state: withRules(withDealerIds(game.state)),
   history: game.history.map((h) => ({ ...h, state: withRules(h.state) })),
 });
 
