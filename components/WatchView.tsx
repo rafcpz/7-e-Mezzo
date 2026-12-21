@@ -1,0 +1,180 @@
+import React, { useState } from 'react';
+import { PlayerStrip, balanceTone } from './PlayerStrip';
+import { formatBalance, formatEuro } from '../balances';
+import { loadIdentity, saveIdentity } from '../sync/room';
+import { staleSeconds } from '../sync/watchState';
+import { useWatch } from '../sync/useWatch';
+import { useWakeLock } from '../tavolo/useWakeLock';
+import type { Player } from '../types';
+import type { ViewSnapshot } from '../sync/snapshot';
+
+// The read-only page of someone watching a shared game. It must not import the game store,
+// the sounds or the coin plate: it only draws the snapshot it receives.
+
+const noop = () => {};
+const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+const Message: React.FC<{ children: React.ReactNode; action?: React.ReactNode }> = ({ children, action }) => (
+  <main className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center font-sans text-felt-text">
+    <p role="status" className="text-lg max-w-sm">{children}</p>
+    {action}
+  </main>
+);
+
+const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
+  const watch = useWatch(roomId);
+  const [identity, setIdentity] = useState<string | null>(() => loadIdentity(roomId));
+  const [choosing, setChoosing] = useState(false);
+  useWakeLock(true);
+
+  const snapshot = watch.snapshot;
+  if (!snapshot) {
+    if (watch.phase === 'ended') return <Message>La partita non esiste o è finita.</Message>;
+    if (watch.phase === 'invalid') return <Message>Questo link non è valido.</Message>;
+    if (watch.phase === 'newer') return <NewerMessage />;
+    return <Message>Mi collego…</Message>;
+  }
+
+  const me = snapshot.players.find(p => p.id === identity) ?? null;
+  if (!me || choosing) {
+    return (
+      <main className="min-h-screen px-4 py-8 font-sans text-felt-text max-w-md mx-auto">
+        <h1 className="font-display text-3xl text-white mb-4">Chi sei?</h1>
+        <ul className="flex flex-col gap-2">
+          {snapshot.players.map(p => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)] cursor-pointer"
+                onClick={() => {
+                  saveIdentity(roomId, p.id);
+                  setIdentity(p.id);
+                  setChoosing(false);
+                }}
+              >
+                {p.name}
+                {p.away && <span className="ml-2 font-sans text-sm text-felt-muted">uscito</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </main>
+    );
+  }
+
+  return <Table snapshot={snapshot} meId={me.id} watch={watch} onChange={() => setChoosing(true)} />;
+};
+
+const NewerMessage: React.FC = () => (
+  <Message
+    action={
+      <button
+        type="button"
+        className="min-h-[48px] rounded-xl bg-gold px-6 font-sans font-semibold text-ink cursor-pointer"
+        onClick={() => location.reload()}
+      >
+        Aggiorna
+      </button>
+    }
+  >
+    Questa pagina è vecchia: aggiornala per vedere la partita.
+  </Message>
+);
+
+const Table: React.FC<{
+  snapshot: ViewSnapshot;
+  meId: string;
+  watch: ReturnType<typeof useWatch>;
+  onChange: () => void;
+}> = ({ snapshot, meId, watch, onChange }) => {
+  const me = snapshot.players.find(p => p.id === meId)!;
+  const stale = staleSeconds(watch, watch.now);
+  const seated: Player[] = snapshot.players
+    .filter(p => !p.away)
+    .map(p => ({ id: p.id, name: p.name, isDealer: p.isDealer, roundsPlayed: 0 }));
+  const left = snapshot.players.filter(p => p.away);
+  const dealer = snapshot.players.find(p => p.id === snapshot.dealerId);
+  const challenger = snapshot.players.find(p => p.id === snapshot.challengerId);
+  const balances = Object.fromEntries(snapshot.players.map(p => [p.id, p.balance]));
+  const played = snapshot.players.filter(p => p.played).map(p => p.id);
+
+  const status =
+    watch.phase === 'offline'
+      ? `Non aggiornato da ${stale ?? 0} s`
+      : watch.phase === 'ended'
+        ? 'La partita non esiste o è finita.'
+        : watch.phase === 'newer'
+          ? 'Questa pagina è vecchia: aggiornala per vedere la partita.'
+          : 'In diretta';
+
+  return (
+    <main className="min-h-screen px-4 py-6 font-sans text-felt-text max-w-md mx-auto flex flex-col gap-5">
+      <section className="text-center">
+        <p className="font-display text-xl text-white">{me.name}</p>
+        <p
+          data-testid="my-balance"
+          aria-label={`Il tuo saldo: ${formatBalance(me.balance)}`}
+          className={`font-display text-6xl tabular-nums leading-tight ${balanceTone(me.balance)}`}
+        >
+          {formatBalance(me.balance)}
+        </p>
+        <button
+          type="button"
+          className="mt-1 min-h-[44px] px-4 text-sm text-felt-soft underline cursor-pointer"
+          onClick={onChange}
+        >
+          Non sei tu?
+        </button>
+      </section>
+
+      <p data-testid="watch-status" className="text-center text-sm text-felt-muted">
+        {status} · {timeFormat.format(new Date(snapshot.at))}
+        {watch.phase === 'newer' && (
+          <>
+            {' '}
+            <button type="button" className="min-h-[44px] px-3 underline cursor-pointer" onClick={() => location.reload()}>
+              Aggiorna
+            </button>
+          </>
+        )}
+      </p>
+
+      <section className="rounded-2xl bg-black/20 px-4 py-3 text-center">
+        <p className="text-sm text-felt-soft">Piatto</p>
+        <p data-testid="pot-amount" className="font-display text-3xl text-gold tabular-nums">{formatEuro(snapshot.pot)}</p>
+        <p className="mt-1 text-sm text-felt-text">
+          {dealer && <>Banco: {dealer.name} · </>}
+          Giro {snapshot.giro}
+          {snapshot.giriPerDealer ? ` di ${snapshot.giriPerDealer}` : ''}
+        </p>
+        {challenger && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
+      </section>
+
+      <section>
+        <PlayerStrip players={seated} dealerId={snapshot.dealerId} balances={balances} played={played} cardRef={noop} />
+        {left.length > 0 && (
+          <p className="mt-2 text-sm text-felt-muted">
+            Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="font-display text-lg text-white mb-1">Ultime mani</h2>
+        <ul className="flex flex-col gap-1 text-sm">
+          {snapshot.recent.map(l => (
+            <li key={l.id} className="flex justify-between gap-3">
+              <span className="min-w-0">{l.message}</span>
+              {l.amount !== undefined && <span className="shrink-0 tabular-nums text-felt-soft">{formatBalance(l.amount)}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+};
+
+export const WatchView: React.FC<{ roomId: string | null }> = ({ roomId }) =>
+  roomId === null ? <Message>Questo link non è valido.</Message> : <WatchRoom roomId={roomId} />;
+
+export default WatchView;

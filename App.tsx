@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { GameSetup } from './components/GameSetup';
 import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
@@ -6,12 +6,23 @@ import { GameRules, GameView, SavedGame } from './types';
 import { createGameState } from './gameState';
 import { loadSettings, saveSettings } from './settings';
 import { clearGame, loadGame } from './storage';
+import { parseWatchHash } from './sync/room';
+
+// The watch page never touches the game store, the sounds or the plate: its own chunk
+const WatchView = lazy(() => import('./components/WatchView'));
 
 function App() {
+  const [hash, setHash] = useState(() => location.hash);
   const [currentView, setCurrentView] = useState<GameView>(GameView.SETUP);
   const [game, setGame] = useState<SavedGame | null>(null);
   // A game saved on this device from an earlier visit, if any
   const [saved, setSaved] = useState<SavedGame | null>(() => loadGame());
+
+  useEffect(() => {
+    const onHashChange = () => setHash(location.hash);
+    addEventListener('hashchange', onHashChange);
+    return () => removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const handleResume = () => {
     setGame(saved);
@@ -37,6 +48,18 @@ function App() {
     setSaved(null);
     setCurrentView(GameView.SETUP);
   };
+
+  // Watching a shared game: no saved game, no "Riprendi"
+  const route = parseWatchHash(hash);
+  if (route.kind !== 'none') {
+    return (
+      <div className="min-h-screen">
+        <Suspense fallback={<p role="status" className="p-6 text-center font-sans text-felt-text">Carico la partita…</p>}>
+          <WatchView roomId={route.kind === 'watch' ? route.roomId : null} />
+        </Suspense>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen">
