@@ -33,6 +33,11 @@ export const computeBalances = (playerIds: string[], logs: GameLog[]): Record<st
   return balances;
 };
 
+// The amount to show next to a log entry: only entries that move money have one. The SBANCATO
+// banner repeats the amount of the winning hand below it, so showing both reads as paid twice.
+export const shownAmount = (log: GameLog): number | undefined =>
+  log.movements === undefined ? undefined : log.amount;
+
 /**
  * The pot after each log entry (keyed by log id), replayed oldest→newest from the movements:
  * antes and lost bets pay in, a player's win pays out, a collect empties it. Entries without

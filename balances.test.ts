@@ -6,6 +6,7 @@ import {
   collectMovements,
   computeBalances,
   potAfterLogs,
+  shownAmount,
   rankPlayers,
   formatBalance,
   formatEuro,
@@ -56,6 +57,14 @@ describe('balances', () => {
       log(),
     ];
     expect(computeBalances(['A', 'B', 'C'], logs)).toEqual({ A: -0.2, B: 0.4, C: -0.2 });
+  });
+
+  it('shownAmount: only entries that move money show an amount', () => {
+    const win = { ...log(handMovements('B', 0.6, 'player')), type: 'loss' as const, amount: -0.6 };
+    const banner = { ...log(), type: 'loss' as const, amount: -0.6 };
+    expect(shownAmount(win)).toBe(-0.6);
+    expect(shownAmount(banner)).toBeUndefined();
+    expect(shownAmount({ ...log(collectMovements('A', 0)), type: 'collect' as const, amount: 0 })).toBe(0);
   });
 
   it('ignores logs without movements', () => {
