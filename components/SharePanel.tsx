@@ -64,7 +64,7 @@ export const SharePanel: React.FC<Props> = ({ roomId, status, onStart, onStop, o
           {!on ? (
             <>
               <p className="text-sm text-felt-soft">
-                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli.
+                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati.
               </p>
               <div className="mt-4 flex gap-3 justify-end">
                 <button onClick={onClose} className={`${btn} text-felt-soft ring-1 ring-white/20`}>Annulla</button>
