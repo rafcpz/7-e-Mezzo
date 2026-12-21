@@ -100,7 +100,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   return (
     <div className="hand-controls mt-auto flex flex-col">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-sm text-felt-muted mr-0.5">Chi gioca</span>
+        <span className="text-sm text-felt-text mr-0.5">Chi gioca</span>
         {challengers.map(p => {
           const done = game.playersPlayedThisRound.includes(p.id);
           return (
@@ -118,10 +118,10 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       </div>
 
       <div>
-        <div className="flex justify-between items-baseline text-sm text-felt-muted mb-1">
+        <div className="flex justify-between items-baseline text-sm text-felt-text mb-1">
           <span className="min-w-0 truncate">
             Puntata
-            {pieces && <span className="ml-1.5 text-xs text-felt-faint tabular-nums">{pieces}</span>}
+            {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
           </span>
           <button
             onClick={() => onBet('')}
@@ -180,7 +180,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           </button>
         </div>
         {tooLittle && !hasError && (
-          <p className="text-xs text-felt-faint mt-1">Il piatto è meno dell'imposta: si può puntare solo il piatto.</p>
+          <p className="text-xs text-felt-text mt-1">Il piatto è meno dell'imposta: si può puntare solo il piatto.</p>
         )}
         {showField && (
           <input
@@ -201,9 +201,9 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       </div>
 
       {limitReached && (
-        <p className="text-sm font-semibold text-gold text-center -mb-1">{game.rules.giriPerDealer}° giro finito: passa il mazzo</p>
+        <p className="text-sm font-semibold text-white text-center -mb-1">{game.rules.giriPerDealer}° giro finito: passa il mazzo</p>
       )}
-      {playHint && <p className="text-xs text-felt-faint text-center -mb-1">{playHint}</p>}
+      {playHint && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
@@ -228,7 +228,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         disabled={hasError}
         className={limitReached
           ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold disabled:opacity-50'
-          : 'self-center text-sm font-medium text-felt-soft underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
+          : 'self-center text-sm font-medium text-felt-text underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
       >
         Chiudi banco e passa il mazzo
       </button>

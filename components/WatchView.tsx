@@ -120,14 +120,14 @@ const Table: React.FC<{
         </p>
         <button
           type="button"
-          className="mt-1 min-h-[44px] px-4 text-sm text-felt-soft underline cursor-pointer"
+          className="mt-1 min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer"
           onClick={onChange}
         >
           Non sei tu?
         </button>
       </section>
 
-      <p data-testid="watch-status" className="text-center text-sm text-felt-muted">
+      <p data-testid="watch-status" className="text-center text-sm text-felt-text">
         {status} · {timeFormat.format(new Date(snapshot.at))}
         {watch.phase === 'newer' && (
           <>
@@ -153,7 +153,7 @@ const Table: React.FC<{
       <section>
         <PlayerStrip players={seated} dealerId={snapshot.dealerId} balances={balances} played={played} cardRef={noop} />
         {left.length > 0 && (
-          <p className="mt-2 text-sm text-felt-muted">
+          <p className="mt-2 text-sm text-felt-text">
             Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}
           </p>
         )}
@@ -165,7 +165,7 @@ const Table: React.FC<{
           {snapshot.recent.map(l => (
             <li key={l.id} className="flex justify-between gap-3">
               <span className="min-w-0">{l.message}</span>
-              {l.amount !== undefined && <span className="shrink-0 tabular-nums text-felt-soft">{formatBalance(l.amount)}</span>}
+              {l.amount !== undefined && <span className="shrink-0 tabular-nums">{formatBalance(l.amount)}</span>}
             </li>
           ))}
         </ul>

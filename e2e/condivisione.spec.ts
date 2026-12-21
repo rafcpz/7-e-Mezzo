@@ -70,6 +70,8 @@ test('a player watches the table live', async ({ browser }) => {
   await expect(balance(viewer)).toHaveText('−0,40 €');
   await expect(potOf(viewer)).toHaveText('1,00 €');
   await expect(viewer.getByText('Ultime mani')).toBeVisible();
+  // The lost hand reads as a loss, like the balance above it
+  await expect(viewer.getByRole('listitem').filter({ hasText: 'Giocatore 2 perde' })).toContainText('−0,20 €');
 
   await host.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
   await expect(potOf(viewer)).toHaveText('0,80 €');
@@ -90,13 +92,13 @@ test('a sbancato shows its amount once, in the history and to the viewer', async
   await host.getByRole('button', { name: /Vince Giocatore 2/ }).click();
   await expect(potOf(viewer)).toHaveText('0,00 €');
   await expect(viewer.getByText(/SBANCATO!/)).toBeVisible();
-  await expect(viewer.getByText('−0,80 €', { exact: true })).toHaveCount(1);
+  await expect(viewer.getByText('+0,80 €', { exact: true })).toHaveCount(1);
 
   await host.getByRole('button', { name: 'Menu' }).click();
   await host.getByRole('menuitem', { name: 'Storico' }).click();
   const history = host.getByRole('dialog', { name: 'Storico' });
   await expect(history.getByText(/SBANCATO!/)).toBeVisible();
-  await expect(history.getByText('−0,80 €', { exact: true })).toHaveCount(1);
+  await expect(history.getByText('+0,80 €', { exact: true })).toHaveCount(1);
   await context.close();
 });
 

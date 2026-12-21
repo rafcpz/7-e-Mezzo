@@ -12,7 +12,7 @@ const withMove = (state: GameState, pot: number, message: string, amount: number
   ...state,
   pot,
   roundActive: true,
-  logs: [{ id: 'l' + state.logs.length, timestamp: 0, message, type: 'win', amount }, ...state.logs],
+  logs: [{ id: 'l' + state.logs.length, timestamp: 0, message, type: 'win', amount, movements: amount === undefined ? undefined : [{ playerId: 'p1', amount: -amount }] }, ...state.logs],
 });
 
 describe('gameState', () => {
@@ -60,9 +60,9 @@ describe('gameState', () => {
   it('describes the undone move', () => {
     const s0 = createGameState(['A', 'B'], 0.2, DEFAULT_RULES, ids);
     const s1 = withMove(s0, 0.4, "Tutti pagano l'imposta (0,20 €)", 0.4);
-    expect(describeUndo(s1, s0)).toBe("Annullato: Tutti pagano l'imposta (0,20 €) +0,40 €");
+    expect(describeUndo(s1, s0)).toBe("Annullato: Tutti pagano l'imposta (0,20 €) −0,40 €");
     const s2 = withMove(withMove(s1, 0.2, 'B vince la mano contro il banco', -0.2), 0.2, 'Giro 2', undefined);
-    expect(describeUndo(s2, s1)).toBe('Annullato: B vince la mano contro il banco −0,20 €');
+    expect(describeUndo(s2, s1)).toBe('Annullato: B vince la mano contro il banco +0,20 €');
     expect(describeUndo(s0, s0)).toBe('Annullato');
   });
 
