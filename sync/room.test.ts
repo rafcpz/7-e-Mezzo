@@ -44,6 +44,12 @@ const fakeChannel = (closeRoom: SyncChannel['closeRoom'] = async () => {}): Sync
   publish: vi.fn(async () => {}),
   closeRoom: vi.fn(closeRoom),
   watch: vi.fn(() => () => {}),
+  watchProposals: () => () => {},
+  answerProposal: async () => {},
+  watchViewers: () => () => {},
+  sendProposal: async () => {},
+  watchOwnProposal: () => () => {},
+  announceViewer: () => () => {},
 });
 
 describe('room ids', () => {

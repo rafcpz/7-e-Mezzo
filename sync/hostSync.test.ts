@@ -50,6 +50,12 @@ const fakeChannel = (): FakeChannel => {
       return ch.closeFails ? Promise.reject(new Error('refused')) : Promise.resolve();
     },
     watch: () => () => {},
+    watchProposals: () => () => {},
+    answerProposal: () => Promise.resolve(),
+    watchViewers: () => () => {},
+    sendProposal: () => Promise.resolve(),
+    watchOwnProposal: () => () => {},
+    announceViewer: () => () => {},
   };
   return ch;
 };
