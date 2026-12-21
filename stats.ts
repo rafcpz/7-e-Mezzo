@@ -10,6 +10,7 @@ export interface PlayerStats {
   sbancati: number; // times this player emptied the pot with a winning hand
   giri: number; // giri held as dealer, summed over all their stints
   isCurrentDealer: boolean;
+  away: boolean; // left the table: still listed, with the sbancati and giri they earned
 }
 
 // 'hand': won a hand against the bank (a sbancato included); 'collect': the dealer took the bank.
@@ -47,13 +48,20 @@ export const computeStats = (state: GameState): GameStats => {
   // A stint starts at giro 1 and gains one giro for every 'info' entry written inside it
   // (the store writes one when every challenger has played and gameRound increments), so
   // the current dealer's current stint holds as many giri as state.gameRound.
-  let dealerId: string | null = players[0]?.id ?? null;
+  let dealerId: string | null = state.firstDealerId ?? players[0]?.id ?? null;
   const addGiro = () => {
     if (dealerId !== null) giri.set(dealerId, (giri.get(dealerId) ?? 0) + 1);
   };
-  const rotateDealer = () => {
-    const idx = players.findIndex((p) => p.id === dealerId);
-    dealerId = idx === -1 ? null : players[(idx + 1) % players.length].id;
+  // The log entry names the new dealer when it knows it (every save written since seat changes
+  // exist does); the next player in `players` order is only the fallback for older saves,
+  // which have no seat changes, so that order is the rotation.
+  const rotateDealer = (newDealerId?: string) => {
+    if (newDealerId !== undefined && known.has(newDealerId)) {
+      dealerId = newDealerId;
+    } else {
+      const idx = players.findIndex((p) => p.id === dealerId);
+      dealerId = idx === -1 ? null : players[(idx + 1) % players.length].id;
+    }
     addGiro(); // the new dealer starts from the first giro
   };
   addGiro(); // the dealer in the chair already holds the first giro, even before any log
@@ -77,6 +85,16 @@ export const computeStats = (state: GameState): GameStats => {
   for (const log of [...state.logs].reverse()) {
     // Ignore non-finite amounts so a damaged log can never turn the statistics into NaN.
     const movements = (log.movements ?? []).filter((m) => Number.isFinite(m.amount));
+    if (log.type === 'seat') {
+      // Never a giro. The designated dealer left: the stint's giro, already credited to them
+      // when the bank passed, belongs to the player who got the bank instead.
+      if (log.dealerId !== undefined && known.has(log.dealerId) && log.dealerId !== dealerId) {
+        if (dealerId !== null) giri.set(dealerId, Math.max(0, (giri.get(dealerId) ?? 0) - 1));
+        dealerId = log.dealerId;
+        addGiro();
+      }
+      continue;
+    }
     if (log.type === 'info') {
       addGiro(); // everyone has played: same dealer, next giro
       continue;
@@ -106,7 +124,7 @@ export const computeStats = (state: GameState): GameStats => {
         // The payout left the pot empty: sbancato, credited to the winner, bank rotates.
         pot = 0;
         if (sbancati.has(winnerId)) sbancati.set(winnerId, (sbancati.get(winnerId) ?? 0) + 1);
-        rotateDealer();
+        rotateDealer(log.dealerId);
       }
       continue;
     }
@@ -115,7 +133,7 @@ export const computeStats = (state: GameState): GameStats => {
       // The dealer closes the bank and takes the remaining pot; the bank rotates.
       considerWin(positivePlayer(movements), positiveSum(movements), 'collect');
       pot = 0;
-      rotateDealer();
+      rotateDealer(log.dealerId);
     }
   }
 
@@ -125,6 +143,7 @@ export const computeStats = (state: GameState): GameStats => {
     sbancati: sbancati.get(p.id) ?? 0,
     giri: giri.get(p.id) ?? 0,
     isCurrentDealer: p.id === state.currentDealerId,
+    away: p.away === true,
   }));
 
   // Most sbancati first; Array.prototype.sort is stable, so ties keep table order.
