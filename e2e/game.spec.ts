@@ -517,3 +517,34 @@ test('the gold frame of the name being edited is not cut off by the list', async
     await page.getByTitle('Salva').click();
   }
 });
+
+for (const system of ['no-preference', 'reduce'] as const) {
+  test(`the animations switch starts from the system (${system}) and then keeps the choice`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: system });
+    await page.goto('/7-e-Mezzo/');
+    await page.getByRole('button', { name: 'Inizia Partita' }).click();
+    const toggle = page.getByRole('menuitemcheckbox', { name: 'Animazioni' });
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    await menu.click();
+    const on = system === 'no-preference';
+    await expect(toggle).toHaveAttribute('aria-checked', String(on));
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', String(!on));
+    await expect(page.getByText('Il sistema chiede animazioni ridotte')).toHaveCount(0);
+    // The choice wins over the system, also after a reload
+    await page.emulateMedia({ reducedMotion: on ? 'no-preference' : 'reduce' });
+    await page.reload();
+    await page.getByRole('button', { name: 'Riprendi' }).click();
+    await menu.click();
+    await expect(toggle).toHaveAttribute('aria-checked', String(!on));
+    await menu.click();
+    // Turned off, the coins are in the plate at once; turned on, they fly there
+    await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    await page.waitForTimeout(120);
+    const inPlate = await page.evaluate(() => {
+      const c = document.querySelector('canvas')!, k = c.width / innerWidth, b = document.querySelector('[style*="aspect-ratio"]')!.getBoundingClientRect();
+      return c.getContext('2d')!.getImageData(b.left * k, b.top * k, b.width * k, b.height * .85 * k).data.some((v, i) => i % 4 === 3 && v > 200);
+    });
+    expect(inPlate).toBe(on);
+  });
+}

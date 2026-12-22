@@ -5,7 +5,7 @@ import { Check } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro } from '../balances';
 import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
-import type { TableLight } from '../settings';
+import type { Motion, TableLight } from '../settings';
 import { tableLayout } from '../tavolo/tableLayout';
 import { balanceTone } from './PlayerStrip';
 
@@ -21,7 +21,7 @@ interface Props {
   cardRef: (id: string, el: HTMLElement | null) => void;
   plate: Ref<CoinPlateHandle>;
   sound: boolean;
-  motion: 'auto' | 'full';
+  motion: Motion;
   light: TableLight;
   onGraphics: (on: boolean) => void; // the WebGPU drawing covers the flat one, or no longer
   pot: number;
