@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POT_HANG, RIM_SHARE, potSize, tableLayout, type TableLayout } from './tableLayout';
+import { POT_HANG, RIM_SHARE, balanceSize, potSize, tableLayout, type TableLayout } from './tableLayout';
 
 type Box = { left: number; right: number; top: number; bottom: number };
 const boxes = (t: TableLayout): Box[] =>
@@ -65,5 +65,16 @@ describe('where the players sit', () => {
     expect(t.top.height).toBeLessThanOrEqual(361 * 1.25);
     expect(t.plate.cy).toBeGreaterThan(400);
     expect(t.plate.cy).toBeLessThan(500);
+  });
+});
+
+describe('the size of a balance on a seat', () => {
+  it('is large where there is room', () => {
+    expect(balanceSize('−0,20 €', 110, false)).toBe(15);
+    expect(balanceSize('−0,20 €', 90, true)).toBe(13);
+  });
+  it('gets smaller rather than being cut, but never under 11', () => {
+    expect(balanceSize('−12,50 €', 56, true)).toBeLessThan(13);
+    expect(balanceSize('−1234,50 €', 56, true)).toBe(11);
   });
 });
