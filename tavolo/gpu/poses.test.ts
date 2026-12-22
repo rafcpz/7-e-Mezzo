@@ -134,6 +134,55 @@ describe('Poses: paper never goes through anything', () => {
   });
 });
 
+// How deep a sheet cuts into a coin it touches, both as they are drawn: the coin's face is a plane, the
+// sheet is made of triangles, so its points and the coin's rim are enough
+function cut(coin: Piece, note: Piece, heights: Float32Array) {
+  const S = sheetOf(note, heights), over = coin.c.layer > note.c.layer;
+  const centre = toWorld(coin, 0, 0, 0), up = sub(toWorld(coin, 0, 0, 1), centre), side = Math.sign(up[2]) || 1;
+  const n = up.map(v => v * side / Math.hypot(...up)) as V3, half = coin.t / 2;
+  const depth = (p: V3) => { const h = dot(sub(p, centre), n); return over ? h + half : half - h; };
+  const inside = (p: V3) => { const d = sub(p, centre), h = dot(d, n); return Math.hypot(d[0] - n[0] * h, d[1] - n[1] * h, d[2] - n[2] * h) < coin.r; };
+  let worst = 0;
+  for (const p of S) if (inside(p)) worst = Math.max(worst, depth(p));
+  const m = note.m; // a note lying on its back has its grid mirrored
+  for (let k = 0; k < 96; k++) {
+    const [x, y] = toWorld(coin, Math.cos(k * Math.PI / 48), Math.sin(k * Math.PI / 48), 0), dx = x - note.x, dy = y - note.y;
+    const fx = ((dx * m[0] + dy * m[1]) / note.hl + 1) / 2 * (NX - 1), fy = ((dx * m[4] + dy * m[5]) / note.hw + 1) / 2 * (NY - 1);
+    if (fx < 0 || fy < 0 || fx >= NX - 1 || fy >= NY - 1) continue;
+    const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, q = j * NX + i;
+    const z = u + v < 1 ? S[q][2] + (S[q + 1][2] - S[q][2]) * u + (S[q + NX][2] - S[q][2]) * v
+      : S[q + NX + 1][2] + (S[q + NX][2] - S[q + NX + 1][2]) * (1 - u) + (S[q + 1][2] - S[q + NX + 1][2]) * (1 - v);
+    worst = Math.max(worst, depth([x, y, z]));
+  }
+  return worst;
+}
+
+describe('Poses: a coin and a note lying on each other', () => {
+  it('do not cut into each other: never at rest, hardly ever while the coin still bounces', () => {
+    let pairs = 0, still = 0, cuts = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const rnd = seeded(seed), w = new CoinWorld(rnd), poses = new Poses();
+      const out = new Float32Array(INST * (MAX_PIECES + 1)), heights = new Float32Array(NX * NY * MAX_NOTES);
+      const mix: Denom[] = [500, 200, 1000, 50, 20, 500, 100, 10];
+      for (let f = 0; f < 190; f++) {
+        if (f % 11 === 0 && mix.length) w.throwIn([mix.shift()!], from(rnd));
+        w.step(1 / 120); w.step(1 / 120);
+        poses.update(w, 1 / 60, out, heights);
+        const held = [...poses.pieces()].filter(p => p.held);
+        for (const n of held) if (n.note) for (const c of held) if (!c.note && Math.hypot(c.x - n.x, c.y - n.y) < n.r + c.r) {
+          const d = cut(c, n, heights);
+          pairs++;
+          if (f === 189) still = Math.max(still, d);
+          if (d > .002) cuts++;
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(1000);
+    expect(still).toBeLessThan(.002);
+    expect(cuts / pairs).toBeLessThan(.005);
+  });
+});
+
 describe('Poses: limits', () => {
   it('draws no more pieces than it has room for', () => {
     const w = new CoinWorld(seeded(1)), poses = new Poses();
