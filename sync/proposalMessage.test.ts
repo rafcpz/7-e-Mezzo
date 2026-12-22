@@ -97,6 +97,28 @@ describe('proposalMessage', () => {
   });
 });
 
+describe('proposalMessage, when the dealer changes the bet', () => {
+  const change = { playerId: 'p2', proposedCents: 40, amountCents: 30 };
+  const changed = { kind: 'changed', text: 'Il banco ha cambiato la tua puntata: 0,30 €.' };
+
+  it('tells the phone that proposed it, whether or not the answer has arrived', () => {
+    expect(message({ change })).toEqual(changed);
+    expect(message({ change, own: own('accepted'), resultAt: 1200, now: 99_000 })).toEqual(changed);
+  });
+
+  it('only while the turn lasts, and only about what this phone last sent', () => {
+    expect(message({ change, turn: 'U' })).toBeNull();
+    expect(message({ change: { ...change, proposedCents: 60 } })?.kind).toBe('waiting');
+    expect(message({ change: { ...change, playerId: 'p3' } })?.kind).toBe('waiting');
+    expect(message({ change, sent: null, own: null })).toBeNull();
+  });
+
+  it('a refusal or a failed write comes first', () => {
+    expect(message({ change, own: own('rejected'), resultAt: 2000, now: 2000 })?.kind).toBe('rejected');
+    expect(message({ change, failed: true })?.kind).toBe('failed');
+  });
+});
+
 describe('rememberSent', () => {
   it('notes that the dealer accepted', () => {
     expect(rememberSent(sent, own('accepted'), 'T')).toEqual({ ...sent, accepted: true });

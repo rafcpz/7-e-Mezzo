@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Crown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro, isApproximatelyZero } from '../balances';
 
@@ -74,7 +74,7 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, balances, play
         >
           <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
             <span className="font-display text-[15px] leading-tight text-white truncate">{p.name}</span>
-            {p.id === dealerId && <Crown size={12} className="text-gold shrink-0" aria-label="Mazziere (banco)" />}
+            {p.id === dealerId && <span role="img" aria-label="Mazziere (banco)" className="shrink-0 text-xs">🃏</span>}
           </span>
           <span className={`text-xs tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>
           {played.includes(p.id) && (

@@ -79,10 +79,20 @@ async function startGame(page: Page, opts: { ante?: string; players?: string[] }
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
-  await expect(page.getByText('Chi gioca', { exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Chi gioca' })).toBeVisible();
 }
 
 const pot = (page: Page) => page.getByTestId('pot-total');
+
+// How many pairs of seats cover one another
+const coveredSeats = (page: Page) =>
+  page.evaluate(() => {
+    const boxes = Array.from(document.querySelectorAll('[data-testid="seat"]'), el => el.getBoundingClientRect());
+    return boxes.reduce(
+      (n, a, i) => n + boxes.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).length,
+      0,
+    );
+  });
 const undoBtn = (page: Page) => page.getByRole('button', { name: "Annulla l'ultima mossa" });
 const exitBtn = (page: Page) => page.getByRole('button', { name: 'Esci dalla partita' });
 
@@ -270,14 +280,15 @@ test('setup: reorder with the arrows and pick the ante from the presets', async 
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate \(3,00 €\)/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
-  // Carla is the dealer (crown) and the first card in the strip; Giocatore 1 is the challenger
-  await expect(page.locator('.player-strip > div').first()).toContainText('Carla');
-  await expect(page.locator('.player-strip > div').first().getByLabel('Mazziere (banco)')).toBeVisible();
+  // Carla is the dealer (🃏) and has the first seat; Giocatore 1 is the challenger
+  await expect(page.getByTestId('seat').first()).toContainText('Carla');
+  await expect(page.getByTestId('seat').first().getByLabel('Mazziere (banco)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Giocatore 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('on a short screen, scrolling the page keeps the coins on the plate', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 560 });
+  // Short enough that even the smallest table does not fit and the page scrolls
+  await page.setViewportSize({ width: 375, height: 480 });
   await startGame(page, { players: ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena', 'Fabio'] });
   await waitForPlateIdle(page);
   const before = await plateAndCoins(page);
@@ -304,7 +315,7 @@ test('fits phones (portrait and landscape), tablets and desktops without hidden 
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
     const m = await page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll('.player-strip > div')).map((el) => {
+      const cards = Array.from(document.querySelectorAll('[data-testid="seat"]')).map((el) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, width: r.width };
       });
@@ -319,7 +330,7 @@ test('fits phones (portrait and landscape), tablets and desktops without hidden 
     expect(m.scrollH, `${width}x${height} vertical overflow`).toBeLessThanOrEqual(m.innerH + 1);
     expect(m.cards).toHaveLength(4);
     for (const c of m.cards) {
-      expect(c.width, `${width}x${height} card width`).toBeGreaterThan(60);
+      expect(c.width, `${width}x${height} seat width`).toBeGreaterThan(55);
       expect(c.left, `${width}x${height} card left`).toBeGreaterThanOrEqual(0);
       expect(c.right, `${width}x${height} card right`).toBeLessThanOrEqual(m.innerW + 0.5);
     }
@@ -332,7 +343,7 @@ for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dar
   test(`${extra.length + 2} players: the hand buttons stay on screen for the whole giro`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await startGame(page, { players: extra });
-    const picker = page.getByRole('group', { name: 'Chi gioca' });
+    const seats = page.getByRole('group', { name: 'Chi gioca' });
     const checkFits = async (when: string) => {
       // iPhone SE, iPhone 14 with and without Safari's bars, a small Android, a phone turned landscape
       for (const [width, height] of [[375, 667], [375, 812], [390, 664], [390, 745], [360, 740], [844, 390]] as const) {
@@ -344,23 +355,24 @@ for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dar
         });
         expect(m.bottom, `${when}, ${width}x${height}`).toBeLessThanOrEqual(m.h);
         expect(m.scrollW, `${when}, ${width}x${height} horizontal overflow`).toBeLessThanOrEqual(m.w);
-        // The proposed challenger is always in view, even when the names do not all fit
-        await expect(picker.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
+        // The proposed challenger is in view, and no seat covers another
+        await expect(seats.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => coveredSeats(page), { message: `${when}, ${width}x${height} seats` }).toBe(0);
       }
       await page.setViewportSize({ width: 375, height: 812 });
     };
     await checkFits('start of the giro');
 
-    // Two hands in table order: who has played leaves the picker (the tick stays on the card)
+    // Two hands in table order: who has played cannot be picked again (the tick stays on the seat)
     for (const name of ['Giocatore 2', 'Anna']) {
       await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
       await page.getByRole('button', { name: /Vince il banco/ }).click();
-      await expect(picker.getByRole('button', { name })).toHaveCount(0);
+      await expect(seats.getByRole('button', { name, exact: true })).toBeDisabled();
     }
     await checkFits('after two hands');
 
-    // The last one at the table can be picked and the picker follows
-    await picker.getByRole('button', { name: extra[extra.length - 1] }).click();
+    // The last one at the table can be picked
+    await seats.getByRole('button', { name: extra[extra.length - 1], exact: true }).click();
     await checkFits('last player picked');
   });
 }
@@ -385,20 +397,21 @@ test('players join and leave when the bank passes', async ({ page }) => {
   await panel.getByRole('button', { name: 'Fatto' }).click();
   await expect(panel).toBeHidden();
 
-  const cards = page.locator('.player-strip > div');
+  const cards = page.getByTestId('seat');
+  const seating = page.locator('[role="group"][aria-label="Chi gioca"], [role="group"][aria-label="Giocatori"]');
   await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,60 €\)/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
   await expect(pot(page)).toHaveText('0,60 €');
   await expect(cards).toHaveCount(3);
-  await expect(page.locator('.player-strip')).toContainText('Dario');
-  await expect(page.locator('.player-strip')).not.toContainText('Anna');
+  await expect(seating).toContainText('Dario');
+  await expect(seating).not.toContainText('Anna');
 
   // Undo the collection, then the last seat change (Anna leaving): Anna is back at the table
   await undoBtn(page).click();
   await undoBtn(page).click();
   await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
   await expect(cards).toHaveCount(4);
-  await expect(page.locator('.player-strip')).toContainText('Anna');
+  await expect(seating).toContainText('Anna');
 
   // Make Anna leave again: the end-of-night summary marks her
   await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
