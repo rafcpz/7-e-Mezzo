@@ -17,7 +17,9 @@ import type { SyncChannel } from './channel';
 import { parseProposal, type Proposal } from './proposal';
 
 const APP_NAME = '7-e-mezzo-sync';
+// A sign-in that fails, or a read that is refused, is tried again after 3 s, then doubling up to 60 s
 const RETRY_MS = 3000;
+const MAX_RETRY_MS = 60_000;
 
 export interface FirebaseChannelOptions {
   appName?: string;
@@ -66,24 +68,32 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   };
 
   /**
-   * Runs `start` once signed in. If the sign-in fails, or `start` calls `retry`, it runs again a few
-   * seconds later. The returned function gives up for good, before or after `start` has run, and
-   * calls what `start` returned.
+   * Runs `start` once signed in. If the sign-in fails, or `start` calls `retry`, it runs again after
+   * a while, longer each time; `recovered` makes the next wait short again. The returned function
+   * gives up for good, before or after `start` has run, and calls what `start` returned.
    */
-  function whenSignedIn(start: (uid: string, retry: () => void) => () => void, onFailure: () => void = ignore) {
+  function whenSignedIn(
+    start: (uid: string, retry: () => void, recovered: () => void) => () => void,
+    onFailure: () => void = ignore,
+  ) {
     let active = true;
     let stop: () => void = ignore;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let delay = RETRY_MS;
     const retry = () => {
       if (!active) return;
       quietly(onFailure);
-      timer = setTimeout(attempt, RETRY_MS);
+      timer = setTimeout(attempt, delay);
+      delay = Math.min(delay * 2, MAX_RETRY_MS);
+    };
+    const recovered = () => {
+      delay = RETRY_MS;
     };
     const attempt = () => {
       signIn().then((uid) => {
         if (!active) return;
         try {
-          stop = start(uid, retry);
+          stop = start(uid, retry, recovered);
         } catch {
           retry();
         }
@@ -103,12 +113,14 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
    * room is not written yet, or is gone): it is attached again later, until stopped.
    */
   function listen(path: (uid: string) => string, onData: (snap: DataSnapshot, uid: string) => void, onRefused = ignore) {
-    return whenSignedIn((uid, retry) => {
+    return whenSignedIn((uid, retry, recovered) => {
       let attached = true;
       const off = onValue(
         ref(db(), path(uid)),
         (snap) => {
-          if (attached) quietly(() => onData(snap, uid));
+          if (!attached) return;
+          recovered();
+          quietly(() => onData(snap, uid));
         },
         retry,
       );
