@@ -70,6 +70,19 @@ const announce = (db: Database, uid: string) => set(viewersRef(db, `/${uid}`), s
 /** The phone says it is that player. */
 const claim = (db: Database, uid: string, player = 'p1') => set(claimsRef(db, `/${player}`), uid);
 
+/** A room in which `viewer` holds p1, the player of `proposal()`, so that it may propose. */
+async function openSeatedRoom() {
+  await openRoom();
+  await claim(viewer, 'viewer');
+}
+
+/** A claim put there with the rules off: one they would refuse, or one in a room as it happens to be. */
+async function seedClaim(player: string, uid: string) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await set(ref(ctx.database() as unknown as Database, `claims/${ROOM}/${player}`), uid);
+  });
+}
+
 /** A room with one claimed player, one proposal and one connected phone. */
 async function busyRoom() {
   await openRoom();
@@ -147,6 +160,7 @@ describe('rooms', () => {
     await remove(roomRef(owner));
     await assertSucceeds(set(roomRef(other), room('other', '{"fake":true}')));
     // ...and as its owner reads what the phones still on the page write there.
+    await claim(viewer, 'viewer');
     await propose(viewer, 'viewer');
     await assertSucceeds(get(proposalsRef(other)));
     await assertFails(set(roomRef(owner), room())); // the first owner is locked out
@@ -155,14 +169,55 @@ describe('rooms', () => {
 
 describe('proposals', () => {
   it('each phone writes its own, only while the room exists', async () => {
+    await seedClaim('p1', 'viewer'); // even with a claim left behind
     await assertFails(propose(viewer, 'viewer'));
     await openRoom();
+    await claim(other, 'other', 'p2');
     await assertSucceeds(propose(viewer, 'viewer'));
-    await assertSucceeds(propose(other, 'other'));
+    await assertSucceeds(propose(other, 'other', { playerId: 'p2' }));
+  });
+
+  it('only for the player the phone has claimed', async () => {
+    await openRoom();
+    await assertFails(propose(viewer, 'viewer')); // nobody holds p1
+    await claim(other, 'other');
+    await assertFails(propose(viewer, 'viewer')); // another phone does
+    await claim(viewer, 'viewer', 'p2');
+    await assertFails(propose(viewer, 'viewer'));
+    await assertSucceeds(propose(viewer, 'viewer', { playerId: 'p2' }));
+    // nor can it move a proposal of its own to another's player
+    await assertFails(set(proposalsRef(viewer, '/viewer/playerId'), 'p1'));
+    await assertFails(set(proposalsRef(viewer, '/viewer/playerId'), 'p2/x'));
+    await assertFails(propose(viewer, 'viewer', { playerId: '' }));
+  });
+
+  it('once the claim is gone the phone cannot write its proposal, only withdraw it', async () => {
+    await openSeatedRoom();
+    await propose(viewer, 'viewer');
+    await remove(claimsRef(viewer, '/p1'));
+    await assertFails(propose(viewer, 'viewer', { seq: 2000 }));
+    await assertFails(set(proposalsRef(viewer, '/viewer/amountCents'), 100));
+    await assertSucceeds(remove(proposalsRef(viewer, '/viewer')));
+  });
+
+  it('the owner answers also after the claim is gone, or another phone has it', async () => {
+    await openSeatedRoom();
+    await propose(viewer, 'viewer');
+    await remove(claimsRef(viewer, '/p1'));
+    await assertSucceeds(set(proposalsRef(owner, '/viewer/result'), 'rejected'));
+    await claim(other, 'other');
+    await assertSucceeds(set(proposalsRef(owner, '/viewer/result'), 'accepted'));
+    const answered = await assertSucceeds(
+      runTransaction(proposalsRef(owner, '/viewer'), (current) => current && { ...current, result: 'rejected' }, {
+        applyLocally: false,
+      }),
+    );
+    expect(answered.committed).toBe(true);
+    expect(await stored(`proposals/${ROOM}/viewer/result`)).toBe('rejected');
   });
 
   it('a phone that is not signed in cannot propose, and nobody writes for another', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await assertFails(propose(anon, 'viewer'));
     await assertFails(propose(other, 'viewer'));
     await propose(viewer, 'viewer');
@@ -174,9 +229,10 @@ describe('proposals', () => {
   });
 
   it('accepts the values at the limits', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await assertSucceeds(propose(viewer, 'viewer', { amountCents: 1 }));
     await assertSucceeds(propose(viewer, 'viewer', { amountCents: 10_000_000 }));
+    await claim(viewer, 'viewer', 'x'.repeat(64));
     await assertSucceeds(propose(viewer, 'viewer', { playerId: 'x'.repeat(64) }));
     await assertSucceeds(propose(viewer, 'viewer', { at: Date.now() - 1000 }));
   });
@@ -195,19 +251,21 @@ describe('proposals', () => {
     ['a seq that is not a number', { seq: '1000' }],
     ['a result, written by the proposer', { result: 'accepted' }],
   ])('refuses %s', async (_what, extra) => {
-    await openRoom();
+    await openSeatedRoom();
+    // Claimed, also where the rules would not let it be: the refusal is for the field itself
+    if ('playerId' in extra) await seedClaim(String(extra.playerId), 'viewer');
     await assertFails(propose(viewer, 'viewer', extra));
   });
 
   it.each(['playerId', 'amountCents', 'seq', 'at'])('refuses a proposal without %s', async (field) => {
-    await openRoom();
+    await openSeatedRoom();
     const value: Record<string, unknown> = proposal();
     delete value[field];
     await assertFails(set(proposalsRef(viewer, '/viewer'), value));
   });
 
   it('refuses a proposal written one field at a time, or nested', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await assertFails(set(proposalsRef(viewer, '/viewer/playerId'), 'p1'));
     await assertFails(set(proposalsRef(viewer, '/viewer'), 'ciao'));
     await propose(viewer, 'viewer');
@@ -217,7 +275,7 @@ describe('proposals', () => {
   });
 
   it('the proposer cannot write the result', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     await assertFails(set(proposalsRef(viewer, '/viewer/result'), 'accepted'));
     await assertFails(update(proposalsRef(viewer, '/viewer'), { result: 'accepted' }));
@@ -225,7 +283,7 @@ describe('proposals', () => {
   });
 
   it('the owner writes accepted or rejected, on a proposal that is there', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await assertFails(set(proposalsRef(owner, '/viewer/result'), 'accepted'));
     await propose(viewer, 'viewer');
     await assertFails(set(proposalsRef(owner, '/viewer/result'), 'other'));
@@ -235,7 +293,7 @@ describe('proposals', () => {
   });
 
   it('the owner answers with a transaction on the proposal', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     const answer = (uid: string) =>
       runTransaction(
@@ -250,7 +308,7 @@ describe('proposals', () => {
   });
 
   it('a new proposal drops the old result', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     await set(proposalsRef(owner, '/viewer/result'), 'accepted');
     await assertSucceeds(propose(viewer, 'viewer', { seq: 2000, amountCents: 60 }));
@@ -258,7 +316,7 @@ describe('proposals', () => {
   });
 
   it('the owner reads the list, each phone only its own', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     await assertSucceeds(get(proposalsRef(owner)));
     await assertSucceeds(get(proposalsRef(viewer, '/viewer')));
@@ -271,13 +329,13 @@ describe('proposals', () => {
   });
 
   it('the owner cannot put a bare value in place of the list', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await assertFails(set(proposalsRef(owner), 'x'.repeat(100_000)));
     await assertFails(set(proposalsRef(owner), 1));
   });
 
   it('current behaviour: the proposer can change an answered proposal and keep its result', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     await set(proposalsRef(owner, '/viewer/result'), 'accepted');
     // Only the proposer's own screen could be fooled: the dealer's phone must go by seq, not result.
@@ -286,7 +344,7 @@ describe('proposals', () => {
   });
 
   it('a required field cannot be removed on its own', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     for (const field of ['playerId', 'amountCents', 'seq', 'at']) {
       await assertFails(remove(proposalsRef(viewer, `/viewer/${field}`)));
@@ -294,7 +352,7 @@ describe('proposals', () => {
   });
 
   it('a proposal is withdrawn by its phone or by the owner, the last one too', async () => {
-    await openRoom();
+    await openSeatedRoom();
     await propose(viewer, 'viewer');
     await assertSucceeds(remove(proposalsRef(viewer, '/viewer')));
     await propose(viewer, 'viewer');
@@ -302,10 +360,11 @@ describe('proposals', () => {
   });
 
   it('current behaviour: seq has no bounds and at can be any past time', async () => {
-    await openRoom();
+    await openSeatedRoom();
+    await claim(other, 'other', 'p2');
     // So the dealer's phone must never compare one phone's seq or at against another's.
     await assertSucceeds(propose(viewer, 'viewer', { seq: 1e300, at: 0 }));
-    await assertSucceeds(propose(other, 'other', { seq: -1.5, at: -1 }));
+    await assertSucceeds(propose(other, 'other', { playerId: 'p2', seq: -1.5, at: -1 }));
   });
 });
 

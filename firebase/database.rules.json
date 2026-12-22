@@ -20,7 +20,7 @@
         ".validate": "newData.hasChildren() && newData.getPriority() === null",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('rooms').child($room).exists())",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('rooms').child($room).exists() && root.child('claims').child($room).child(newData.child('playerId').val()).val() === auth.uid))",
           ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && newData.hasChildren(['playerId','amountCents','seq','at']) && newData.getPriority() === null",
           "playerId": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.getPriority() === null" },
           "amountCents": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && newData.getPriority() === null" },

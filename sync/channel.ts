@@ -45,7 +45,10 @@ export interface SyncChannel {
   answerProposal(roomId: string, uid: string, seq: number, result: ProposalResult): Promise<void>;
   /** Dealer's phone: how many phones are connected; `null` when that cannot be known. */
   watchViewers(roomId: string, onCount: (count: number | null) => void): () => void;
-  /** Viewer: writes (replaces) its own proposal. Rejects when the room does not exist. */
+  /**
+   * Viewer: writes (replaces) its own proposal. Rejects when the room does not exist, or when the
+   * player is not held by this phone's claim (which it waits for, if it is still being made).
+   */
   sendProposal(roomId: string, draft: ProposalDraft): Promise<void>;
   /** Viewer: its own proposal, with the outcome once it arrives. */
   watchOwnProposal(roomId: string, onProposal: (proposal: Proposal | null) => void): () => void;
