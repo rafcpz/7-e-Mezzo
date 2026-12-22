@@ -27,6 +27,22 @@ Nessuna idea in sospeso.
   dopo qualche minuto, e passaggio da Wi-Fi a rete mobile (si riprende il posto, o torna "Chi sei?" se nel
   frattempo l'ha preso un altro).
 
+## Interfaccia, da sistemare
+
+Dalla revisione del design, ricontrollati il 22 dicembre 2026 sulla versione in `main`.
+
+- **L'avviso "Annullato: …" copre "Vince il banco"** per 4 secondi: metà pulsante a 375×667, quasi metà a 667×375
+  (telefono in orizzontale). Non blocca i tocchi, ma nasconde il testo.
+- **Configurazione, lista dei giocatori:** scorre al suo interno (`max-h-[min(300px,38vh)]`), quindi a 375×812 il
+  quinto giocatore non si vede e niente dice che c'è.
+- **Configurazione, pulsanti piccoli** (obiettivo 44 px): sposta, modifica ed elimina sono 30×30, i giri 32×36,
+  gli importi dell'imposta alti 36.
+- **"Vince il banco" sembra il pulsante consigliato:** è chiaro e "Vince [nome]" è scuro. Dovrebbero avere lo
+  stesso peso.
+- **Pagina di chi guarda:** la propria scheda non è evidenziata tra quelle del tavolo.
+- **Saldi nelle schede dei giocatori:** sono a 12 px, piccoli da leggere al tavolo.
+- **"Chiudi banco e passa il mazzo":** come link è alto 28 px.
+
 ## Condivisione (Firebase) da tenere d'occhio
 
 - **Stanze abbandonate:** quelle non chiuse con "Esci" o "Smetti di condividere" restano nel database, insieme
