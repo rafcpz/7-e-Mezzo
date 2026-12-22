@@ -71,6 +71,12 @@ describe('settings', () => {
     expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', lastGame: null });
   });
 
+  it('keeps the animations turned off', () => {
+    const storage = fakeStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, motion: 'none' }, storage);
+    expect(loadSettings(storage).motion).toBe('none');
+  });
+
   it('falls back to the defaults for invalid JSON', () => {
     expect(loadSettings(fakeStorage('{not json'))).toEqual(DEFAULT_SETTINGS);
   });
