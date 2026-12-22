@@ -40,7 +40,7 @@ export class PlateDirector {
   private disposed = false;
   private waiters: (() => void)[] = [];
 
-  constructor(private plate: CoinPlateHandle, private hooks: DirectorHooks) {}
+  constructor(private plate: Omit<CoinPlateHandle, 'redraw'>, private hooks: DirectorHooks) {}
 
   start(game: { logs: GameLog[]; pot: number }): void {
     if (this.disposed) return;
