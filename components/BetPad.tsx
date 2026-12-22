@@ -32,12 +32,13 @@ interface Props {
   pot: number;
   allInDisabled: boolean;
   sound: boolean;             // haptic feedback follows the sound setting
-  label?: React.ReactNode;    // takes the place of "Puntata" and its pieces
+  notice?: React.ReactNode;   // stays mounted at the start of that row (it may hold a live region)...
+  noticed?: boolean;          // ...and takes the place of "Puntata" and its pieces while it says something
   // Whether "Altro" is open, when the caller must keep it while this component is not on screen
   field?: [boolean, React.Dispatch<React.SetStateAction<boolean>>];
 }
 
-export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDisabled, sound, label, field }) => {
+export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDisabled, sound, notice, noticed = false, field }) => {
   const ownField = useState(false);
   const [showField, setShowField] = field ?? ownField;
   // Already painted (the plate paints them too): no blank buttons for a frame
@@ -65,7 +66,8 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
   return (
     <div>
       <div className="flex justify-between items-baseline gap-2 text-sm text-felt-text mb-1">
-        {label ?? (
+        {notice}
+        {!noticed && (
           <span className="min-w-0 truncate">
             Puntata
             {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}

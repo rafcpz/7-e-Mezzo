@@ -13,7 +13,7 @@ interface Props {
   challengerId: string;
   bet: string;
   error: string | null;
-  proposal?: string | null;   // "<Nome> propone 0,50 €": takes the place of the bet's label
+  proposal?: string | null;   // "<Nome> propone 0,50 €": a gold pill in the place of the bet's label
   locked?: boolean;           // the amount has just changed by itself: no hand can be played yet
   sound: boolean;             // haptic feedback follows the sound setting
   onChallenger: (id: string) => void;
@@ -98,6 +98,21 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           ? `Punta almeno ${formatEuro(minBet)}: poi si sbloccano anche 5c e 10c`
           : `Punta almeno ${formatEuro(minBet)}`;
 
+  // Always mounted, so that screen readers announce the proposal when it arrives; empty, the pill
+  // takes no room
+  const notice = (
+    <span className={proposal ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
+      <span role="status" className="min-w-0 flex">
+        {proposal && (
+          <span data-testid="proposal-notice" className="min-w-0 flex">
+            <span className="truncate">{proposal.slice(0, nameEnd)}</span>
+            <span className="shrink-0 whitespace-pre">{proposal.slice(nameEnd)}</span>
+          </span>
+        )}
+      </span>
+    </span>
+  );
+
   return (
     <div className="hand-controls mt-auto flex flex-col">
       <div className="flex items-center gap-2">
@@ -125,12 +140,8 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         allInDisabled={!isAllInAllowed(game)}
         sound={sound}
         field={betField}
-        label={proposal ? (
-          <span role="status" data-testid="proposal-notice" className="min-w-0 flex font-semibold text-gold">
-            <span className="truncate">{proposal.slice(0, nameEnd)}</span>
-            <span className="shrink-0 whitespace-pre">{proposal.slice(nameEnd)}</span>
-          </span>
-        ) : undefined}
+        notice={notice}
+        noticed={!!proposal}
       />
 
       {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
