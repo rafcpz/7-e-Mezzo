@@ -754,3 +754,21 @@ test('a chime says your turn has started, unless you turn it off', async ({ brow
   await expect(anna.getByRole('button', { name: 'Accendi il suono' })).toBeVisible();
   await context.close();
 });
+
+test('once the dealer has it, the same bet cannot be sent again; another amount can', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(viewer, '0,40');
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await expect(proposeButton(viewer)).toBeDisabled();
+
+  const field = viewer.getByLabel('Puntata in euro');
+  await field.fill('0,60');
+  await expect(proposeButton(viewer)).toBeEnabled();
+  await field.fill('0,40');
+  await expect(proposeButton(viewer)).toBeDisabled();
+  await context.close();
+});

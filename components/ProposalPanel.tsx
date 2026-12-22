@@ -107,11 +107,12 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
   const error = betError(bet, snapshot.pot);
   const current = betValue(bet);
   const cents = Math.round(current * 100);
-  const pending =
-    !!attempt && !attempt.failed && attempt.sent.turn === turn && result === undefined && attempt.sent.amountCents === cents;
+  // Sent, and not refused: the same bet has nothing to add. Another amount goes.
+  const alreadySent =
+    !!attempt && !attempt.failed && attempt.sent.turn === turn && result !== 'rejected' && attempt.sent.amountCents === cents;
   const canPropose =
     phase === 'live' &&
-    !pending &&
+    !alreadySent &&
     !error &&
     cents > 0 &&
     isAtLeastMinimum(current, snapshot.ante, snapshot.pot) &&

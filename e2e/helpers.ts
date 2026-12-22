@@ -56,7 +56,7 @@ export async function closeSharePanel(host: Page) {
 export const balance = (viewer: Page) => viewer.getByTestId('my-balance');
 export const potOf = (viewer: Page) => viewer.getByTestId('pot-amount');
 
-export const roomIdOf = (link: string): string => link.split('#/guarda/')[1];
+export const roomIdOf = (link: string): string => link.split('#/partecipa/')[1];
 
 /**
  * Another phone that opens the link and has not said who it is. The pages of one context share their
