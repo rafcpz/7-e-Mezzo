@@ -448,3 +448,31 @@ test('past the giro limit the big "Chiudi banco" button is on screen on a short 
     expect(bottom, `${width}x${height}`).toBeLessThanOrEqual(height);
   }
 });
+
+test('two players cannot have the same name', async ({ page }) => {
+  await page.goto(APP);
+  const taken = page.getByRole('alert').filter({ hasText: "C'è già un giocatore con questo nome." });
+
+  await page.getByPlaceholder('Nome nuovo giocatore...').fill(' giocatore 1 ');
+  await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  await expect(taken).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Giocatori (2)' })).toBeVisible();
+
+  // Typing again clears the message
+  await page.getByPlaceholder('Nome nuovo giocatore...').fill('Anna');
+  await expect(taken).toBeHidden();
+
+  // Renaming onto another player's name is refused too, and the edit stays open
+  await page.getByText('Giocatore 2', { exact: true }).click();
+  const field = page.locator('.setup-players input[type="text"]').nth(1);
+  await field.fill('GIOCATORE 1');
+  await page.getByTitle('Salva').click();
+  await expect(taken).toBeVisible();
+  await expect(field).toBeVisible();
+
+  // Keeping one's own name, in another case, is fine
+  await field.fill('GIOCATORE 2');
+  await page.getByTitle('Salva').click();
+  await expect(taken).toBeHidden();
+  await expect(page.getByText('GIOCATORE 2', { exact: true })).toBeVisible();
+});
