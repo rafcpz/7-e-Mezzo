@@ -8,11 +8,12 @@ import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../
 import { computeStats } from '../stats';
 import { useSettings } from '../settings';
 import { haptic } from '../haptics';
-import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
+import { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import { betError } from '../tavolo/bet';
-import { PlayerStrip, revealCard, celebrateCard } from './PlayerStrip';
+import { revealCard, celebrateCard } from './PlayerStrip';
+import { PlayTable } from './PlayTable';
 import { HandControls } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
@@ -327,35 +328,20 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         {/* Left (or only) column: the table. No ancestor of the plate may create a stacking context
             (transform, opacity, filter, z-index): the pot total is in the plate's own layer (z 6)
             and must stay above the coins' canvas (z 5). */}
-        <div className="flex flex-col items-center justify-center min-w-0">
-          <div className="grid place-items-center mt-2.5 mb-1 [@media(max-height:720px)]:mt-1">
-            <CoinPlate ref={plateRef} sound={settings.sound} motion={settings.motion} size="var(--plate-size)">
-              <div
-                data-testid="pot-total"
-                aria-live="polite"
-                aria-atomic="true"
-                className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full font-display font-bold leading-none text-ink tracking-tight tabular-nums"
-                style={{
-                  bottom: 'calc(var(--plate-size) * -0.044)',
-                  fontSize: 'clamp(16px, calc(var(--plate-size) * 0.09), 29px)',
-                  padding: 'calc(var(--plate-size) * 0.016) calc(var(--plate-size) * 0.075)',
-                  // Ivory plaque with a fine gold rim, echoing the porcelain plate
-                  background: 'linear-gradient(180deg, #FFFFFF 0%, #F5F2EA 55%, #E9E3D4 100%)',
-                  boxShadow: '0 0 0 1.5px #C9A445, inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 2px rgba(120,95,40,.2), 0 5px 12px rgba(0,0,0,.42)',
-                  textShadow: '0 1px 0 rgba(255,255,255,.75)',
-                }}
-              >
-                {formatEuro(gameState.pot)}
-              </div>
-            </CoinPlate>
-          </div>
-
-          <PlayerStrip
+        <div className="play-area flex flex-col min-w-0">
+          <PlayTable
             players={seatedPlayers(gameState.players)}
             dealerId={gameState.currentDealerId}
+            challengerId={selectedChallengerId}
             balances={balances}
             played={gameState.playersPlayedThisRound}
+            picking={gameState.roundActive}
+            onPick={id => { haptic(6, settings.sound); chooseChallenger(id); }}
             cardRef={cardRef}
+            plate={plateRef}
+            sound={settings.sound}
+            motion={settings.motion}
+            pot={gameState.pot}
           />
         </div>
 
@@ -370,7 +356,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           }
           locked={locked}
           sound={settings.sound}
-          onChallenger={chooseChallenger}
           onBet={handleBetChange}
           onCollect={startRound}
           onPlay={handleTransaction}

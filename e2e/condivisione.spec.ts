@@ -211,7 +211,7 @@ test('the share panel says so when it cannot load, and the game stays', async ({
   await expect(host.getByTestId('pot-total')).toBeVisible();
   await dialog.getByRole('button', { name: 'Chiudi', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(host.getByText('Chi gioca', { exact: true })).toBeVisible();
+  await expect(host.getByRole('group', { name: 'Chi gioca' })).toBeVisible();
   await context.close();
 });
 

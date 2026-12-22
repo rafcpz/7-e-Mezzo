@@ -1,12 +1,10 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { GameState } from '../types';
 import { formatEuro, toCurrency } from '../balances';
 import { canChangeSeats, giroLimitReached, isAllInAllowed, seatedPlayers } from '../gameState';
 import { haptic } from '../haptics';
 import { betValue, isAtLeastMinimum, minimumHint } from '../tavolo/bet';
 import { BetPad } from './BetPad';
-
-const chip = 'shrink-0 min-h-[44px] rounded-full px-3 py-2 text-sm font-semibold bg-porcelain text-ink aria-pressed:bg-gold';
 
 interface Props {
   game: GameState;
@@ -17,7 +15,6 @@ interface Props {
   onUseProposal?: (() => void) | null; // the field holds something else: "Usa" writes the proposed amount
   locked?: boolean;           // the amount has just changed by itself: no hand can be played yet
   sound: boolean;             // haptic feedback follows the sound setting
-  onChallenger: (id: string) => void;
   onBet: (value: string) => void;
   onCollect: () => void;
   onPlay: (winner: 'player' | 'dealer') => void;
@@ -25,31 +22,10 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, onUseProposal, locked = false, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, onUseProposal, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
   const tap = (ms: number) => haptic(ms, sound);
-
-  // The names sit on one row that scrolls sideways: keep the selected one in view. Only the row
-  // moves (scrollIntoView could also scroll the page).
-  const pickerRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const row = pickerRef.current;
-    if (!row) return;
-    const reveal = () => {
-      const picked = row.querySelector('[aria-pressed="true"]');
-      if (!picked) return;
-      const r = row.getBoundingClientRect();
-      const p = picked.getBoundingClientRect();
-      const margin = 16;
-      if (p.left < r.left + margin) row.scrollLeft += p.left - r.left - margin;
-      else if (p.right > r.right - margin) row.scrollLeft += p.right - r.right + margin;
-    };
-    reveal();
-    const observer = new ResizeObserver(reveal); // the phone was turned
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, [challengerId, game.roundActive, game.playersPlayedThisRound]);
 
   if (!game.roundActive) {
     return (
@@ -73,10 +49,6 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   }
 
   const challenger = game.players.find(p => p.id === challengerId);
-  // Who already played in this giro is not offered again (their card keeps the tick)
-  const challengers = seatedPlayers(game.players).filter(
-    p => p.id !== game.currentDealerId && !game.playersPlayedThisRound.includes(p.id),
-  );
   const hasError = !!error;
   const current = betValue(bet);
   const limitReached = giroLimitReached(game);
@@ -91,7 +63,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const playHint = canPlayHand || hasError
     ? null
     : !challengerId
-      ? 'Scegli chi gioca'
+      ? 'Tocca il posto di chi gioca'
       : alreadyPlayed
         ? 'Questo giocatore ha già giocato in questo giro'
         : minimumHint(current, game.ante, game.pot);
@@ -124,22 +96,6 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
   return (
     <div className="hand-controls mt-auto flex flex-col">
-      <div className="flex items-center gap-2">
-        <span id="chi-gioca" className="shrink-0 text-sm text-felt-text">Chi gioca</span>
-        <div ref={pickerRef} role="group" aria-labelledby="chi-gioca" className="picker min-w-0 flex-1 flex gap-1.5 overflow-x-auto">
-          {challengers.map(p => (
-            <button
-              key={p.id}
-              className={chip}
-              aria-pressed={challengerId === p.id}
-              onClick={() => { tap(6); onChallenger(p.id); }}
-            >
-              {p.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <BetPad
         bet={bet}
         onBet={onBet}

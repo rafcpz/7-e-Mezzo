@@ -101,8 +101,8 @@ async function proposalMeetsTap(
         dispatchEvent(new StorageEvent('storage', { key })); // as another tab's write would
       };
       const choose = () =>
-        [...document.querySelectorAll<HTMLButtonElement>('[aria-labelledby="chi-gioca"] button')]
-          .find(button => button.textContent === name)!
+        [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Chi gioca"] button')]
+          .find(button => button.getAttribute('aria-label') === name)!
           .click();
       for (const step of first === 'proposal first' ? [arrive, choose] : [choose, arrive]) step();
     },
