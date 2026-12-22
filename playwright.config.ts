@@ -16,6 +16,8 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
+    // The tests read today's 2D drawing; e2e/tavolo.spec.ts turns the WebGPU one on
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: '7-e-mezzo:grafica', value: '2d' }] }] },
     trace: 'retain-on-failure',
   },
   webServer: {

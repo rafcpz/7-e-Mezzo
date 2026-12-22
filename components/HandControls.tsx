@@ -43,7 +43,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
   if (!game.roundActive) {
     return (
-      <div className="hand-controls mt-auto">
+      <div className="hand-controls mt-auto flex flex-col justify-center">
         <button
           onClick={() => { tap(10); onCollect(); }}
           className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
@@ -53,7 +53,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         {canChangeSeats(game) && (
           <button
             onClick={() => { tap(6); onSeatChanges(); }}
-            className="mt-2.5 w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
+            className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
           >
             Chi entra, chi esce?
           </button>
@@ -120,7 +120,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   );
 
   return (
-    <div className="hand-controls mt-auto flex flex-col">
+    <div className="hand-controls mt-auto flex flex-col justify-center">
       <BetPad
         bet={bet}
         onBet={onBet}
@@ -166,7 +166,8 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
       {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
       {playHint && !limitReached && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
-      <div className="grid grid-cols-2 gap-2.5">
+      {/* With the keys out it stays at the bottom: the hint that comes and goes moves nothing */}
+      <div className={`grid grid-cols-2 gap-2.5 ${settled ? '' : 'mt-auto'}`}>
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
           disabled={!canPlayHand || locked}

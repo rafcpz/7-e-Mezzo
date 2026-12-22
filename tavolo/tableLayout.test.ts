@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POT_HANG, potSize, tableLayout, type TableLayout } from './tableLayout';
+import { POT_HANG, RIM_SHARE, potSize, tableLayout, type TableLayout } from './tableLayout';
 
 type Box = { left: number; right: number; top: number; bottom: number };
 const boxes = (t: TableLayout): Box[] =>
@@ -14,7 +14,7 @@ const potBox = ({ plate }: TableLayout): Box => {
 };
 
 // Phones with the keypad hidden and shown, a small phone, a tablet column
-const SIZES = [[374, 430], [374, 355], [359, 250], [328, 220], [440, 320]] as const;
+const SIZES = [[344, 230], [344, 430], [374, 430], [374, 355], [359, 250], [328, 220], [440, 320]] as const;
 
 describe.each(SIZES)('a table of %i x %i', (width, height) => {
   it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('%i players: every seat inside, none over another, the plate or the pot', n => {
@@ -32,7 +32,10 @@ describe.each(SIZES)('a table of %i x %i', (width, height) => {
       expect(onPlate(t, b)).toBe(false);
       expect(overlap(b, potBox(t))).toBe(false);
     }
-    expect(t.plate.d).toBeGreaterThanOrEqual(100);
+    expect(t.plate.d).toBeGreaterThanOrEqual(98);
+    // The plate stands on the cloth, inside the wooden rim: a circle no wider than the oval's short side
+    const { plate, top } = t, off = Math.hypot(plate.cx - top.left - top.width / 2, plate.cy - top.top - top.height / 2);
+    expect(plate.d / 2 + off).toBeLessThanOrEqual(Math.min(top.width, top.height) / 2 - RIM_SHARE * plate.d / 2);
     // Still a target for a finger, and a name that can be read
     for (const s of t.seats) expect(s.w).toBeGreaterThanOrEqual(56);
   });

@@ -1,5 +1,6 @@
 // The shapes: the table (which depends on the layout), and the plate, a coin and a note (which do not).
 // Vertex: position, normal, uv, material (the `switch` in shaders.js). Units: plate radii.
+import { RIM_SHARE as RIM } from '../tableLayout';
 import { CLOTH, NX, NY } from './poses';
 
 export const VERTEX_FLOATS = 9;
@@ -11,7 +12,6 @@ export interface Mesh<K extends string> { vertices: Float32Array<ArrayBuffer>; i
 type P2 = [number, number];
 type P3 = [number, number, number];
 const TAU = Math.PI * 2;
-const RIM = .15; // width of the wooden rim
 const MAT = { floor: 0, cloth: 1, wood: 2, brass: 3, plate: 4, face: 5, edge: 6, note: 7 };
 
 class Builder<K extends string> {
@@ -60,7 +60,8 @@ export function buildTable(t: TableShape): Mesh<'table'> {
   };
   const sweep = (profile: P2[], mat: number) => B.grid(profile.length, SEG + 1, (i, j) => {
     const a = j / SEG * TAU, [s, z] = profile[i];
-    return [[...edge(a, s), z], [a / TAU * around, s]];
+    // The grain runs along the rim and mirrors half-way, so its two ends meet without a seam
+    return [[...edge(a, s), z], [Math.min(a, TAU - a) / TAU * around, s]];
   }, mat);
   const arc = (cx: number, cz: number, rx: number, rz: number, from: number, to: number, n: number) =>
     Array.from({ length: n + 1 }, (_, i): P2 => { const a = from + (to - from) * i / n; return [cx + rx * Math.cos(a), cz + rz * Math.sin(a)]; });
