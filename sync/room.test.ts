@@ -8,11 +8,13 @@ import {
   isRoomId,
   loadHostedRoom,
   loadIdentity,
+  loadMe,
   loadTurnSound,
   newRoomId,
   parseWatchHash,
   saveHostedRoom,
   saveIdentity,
+  saveMe,
   saveTurnSound,
   watchUrl,
   type KeyValueStorage,
@@ -192,5 +194,22 @@ describe('turn sound', () => {
   it('is on where storage is refused', () => {
     expect(() => saveTurnSound(false, throwingStorage)).not.toThrow();
     expect(loadTurnSound(throwingStorage)).toBe(true);
+  });
+});
+
+describe('who the table phone belongs to', () => {
+  it('is nobody until said, is remembered, and can be taken back', () => {
+    const storage = memoryStorage();
+    expect(loadMe(storage)).toBeNull();
+    saveMe('p2', storage);
+    expect(loadMe(storage)).toBe('p2');
+    saveMe(null, storage);
+    expect(loadMe(storage)).toBeNull();
+  });
+
+  it('storage that refuses is not an error', () => {
+    expect(loadMe(throwingStorage)).toBeNull();
+    expect(() => saveMe('p2', throwingStorage)).not.toThrow();
+    expect(() => saveMe(null, throwingStorage)).not.toThrow();
   });
 });

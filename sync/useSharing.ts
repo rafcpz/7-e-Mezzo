@@ -7,7 +7,7 @@ import { GameState } from '../types';
 import type { HostStatus, HostSync } from './hostSync';
 import type { AcceptedBet, TableNow } from './proposalDesk';
 import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './room';
-import { loadChannel } from './loadChannel';
+import { loadChannel, withChannel } from './loadChannel';
 import { syncAvailable } from './syncConfig';
 import type { ViewBetChange } from './snapshot';
 
@@ -17,11 +17,20 @@ export interface TableBridge {
   onAccepted: (bet: AcceptedBet) => void; // only fills the bet field: the dealer plays the hand
 }
 
+/** What the game screen gives to sharing besides the game and its challenger. */
+export interface SharingOptions {
+  table?: TableBridge;
+  betChange?: ViewBetChange | null; // the same object for as long as it stands: it is published when it changes
+  own?: string | null; // the player this phone is («Io sono»): claimed, so no other phone can be them
+  onTurnedAway?: (playerId: string) => void; // another phone had that player first
+}
+
 export interface Sharing {
   available: boolean;
   roomId: string | null;
   status: 'off' | HostStatus;
   viewers: number | null; // connected phones; null when not sharing, not live or unknown
+  taken: string[]; // the players other phones hold
   start(): Promise<void>;
   stop(): Promise<void>;
 }
@@ -29,8 +38,7 @@ export interface Sharing {
 export function useSharing(
   state: GameState,
   challengerId: string,
-  table?: TableBridge,
-  betChange: ViewBetChange | null = null, // the same object for as long as it stands: it is published when it changes
+  { table, betChange = null, own = null, onTurnedAway }: SharingOptions = {},
 ): Sharing {
   const [available] = useState(() => syncAvailable());
   // The latest bridge, so that the HostSync need not be created again when it changes
@@ -91,6 +99,36 @@ export function useSharing(
     }
   }, [host, state, challengerId, betChange]);
 
+  // Who holds which player. Only once the room is there: the database refuses a claim before that
+  const published = host !== null && status !== 'starting';
+  const [taken, setTaken] = useState<string[]>([]);
+  useEffect(() => {
+    if (!published || roomId === null) return;
+    let current = true;
+    const stop = withChannel(channel => [channel.watchClaims(roomId, ids => { if (current) setTaken(ids); })]);
+    return () => {
+      current = false;
+      stop();
+      setTaken([]);
+    };
+  }, [published, roomId]);
+
+  const turnedAway = useRef(onTurnedAway);
+  turnedAway.current = onTurnedAway;
+  useEffect(() => {
+    if (!published || roomId === null || own === null) return;
+    let current = true;
+    const stop = withChannel(channel => [
+      channel.claimPlayer(roomId, own, claim => {
+        if (current && claim === 'taken') turnedAway.current?.(own);
+      }),
+    ]);
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [published, roomId, own]);
+
   const start = useCallback(async () => {
     if (!syncAvailable() || roomId !== null) return;
     const id = newRoomId();
@@ -119,5 +157,5 @@ export function useSharing(
     }
   }, [roomId, host]);
 
-  return { available, roomId, status, viewers: status === 'live' ? viewers : null, start, stop };
+  return { available, roomId, status, viewers: status === 'live' ? viewers : null, taken, start, stop };
 }

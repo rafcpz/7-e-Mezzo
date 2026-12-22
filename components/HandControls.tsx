@@ -22,6 +22,7 @@ interface Props {
   error: string | null;
   proposal?: { name: string; amountCents: number } | null; // a gold pill in the place of the bet's label
   mode?: BetMode;
+  mine?: boolean;             // the challenger is whoever holds this phone
   onUseProposal?: (() => void) | null; // the field holds something else: "Usa" writes the proposed amount
   onEdit: () => void;         // «Modifica»
   onEditDone: () => void;     // «Fatto»
@@ -35,7 +36,7 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, mode = 'pad', onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
   const tap = (ms: number) => haptic(ms, sound);
@@ -72,6 +73,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const editing = !!proposal && mode === 'editing';
   const settled = !!proposal && mode === 'settled';
   const canPlayHand = betReady && !editing;
+  const myTurn = mine && !alreadyPlayed && !proposal;
   const proposedAmount = proposal ? formatEuro(proposal.amountCents / 100) : '';
   // Settled on the proposed amount, the big figure beside the notice already says it
   const saidBeside = settled && holdsAmount(bet, proposal.amountCents);
@@ -87,11 +89,12 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         ? 'Questo giocatore ha già giocato in questo giro'
         : minimumHint(current, game.ante, game.pot);
 
-  // Always mounted, so that screen readers announce the proposal when it arrives; empty, the pill
-  // takes no room
+  // Always mounted, so that screen readers announce the proposal (or your turn) when it arrives;
+  // empty, the pill takes no room
   const notice = (
-    <span className={proposal ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
+    <span className={proposal || myTurn ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
       <span role="status" className="min-w-0 flex">
+        {myTurn && 'Tocca a te'}
         {proposal && (
           // A long name is cut short, never what follows it
           <span data-testid="proposal-notice" className="min-w-0 flex">
@@ -128,7 +131,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         sound={sound}
         field={betField}
         notice={notice}
-        noticed={!!proposal}
+        noticed={!!proposal || myTurn}
         collapsed={settled}
         action={
           <button
@@ -177,7 +180,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           disabled={!canPlayHand || locked}
           className="outcome-btn rounded-2xl bg-felt-dark text-white font-bold text-[17px] leading-tight flex flex-col items-center justify-center shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40"
         >
-          <span className="truncate max-w-full px-1">Vince {challenger ? challenger.name : 'lo sfidante'}</span>
+          <span className="truncate max-w-full px-1">{mine ? 'Vinci tu' : `Vince ${challenger ? challenger.name : 'lo sfidante'}`}</span>
           <small className="font-semibold text-[12px] opacity-85">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
         </button>
       </div>
