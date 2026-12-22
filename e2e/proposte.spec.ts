@@ -199,6 +199,7 @@ test('the proposal notice is announced, readable and on the same row', async ({ 
 test("the dealer's own amount is kept, and the proposed one is a tap away", async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
+  await host.setViewportSize({ width: 375, height: 667 });
   const link = await startShared(host);
   const viewer = await watchAs(context, link, 'Giocatore 2');
   const row = host.getByRole('button', { name: /tocca per azzerare/ }).locator('..');
@@ -214,6 +215,16 @@ test("the dealer's own amount is kept, and the proposed one is a tap away", asyn
   const target = (await useIt(host).boundingBox())!;
   expect(target.width).toBeGreaterThanOrEqual(44);
   expect(target.height).toBeGreaterThanOrEqual(44);
+  // The whole box answers to the finger: nothing around the pill lies over its edges
+  expect(
+    await useIt(host).evaluate(button => {
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+      return [[x, top + 1], [x, bottom - 1], [left + 1, y], [right - 1, y]].map(([px, py]) =>
+        button.contains(document.elementFromPoint(px, py)),
+      );
+    }),
+  ).toEqual([true, true, true, true]);
   expect((await row.boundingBox())!.height).toBe(height);
 
   // The dealer's own tap: the amount is written and no button is locked for it
