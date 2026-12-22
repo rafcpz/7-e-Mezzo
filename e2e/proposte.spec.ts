@@ -6,6 +6,7 @@ import {
   balance,
   closeSharePanel,
   newContext,
+  newPhone,
   openSharePanel,
   potOf,
   roomIdOf,
@@ -445,28 +446,113 @@ test('the bet cannot be below the ante or above the pot', async ({ browser }) =>
   await context.close();
 });
 
-test('two phones with the same name: the newest wins', async ({ browser }) => {
+// One phone for each player
+const whoAreYou = (viewer: Page) => viewer.getByRole('heading', { name: 'Chi sei?' });
+const nameChoice = (viewer: Page, name: string) => viewer.getByRole('button', { name, exact: true });
+const heldName = (viewer: Page, name: string) =>
+  viewer.getByRole('button', { name: new RegExp(`^${name}.*già su un altro telefono`) });
+
+test("a player is on one phone: the others cannot pick that name", async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
   const link = await startShared(host);
   const first = await watchAs(context, link, 'Giocatore 2');
-  const second = await watchAs(context, link, 'Giocatore 2');
+  const second = await newPhone(context, link);
 
-  await proposeTyped(first, '0,20');
-  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,20 €');
-  await expect(outcome(first)).toHaveText(accepted('0,20 €'));
+  await expect(heldName(second, 'Giocatore 2')).toBeDisabled();
+  expect((await heldName(second, 'Giocatore 2').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(nameChoice(second, 'Anna')).toBeEnabled();
+  await expect(second.getByRole('alert')).toHaveCount(0); // it never chose: nothing to explain
 
-  await host.waitForTimeout(3100); // sooner than this, the second amount would only be offered
-  await proposeTyped(second, '0,40');
-  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
-  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
-  await expect(outcome(second)).toHaveText(accepted('0,40 €'));
-  await expect(outcome(first)).toHaveText('Proposta di 0,20 € rifiutata: riprova.');
+  // "Non sei tu?" alone lets nothing go, and the phone's own name stays open to it
+  await first.getByRole('button', { name: 'Non sei tu?' }).click();
+  await expect(nameChoice(first, 'Giocatore 2')).toBeEnabled();
+  await expect(heldName(second, 'Giocatore 2')).toBeDisabled();
 
-  // The dealer still has the last word on the amount
-  await addCoin(host, '0,20 €');
-  await dealerWins(host).click();
-  await expect(hostPot(host)).toHaveText('1,40 €');
+  // Another name is picked: the first one is free, the new one is not
+  await nameChoice(first, 'Anna').click();
+  await expect(balance(first)).toBeVisible();
+  await expect(nameChoice(second, 'Giocatore 2')).toBeEnabled();
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+
+  // Leaving the page lets the name go
+  await first.close({ runBeforeUnload: true });
+  await expect(nameChoice(second, 'Anna')).toBeEnabled();
+  await context.close();
+});
+
+test('a reload keeps the name, without asking again', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  // Opened before the first chooses: a new phone clears the choice remembered in the shared storage
+  const second = await newPhone(context, link);
+  const first = await watchAs(context, link, 'Anna');
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+
+  // Watched from the first moment of the reloaded page: the question must not even flash by
+  await first.addInitScript(() => {
+    new MutationObserver(() => {
+      if ([...document.querySelectorAll('h1')].some(h => h.textContent === 'Chi sei?')) {
+        sessionStorage.setItem('e2e:domanda', 'si');
+      }
+    }).observe(document, { subtree: true, childList: true });
+  });
+  await first.reload();
+  await expect(balance(first)).toBeVisible();
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+  await first.waitForTimeout(500);
+  await expect(balance(first)).toBeVisible();
+  expect(await first.evaluate(() => sessionStorage.getItem('e2e:domanda'))).toBeNull();
+  await context.close();
+});
+
+test('a remembered name that is now on another phone: asks again, and says why', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const first = await watchAs(context, link, 'Anna');
+
+  // This page finds the same choice remembered (the pages share their storage)
+  const second = await context.newPage();
+  await second.goto(link);
+  await expect(whoAreYou(second)).toBeVisible();
+  await expect(second.getByRole('alert')).toHaveText('Anna è già su un altro telefono.');
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+  await expect(balance(first)).toBeVisible(); // the first keeps it
+
+  // Another name ends the matter
+  await nameChoice(second, 'Bruno').click();
+  await expect(balance(second)).toBeVisible();
+  await second.getByRole('button', { name: 'Non sei tu?' }).click();
+  await expect(second.getByRole('alert')).toHaveCount(0);
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+  await context.close();
+});
+
+test('a phone that comes back to find its name taken is asked again', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const first = await watchAs(context, link, 'Anna');
+  const second = await newPhone(context, link);
+  await expect(heldName(second, 'Anna')).toBeDisabled();
+
+  // The first is put away: the name is free, and the second takes it
+  await first.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await nameChoice(second, 'Anna').click();
+  await expect(balance(second)).toBeVisible();
+  await first.evaluate(() => dispatchEvent(new Event('pageshow')));
+
+  await expect(whoAreYou(first)).toBeVisible();
+  await expect(first.getByRole('alert')).toHaveText('Anna è già su un altro telefono.');
+  await expect(balance(second)).toBeVisible();
+
+  // Free again, the message goes and the name can be picked
+  await second.close({ runBeforeUnload: true });
+  await expect(first.getByRole('alert')).toHaveCount(0);
+  await nameChoice(first, 'Anna').click();
+  await expect(balance(first)).toBeVisible();
   await context.close();
 });
 
@@ -584,8 +670,8 @@ test('stopping sharing removes proposals and presence', async ({ browser }) => {
 
   await proposeTyped(viewer, '0,20');
   await expect(outcome(viewer)).toHaveText(accepted('0,20 €'));
-  // The room, one proposal and one connected phone
-  await expect.poll(async () => (await channelKeys(host, roomId)).length).toBe(3);
+  // The room, one proposal, one connected phone and the player it holds
+  await expect.poll(async () => (await channelKeys(host, roomId)).length).toBe(4);
 
   await openSharePanel(host);
   await host.getByRole('button', { name: 'Smetti di condividere' }).click();

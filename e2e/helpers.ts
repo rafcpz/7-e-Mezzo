@@ -59,16 +59,26 @@ export const potOf = (viewer: Page) => viewer.getByTestId('pot-amount');
 export const roomIdOf = (link: string): string => link.split('#/guarda/')[1];
 
 /**
- * Another phone that opens the link and says it is `name`. The pages of one context share their
- * storage, where that choice is remembered: a later page may find it already made.
+ * Another phone that opens the link and has not said who it is. The pages of one context share their
+ * storage, where another page's choice is remembered: this one forgets it, once, before the app reads
+ * it (a reload of this page keeps its own).
  */
-export async function watchAs(context: BrowserContext, link: string, name: string): Promise<Page> {
+export async function newPhone(context: BrowserContext, link: string): Promise<Page> {
   const viewer = await context.newPage();
+  await viewer.addInitScript(key => {
+    if (sessionStorage.getItem('e2e:telefono-nuovo')) return;
+    sessionStorage.setItem('e2e:telefono-nuovo', 'si');
+    localStorage.removeItem(key);
+  }, `7-e-mezzo:chi-sei:${roomIdOf(link)}`);
   await viewer.goto(link);
-  const choice = viewer.getByRole('button', { name, exact: true });
-  await expect(choice.or(balance(viewer))).toBeVisible();
-  if (!(await choice.isVisible())) await viewer.getByRole('button', { name: 'Non sei tu?' }).click();
-  await choice.click();
+  await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
+  return viewer;
+}
+
+/** A new phone that says it is `name`, which no other page may hold. */
+export async function watchAs(context: BrowserContext, link: string, name: string): Promise<Page> {
+  const viewer = await newPhone(context, link);
+  await viewer.getByRole('button', { name, exact: true }).click();
   await expect(balance(viewer)).toBeVisible();
   return viewer;
 }
