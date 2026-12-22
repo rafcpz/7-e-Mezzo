@@ -14,6 +14,7 @@ interface Props {
   bet: string;
   error: string | null;
   proposal?: string | null;   // "<Nome> propone 0,50 €": a gold pill in the place of the bet's label
+  onUseProposal?: (() => void) | null; // the field holds something else: "Usa" writes the proposed amount
   locked?: boolean;           // the amount has just changed by itself: no hand can be played yet
   sound: boolean;             // haptic feedback follows the sound setting
   onChallenger: (id: string) => void;
@@ -24,7 +25,7 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, locked = false, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, onUseProposal, locked = false, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
   const tap = (ms: number) => haptic(ms, sound);
@@ -110,6 +111,16 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           </span>
         )}
       </span>
+      {proposal && onUseProposal && (
+        // 44px to the finger, no taller than the pill to the row
+        <button
+          type="button"
+          onClick={() => { tap(6); onUseProposal(); }}
+          className="-my-3 -mr-2.5 ml-1 shrink-0 min-h-[44px] min-w-[44px] grid place-items-center"
+        >
+          <span className="rounded-full bg-ink px-2 text-xs leading-5 text-porcelain">Usa</span>
+        </button>
+      )}
     </span>
   );
 
@@ -167,7 +178,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
       <button
         onClick={() => { tap(6); onCloseBank(); }}
-        disabled={hasError || locked}
+        disabled={hasError}
         className={limitReached
           ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold leading-tight flex flex-col items-center justify-center disabled:opacity-50'
           : 'self-center text-sm font-medium text-felt-text underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
