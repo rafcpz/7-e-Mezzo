@@ -402,13 +402,16 @@ test('the bet cannot be below the ante or above the pot', async ({ browser }) =>
   const viewer = await watchAs(context, link, 'Giocatore 2');
 
   // On the viewer's phone: ante 0,20, pot 0,80
+  const hint = viewer.getByText(/^Punta almeno/);
   await expect(proposeButton(viewer)).toBeDisabled();
+  await expect(hint).toHaveText('Punta almeno 0,20 €: poi si sbloccano anche 5c e 10c');
   await expect(viewer.getByRole('button', { name: 'Aggiungi 0,05 €' })).toBeDisabled();
   await expect(viewer.getByRole('button', { name: 'Aggiungi 1,00 €' })).toBeDisabled();
   await viewer.getByRole('button', { name: 'Altro' }).click();
   const field = viewer.getByLabel('Puntata in euro');
   await field.fill('0,10');
   await expect(proposeButton(viewer)).toBeDisabled();
+  await expect(hint).toHaveText('Punta almeno 0,20 €');
   await field.fill('0,90');
   await expect(viewer.getByRole('alert')).toContainText('La puntata non può superare il piatto!');
   await expect(proposeButton(viewer)).toBeDisabled();
@@ -416,6 +419,7 @@ test('the bet cannot be below the ante or above the pot', async ({ browser }) =>
   await expect(proposeButton(viewer)).toBeEnabled();
   await field.fill('0,20');
   await expect(proposeButton(viewer)).toBeEnabled();
+  await expect(hint).toHaveCount(0);
 
   // And on the dealer's, which does not trust the page that wrote the proposal
   for (const [uid, amountCents] of [['poco', 10], ['troppo', 90]] as const) {
