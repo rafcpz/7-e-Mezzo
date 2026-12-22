@@ -260,9 +260,9 @@ struct Surf { base: vec3f, metal: f32, rough: f32, n: vec3f, spec: f32, sheen: f
   let px = vec2i(i.clip.xy); var ao = 0.; for (var k = 0; k < 9; k++) { ao += textureLoad(aoTex, clamp(px + vec2i(k % 3 - 1, k / 3 - 1), vec2i(0), vec2i(F.size.xy) - 1), 0).r; } ao /= 9.;
   let hal = F.lamp.w > .5; let toL = F.lamp.xyz - i.w; let dist = length(toL);
   let L = select(F.sun.xyz, toL / dist, hal); var sh = 0.; if (hal) { sh = lampShadow(i.w, ng, i.clip.xy); } else { sh = shadow(i.w, ng, i.clip.xy); } let nl = max(0., dot(s.n, L)); let nv = max(.02, dot(s.n, v));
-  // The shade: a cone with a soft edge; a little light spills around it, so the cloth under the keys stays
-  // green. The light falls with the square of the distance
-  let pool = mix(.3, 1., smoothstep(.76, .925, L.z)) * F.lamp.z * F.lamp.z / (dist * dist); 
+  // The shade: a cone with a soft edge, whose light falls with the square of the distance; around it an even
+  // light from the room, so the cloth under the keys stays green
+  let pool = mix(.34, F.lamp.z * F.lamp.z / (dist * dist), smoothstep(.76, .925, L.z));
   // The colours of a 4000 K and a 3000 K light, as an eye half used to them sees them
   let key = select(vec3f(2.92, 2.41, 1.98), vec3f(2.47, 1.81, 1.15) * pool, hal);
   let diff = s.base * (1. - s.metal);
