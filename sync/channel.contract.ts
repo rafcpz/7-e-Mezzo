@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { ChannelStatus, SyncChannel } from './channel';
+import type { ChannelStatus, ClaimState, SyncChannel } from './channel';
 import type { Proposal, ProposalDraft } from './proposal';
 
 const STATUSES: ChannelStatus[] = ['connecting', 'live', 'offline'];
@@ -60,6 +60,27 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
 
     const announce = (channel: SyncChannel, roomId: string) => tracked(channel.announceViewer(roomId));
 
+    function claim(channel: SyncChannel, roomId: string, playerId = 'p1') {
+      const states = vi.fn<(state: ClaimState) => void>();
+      const stop = tracked(channel.claimPlayer(roomId, playerId, states));
+      return { states, stop, all: () => states.mock.calls.map(([state]) => state) };
+    }
+
+    /** As the watch page does before it proposes: says who this phone is, and waits to be told it holds. */
+    async function sit(channel: SyncChannel, roomId: string, playerId = 'p1') {
+      const c = claim(channel, roomId, playerId);
+      await until(() => expect(c.all()).toEqual(['held']));
+      return c;
+    }
+
+    function takenOf(channel: SyncChannel, roomId: string) {
+      const taken = spy<string[]>();
+      return { ...taken, stop: tracked(channel.watchClaims(roomId, taken.fn)) };
+    }
+
+    /** Long enough for something that must not happen to have happened. */
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+
     /** What the room holds now, read by listeners that start from scratch. */
     async function proposalsNow(channel: SyncChannel, roomId: string): Promise<Proposal[]> {
       const p = proposalsOf(channel, roomId);
@@ -86,6 +107,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       const channels = await make();
       const id = room();
       await channels.host.publish(id, '{"v":1}');
+      await sit(channels.viewer, id, extra.playerId);
       await channels.viewer.sendProposal(id, draft(extra));
       const p = proposalsOf(channels.host, id);
       await until(() => expect(p.last()).toHaveLength(1));
@@ -155,11 +177,14 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       const { host, other, viewer } = await make();
       const id = room();
       await host.publish(id, '{"v":1}');
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       await other.closeRoom(id);
       const w = listen(viewer, id);
       await until(() => expect(w.last()).toBe('{"v":1}'));
       expect(await proposalsNow(host, id)).toHaveLength(1);
+      const taken = takenOf(host, id);
+      await until(() => expect(taken.last()).toEqual(['p1']));
     });
 
     it('unsubscribing stops the updates', async () => {
@@ -201,6 +226,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       await host.publish(id, '{"v":1}');
       const p = proposalsOf(host, id);
       await until(() => expect(p.last()).toEqual([]));
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       await until(() => expect(p.last()).toHaveLength(1));
       const [got] = p.last()!;
@@ -214,6 +240,8 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       const { host, viewer, other } = await make();
       const id = room();
       await host.publish(id, '{"v":1}');
+      await sit(viewer, id);
+      await sit(other, id, 'p2');
       await viewer.sendProposal(id, draft());
       await other.sendProposal(id, draft({ playerId: 'p2', amountCents: 20 }));
       await viewer.sendProposal(id, draft({ amountCents: 80, seq: 2000 }));
@@ -227,6 +255,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       await host.publish(id, '{"v":1}');
       // A wider object than the draft (a previous proposal spread into the next one)
       const wide = { ...draft(), uid: 'someone-else', at: 1, result: 'accepted' } as ProposalDraft;
+      await sit(viewer, id);
       await viewer.sendProposal(id, wide);
       const [got] = await proposalsNow(host, id);
       expect(got.uid).not.toBe('someone-else');
@@ -242,6 +271,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       const theirs = ownOf(other, id);
       await until(() => expect(mine.last()).toBeNull());
       await until(() => expect(theirs.last()).toBeNull());
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       await until(() => expect(mine.last()).toMatchObject({ playerId: 'p1', amountCents: 50, seq: 1000 }));
       expect(theirs.last()).toBeNull();
@@ -357,6 +387,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       count.stop();
       own.stop();
       const calls = [list.fn.mock.calls.length, count.fn.mock.calls.length, own.fn.mock.calls.length];
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       announce(viewer, id);
       expect(await proposalsNow(host, id)).toHaveLength(1);
@@ -372,6 +403,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       await until(() => expect(count.fn).toHaveBeenCalled());
       expect(count.last()).toBeNull();
       await host.publish(id, '{"v":1}');
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       announce(viewer, id);
       await until(() => expect(list.last()).toHaveLength(1));
@@ -386,6 +418,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       const own = spy<Proposal | null>();
       viewer.watchOwnProposal(id, own.fn)();
       viewer.announceViewer(id)();
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       expect(await proposalsNow(host, id)).toHaveLength(1);
       expect(await countNow(host, id)).toBe(0);
@@ -409,6 +442,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       own.stop();
       announce(viewer, id);
       const fresh = ownOf(viewer, id);
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       await until(() => expect(fresh.last()).toMatchObject({ seq: 1000 }));
       await until(async () => expect(await countNow(host, id)).toBe(1));
@@ -423,6 +457,7 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       host.watchViewers(id, () => {})();
       const list = proposalsOf(host, id);
       const count = viewersOf(host, id);
+      await sit(viewer, id);
       await viewer.sendProposal(id, draft());
       await until(() => expect(list.last()).toHaveLength(1));
       await until(() => expect(count.last()).toBe(0));
@@ -443,6 +478,9 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
         () => host.watchViewers(bad, () => {}),
         () => viewer.watchOwnProposal(bad, () => {}),
         () => viewer.announceViewer(bad),
+        () => viewer.claimPlayer(bad, 'p1', () => {}),
+        () => viewer.claimPlayer(room(), 'not.a#player', () => {}),
+        () => viewer.watchClaims(bad, () => {}),
       ];
       for (const call of calls) {
         let stop: () => void = () => {};
@@ -454,6 +492,166 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
         expect(() => (done = call())).not.toThrow();
         await done.catch(() => {});
       }
+    });
+
+    // One phone for each player
+
+    it('a phone that claims a free player holds it, and the others see it taken', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const theirs = takenOf(other, id);
+      const mine = takenOf(viewer, id);
+      await until(() => expect(theirs.last()).toEqual([]));
+      await sit(viewer, id);
+      await until(() => expect(theirs.last()).toEqual(['p1']));
+      // Only the players of OTHER phones
+      await until(() => expect(mine.last()).toEqual([]));
+      await settle();
+      expect(mine.last()).toEqual([]);
+    });
+
+    it('a second phone is told the player is taken, and the first keeps it', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const first = await sit(viewer, id);
+      const second = claim(other, id);
+      await until(() => expect(second.all()).toEqual(['taken']));
+      const seen = takenOf(host, id);
+      await until(() => expect(seen.last()).toEqual(['p1']));
+      await settle();
+      expect(first.all()).toEqual(['held']);
+      expect(second.all()).toEqual(['taken']);
+    });
+
+    it('of two phones claiming at the same moment, one holds and one is told', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const a = claim(viewer, id);
+      const b = claim(other, id);
+      await until(() => expect([...a.all(), ...b.all()].sort()).toEqual(['held', 'taken']));
+      await settle();
+      expect([...a.all(), ...b.all()].sort()).toEqual(['held', 'taken']);
+    });
+
+    it('each phone holds its own player', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      await sit(viewer, id, 'p1');
+      await sit(other, id, 'p2');
+      const mine = takenOf(viewer, id);
+      const theirs = takenOf(other, id);
+      const all = takenOf(host, id);
+      await until(() => expect(mine.last()).toEqual(['p2']));
+      await until(() => expect(theirs.last()).toEqual(['p1']));
+      await until(() => expect(all.last()).toEqual(['p1', 'p2']));
+    });
+
+    it('a released player is free for another phone', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const first = await sit(viewer, id);
+      const seen = takenOf(other, id);
+      await until(() => expect(seen.last()).toEqual(['p1']));
+      first.stop();
+      first.stop(); // a second call does nothing
+      await until(() => expect(seen.last()).toEqual([]));
+      await sit(other, id);
+    });
+
+    it('a claim that lost is over: it does not take the player later, nor free it when stopped', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const first = await sit(viewer, id);
+      const second = claim(other, id);
+      const third = claim(other, id);
+      await until(() => expect(second.all()).toEqual(['taken']));
+      await until(() => expect(third.all()).toEqual(['taken']));
+      const seen = takenOf(host, id);
+      third.stop();
+      await settle();
+      await until(() => expect(seen.last()).toEqual(['p1']));
+      first.stop();
+      await until(() => expect(seen.last()).toEqual([]));
+      await settle();
+      expect(seen.last()).toEqual([]);
+      expect(second.all()).toEqual(['taken']);
+    });
+
+    it('closing the room removes the claims', async () => {
+      const { host, viewer } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      await sit(viewer, id);
+      const seen = takenOf(host, id);
+      await until(() => expect(seen.last()).toEqual(['p1']));
+      await host.closeRoom(id);
+      await until(() => expect(seen.last()).toEqual([]));
+      await settle();
+      expect(seen.last()).toEqual([]);
+    });
+
+    it('a claim made before the room exists is taken once it does', async () => {
+      const { host, viewer } = await make();
+      const id = room();
+      const early = claim(viewer, id);
+      await settle();
+      expect(early.all()).toEqual([]);
+      await host.publish(id, '{"v":1}');
+      await until(() => expect(early.all()).toEqual(['held']));
+    });
+
+    it('a stopped claim list hears nothing more', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const seen = takenOf(other, id);
+      await until(() => expect(seen.last()).toEqual([]));
+      seen.stop();
+      const calls = seen.fn.mock.calls.length;
+      await sit(viewer, id);
+      const witness = takenOf(other, id);
+      await until(() => expect(witness.last()).toEqual(['p1']));
+      expect(seen.fn.mock.calls.length).toBe(calls);
+    });
+
+    it('a claim stopped before anything has happened leaves no claim', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      // `viewer` has done nothing yet: with a real service it is not even signed in
+      const states = vi.fn<(state: ClaimState) => void>();
+      viewer.claimPlayer(id, 'p1', states)();
+      await sit(other, id);
+      expect(states).not.toHaveBeenCalled();
+    });
+
+    it('a claim stopped and made again at once stays', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      viewer.claimPlayer(id, 'p1', () => {})();
+      const again = await sit(viewer, id);
+      again.stop();
+      await sit(viewer, id);
+      const seen = takenOf(other, id);
+      await settle();
+      await until(() => expect(seen.last()).toEqual(['p1']));
+    });
+
+    it('a proposal sent right after claiming does not overtake the claim', async () => {
+      const { host, viewer } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const c = claim(viewer, id);
+      await viewer.sendProposal(id, draft()); // not waiting to hear 'held', as a quick finger
+      expect(await proposalsNow(host, id)).toHaveLength(1);
+      await until(() => expect(c.all()).toEqual(['held']));
     });
   });
 }
