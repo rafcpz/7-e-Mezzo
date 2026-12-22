@@ -259,6 +259,22 @@ describe('firebase channel (emulator)', () => {
     await expect(t.viewer.channel.sendProposal(t.id, draft)).resolves.toBeUndefined();
   });
 
+  // The watch page lists the claims before it claims: the verdict then comes from what it already has
+  it('a phone that already lists the claims is told, and claims a free player', async () => {
+    const t = await claimed();
+    const { channel } = phone('second');
+    const taken: string[][] = [];
+    stops.push(channel.watchClaims(t.id, (ids) => taken.push(ids)));
+    await until(() => expect(taken[taken.length - 1]).toEqual(['p1']));
+    const lost = claim(channel, t.id);
+    await until(() => expect(lost.states).toEqual(['taken']));
+    const free = claim(channel, t.id, 'p2');
+    await until(() => expect(free.states).toEqual(['held']));
+    await pause(300);
+    expect(t.claim.states).toEqual(['held']);
+    expect(await t.holder()).toBe(t.uid);
+  });
+
   it('a phone whose player was taken while its line was down is told', async () => {
     const t = await claimed();
     goOffline(t.line);
