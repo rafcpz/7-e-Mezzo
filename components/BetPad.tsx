@@ -3,6 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import { formatAmountInput, formatEuro, toCurrency } from '../balances';
 import { haptic } from '../haptics';
 import { coinImage, coinsPainted, noteImage, paintCoins } from '../tavolo/coinArt';
+import { NOTE_MM } from '../tavolo/coinPhysics';
 import { addToBet, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
 
 // The keys that build a bet: the dealer's screen (HandControls) and the challenger's own phone
@@ -13,6 +14,7 @@ import { addToBet, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor
 const BET_COINS = [5, 10, 20, 50, 100, 200] as const;
 const BET_NOTES = [500, 1000] as const;
 const SMALL_COINS: readonly number[] = [5, 10];
+const NOTE_HEIGHT = 32;
 
 // Tighter on 360px phones, where the four would not fit on one row
 const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
@@ -104,6 +106,8 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
             aria-label={`Aggiungi ${formatEuro(d / 100)}`}
             disabled={!canAdd(d / 100)}
             onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
+            // The note's width before its face is painted, so nothing below moves when it is
+            style={{ width: Math.round((NOTE_HEIGHT * NOTE_MM[d].w) / NOTE_MM[d].h) }}
             className="h-[44px] shrink-0 grid place-items-center disabled:opacity-35"
           >
             {faces[d] && <img alt="" src={faces[d]} className="h-[32px] w-auto drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
