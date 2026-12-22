@@ -39,7 +39,7 @@ un telefono che scalda a tavolo fermo.
 ## Che cosa si vede
 
 - Vista dall'alto con leggera prospettiva (camera a 7,2 raggi di piatto). Posti e piatto dove li mette `tableLayout`.
-- Nomi, saldi e totale restano HTML, sopra al disegno. I pezzi in volo passano **sotto** i nomi (oggi sopra).
+- Nomi, saldi, etichetta «tu» e totale restano HTML, sopra al disegno. I pezzi in volo passano **sotto** i nomi (oggi sopra).
 - Le monete si appoggiano una sull'altra; le banconote si piegano su ciò che hanno sotto.
 - Menu, gruppo «Luce del tavolo»: «Lampada alogena» e «Luce diffusa», fatto come il gruppo delle animazioni. Il cambio è
   immediato. Il gruppo non c'è quando si usa il disegno di oggi. Con l'alogena posti, totale e comandi si scaldano appena.
