@@ -137,14 +137,22 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send 
   const open = myTurn && !over;
   const outcome = over ? null : message;
 
+  // Your turn starts: on a short phone "Proponi" is below the fold, so bring the panel on screen.
+  // Once per turn: the player may scroll away from it.
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (open) panelRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, turn]);
+
   // With nothing to show, the live region stays (for screen readers) without taking room on the page
   return (
     <div className={open || outcome ? 'flex flex-col gap-2' : 'sr-only'}>
       {open && (
         <section
+          ref={panelRef}
           aria-labelledby="tocca-a-te"
           // As wide as the dealer's controls, so the keys fall on the same rows
-          className="-mx-2 flex flex-col gap-2.5 rounded-2xl bg-black/30 px-2 py-3 shadow-[inset_0_0_0_1.5px_var(--color-gold)]"
+          className="-mx-2 scroll-mb-3 flex flex-col gap-2.5 rounded-2xl bg-black/30 px-2 py-3 shadow-[inset_0_0_0_1.5px_var(--color-gold)]"
         >
           <h2 id="tocca-a-te" className="text-center font-display text-2xl leading-tight text-white">Tocca a te</h2>
           <BetPad

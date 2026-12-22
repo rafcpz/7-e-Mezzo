@@ -329,6 +329,42 @@ test("a proposal and the dealer's change of challenger at the same moment", asyn
   await context.close();
 });
 
+test('when your turn starts, the propose button is brought on screen, once', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Anna');
+  await viewer.setViewportSize({ width: 375, height: 560 }); // a phone, with the browser's bars
+
+  await chooseChallenger(host, 'Anna');
+  await expect(myTurn(viewer)).toBeVisible();
+  await expect(proposeButton(viewer)).toBeInViewport({ ratio: 1 });
+
+  // The page is not pulled back while the same turn lasts, whatever is published
+  await viewer.evaluate(() => scrollTo(0, 0));
+  await host.evaluate(key => {
+    const room = JSON.parse(localStorage.getItem(key)!) as { owner: string; json: string };
+    const snapshot = JSON.parse(room.json) as { seq: number; players: Array<{ name: string }> };
+    snapshot.seq++;
+    snapshot.players.find(p => p.name === 'Bruno')!.name = 'Brunello';
+    localStorage.setItem(key, JSON.stringify({ ...room, json: JSON.stringify(snapshot) }));
+  }, CHANNEL + roomId);
+  await expect(viewer.getByText('Brunello')).toBeVisible();
+  expect(await viewer.evaluate(() => scrollY)).toBe(0);
+
+  // Another turn of the same player is a new start
+  await addCoin(host, '0,20 €');
+  await dealerWins(host).click();
+  await expect(myTurn(viewer)).toHaveCount(0);
+  await viewer.evaluate(() => scrollTo(0, 0));
+  await host.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
+  await chooseChallenger(host, 'Anna');
+  await expect(myTurn(viewer)).toBeVisible();
+  await expect(proposeButton(viewer)).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
 test('an old proposal is refused', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
