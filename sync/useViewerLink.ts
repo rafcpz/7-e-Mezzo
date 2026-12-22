@@ -2,34 +2,8 @@
 // player, sends its bet proposal and reads back its own, with the dealer's answer. Thin glue; nothing
 // here waits for the network or reaches the screen as an error.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SyncChannel } from './channel';
-import { loadChannel } from './loadChannel';
+import { loadChannel, withChannel } from './loadChannel';
 import type { Proposal, ProposalDraft } from './proposal';
-
-const RETRY_LOAD_MS = 3000;
-
-/** Runs `start` once the channel is loaded (a failed load is tried again); returns the clean-up. */
-function withChannel(start: (channel: SyncChannel) => Array<() => void>): () => void {
-  let disposed = false;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let stops: Array<() => void> = [];
-  const load = () => {
-    loadChannel().then(
-      channel => {
-        if (!disposed && channel) stops = start(channel);
-      },
-      () => {
-        if (!disposed) retry = setTimeout(load, RETRY_LOAD_MS);
-      },
-    );
-  };
-  load();
-  return () => {
-    disposed = true;
-    clearTimeout(retry);
-    for (const stop of stops) stop();
-  };
-}
 
 /**
  * `roomExists`: the page has a room to take part in (it stays true while merely offline). `playerId`:

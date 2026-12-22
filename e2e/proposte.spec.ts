@@ -19,8 +19,12 @@ const CHANNEL = '7-e-mezzo:canale-locale:';
 // The dealer's phone
 const notice = (host: Page) => host.getByTestId('proposal-notice');
 const hostPot = (host: Page) => host.getByTestId('pot-total');
-const fieldAmount = (host: Page, amount: string) =>
-  host.getByRole('button', { name: `Puntata ${amount}, tocca per azzerare` });
+// The bet as it stands, with the keys out or put away
+const fieldAmount = (host: Page, amount: string) => host.getByTestId('bet-amount').filter({ hasText: new RegExp(`^${amount}$`) });
+const editBet = (host: Page) => host.getByRole('button', { name: 'Modifica' });
+const editDone = (host: Page) => host.getByRole('button', { name: /^Fatto/ });
+const clearBet = (host: Page) => host.getByRole('button', { name: /tocca per azzerare/ }).click();
+const coinKey = (host: Page) => host.getByRole('button', { name: 'Aggiungi 0,20 €' });
 const dealerWins = (host: Page) => host.getByRole('button', { name: /Vince il banco/ });
 const useIt = (host: Page) => host.getByRole('button', { name: 'Usa', exact: true });
 const chooseChallenger = (host: Page, name: string) =>
@@ -32,6 +36,7 @@ const proposeButton = (viewer: Page) => viewer.getByRole('button', { name: /^Pro
 const outcome = (viewer: Page) => viewer.getByTestId('proposal-outcome');
 const addCoin = (page: Page, amount: string) => page.getByRole('button', { name: `Aggiungi ${amount}` }).click();
 const accepted = (amount: string) => `Il banco ha ricevuto la tua proposta di ${amount}.`;
+const changed = (amount: string) => `Il banco ha cambiato la tua puntata: ${amount}.`;
 
 async function proposeTyped(viewer: Page, text: string) {
   const field = viewer.getByLabel('Puntata in euro');
@@ -177,6 +182,7 @@ test('the proposal notice is announced, readable and on the same row', async ({ 
   const row = host.getByRole('button', { name: /tocca per azzerare/ }).locator('..');
   const height = (await row.boundingBox())!.height;
 
+  await addCoin(host, '0,20 €');
   await proposeTyped(viewer, '0,40');
   await expect(region).toHaveText(`${long} propone 0,40 €`);
   await expect(region).toHaveAttribute('data-here-before', 'yes');
@@ -194,6 +200,16 @@ test('the proposal notice is announced, readable and on the same row', async ({ 
   expect(await amount.evaluate(cut)).toBe(false);
   await expect(amount).toBeInViewport({ ratio: 1 });
   await expect(pill).toBeInViewport({ ratio: 1 });
+
+  // Taken: the keys go, and the same live region stays beside the big amount
+  await useIt(host).click();
+  await expect(region).toHaveAttribute('data-here-before', 'yes');
+  await expect(region).toHaveText(`${long} propone 0,40 €`);
+  await expect(fieldAmount(host, '0,40 €')).toBeInViewport({ ratio: 1 });
+  await expect(editBet(host)).toBeInViewport({ ratio: 1 });
+  expect((await editBet(host).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(pill).toBeInViewport({ ratio: 1 });
+  expect(await host.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await context.close();
 });
 
@@ -231,9 +247,11 @@ test("the dealer's own amount is kept, and the proposed one is a tap away", asyn
   // The dealer's own tap: the amount is written and no button is locked for it
   await host.evaluate(() => {
     document.body.dataset.everLocked = 'no';
-    new MutationObserver(() => {
+    new MutationObserver((_, observer) => {
       const buttons = [...document.querySelectorAll<HTMLButtonElement>('button.outcome-btn')];
-      if (buttons.some(b => b.disabled)) document.body.dataset.everLocked = 'yes';
+      if (!buttons.some(b => b.disabled)) return;
+      document.body.dataset.everLocked = 'yes';
+      observer.disconnect(); // writing on the body is itself a change it would hear
     }).observe(document.body, { subtree: true, childList: true, attributes: true });
   });
   await useIt(host).click();
@@ -243,11 +261,79 @@ test("the dealer's own amount is kept, and the proposed one is a tap away", asyn
   await expect(host.locator('body')).toHaveAttribute('data-ever-locked', 'no');
 
   // Changed again by the dealer: the notice stays, and so does the way back
+  await editBet(host).click();
   await addCoin(host, '0,20 €');
   await expect(fieldAmount(host, '0,60 €')).toBeVisible();
   await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
   await useIt(host).click();
   await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await context.close();
+});
+
+test('«Modifica» brings the keys back, and no hand is played until «Fatto»', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  await host.setViewportSize({ width: 375, height: 667 });
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+  await viewer.setViewportSize({ width: 375, height: 560 });
+
+  // The bet is there: the keys are away
+  await proposeTyped(viewer, '0,40');
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await expect(coinKey(host)).toHaveCount(0);
+  await expect(dealerWins(host)).toBeEnabled();
+
+  await editBet(host).click();
+  await expect(coinKey(host)).toBeVisible();
+  await expect(dealerWins(host)).toBeDisabled();
+  await expect(host.getByText('Premi «Fatto» per giocare la mano')).toBeVisible();
+  await expect(editDone(host)).toHaveText('Fatto');
+  await clearBet(host);
+  await expect(editDone(host)).toBeDisabled();
+  await addCoin(host, '0,20 €');
+  await expect(editDone(host)).toHaveText('Fatto · avvisa Giocatore 2');
+  // Everything is still on screen on a small phone
+  await expect(dealerWins(host)).toBeInViewport({ ratio: 1 });
+
+  // A proposal that arrives meanwhile is offered, not written
+  await proposeTyped(viewer, '0,60');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,60 €');
+  await expect(fieldAmount(host, '0,20 €')).toBeVisible();
+  await expect(useIt(host)).toBeVisible();
+  await expect(dealerWins(host)).toBeDisabled();
+
+  await host.getByRole('button', { name: "Lascia com'era" }).click();
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await expect(coinKey(host)).toHaveCount(0);
+  await expect(dealerWins(host)).toBeEnabled();
+  // Nothing has changed for the player
+  await expect(outcome(viewer)).toHaveText(accepted('0,60 €'));
+
+  // «Fatto» keeps the new amount, and that is what is played
+  await editBet(host).click();
+  await clearBet(host);
+  await addCoin(host, '0,20 €');
+  await editDone(host).click();
+  await expect(fieldAmount(host, '0,20 €')).toBeVisible();
+  await expect(coinKey(host)).toHaveCount(0);
+  // ...and the phone that proposed is told, on screen
+  await expect(outcome(viewer)).toHaveText(changed('0,20 €'));
+  await expect(outcome(viewer)).toBeInViewport({ ratio: 1 });
+  // Taking the proposed amount after all takes the notice back
+  await useIt(host).click();
+  await expect(outcome(viewer)).toHaveText(accepted('0,60 €'));
+  await editBet(host).click();
+  await clearBet(host);
+  await addCoin(host, '0,20 €');
+  await editDone(host).click();
+  await expect(outcome(viewer)).toHaveText(changed('0,20 €'));
+
+  await dealerWins(host).click();
+  await expect(hostPot(host)).toHaveText('1,00 €');
+  await expect(outcome(viewer)).toHaveText('');
+  // The next turn starts with the keys out again
+  await expect(coinKey(host)).toBeVisible();
   await context.close();
 });
 
