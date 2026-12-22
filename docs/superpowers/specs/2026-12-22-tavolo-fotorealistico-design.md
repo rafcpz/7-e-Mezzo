@@ -16,8 +16,8 @@ luce è una sola e tocca tutto allo stesso modo.
 2. **Due luci**, scelte dal menu: lampada alogena al centro (attiva la prima volta) e luce diffusa.
 3. **Panno del tavolo uguale allo sfondo** dell'app: stessa texture (`public/textures/felt-grain-4x.png`).
 4. **Pesi reali** delle monete negli urti.
-5. Le **banconote non si attraversano mai**, né tra loro né con il piatto e le monete ferme: in arrivo, a raffica,
-   chiudendo il banco e in una vincita parziale.
+5. Le **banconote non si attraversano**, né tra loro né con il piatto o le monete, ferme o in volo: in arrivo, a raffica,
+   con una puntata mista (5,50 € lancia insieme una banconota e una moneta), chiudendo il banco e in una vincita parziale.
 6. Dove WebGPU manca o si rompe, **resta il disegno di oggi**.
 
 ## Non obiettivi
@@ -48,8 +48,8 @@ un telefono che scalda a tavolo fermo.
 
 | | Alogena | Diffusa |
 |---|---|---|
-| Temperatura | 2700 K | 4000 K |
-| Colore × intensità (lineare) | 2,59 · 1,79 · 1,01 | 2,92 · 2,41 · 1,98 |
+| Temperatura | 3000 K | 4000 K |
+| Colore × intensità (lineare) | 2,47 · 1,81 · 1,15 | 2,92 · 2,41 · 1,98 |
 | Forma | lampada appesa, 4,1 raggi sopra il centro | lampada larga, dall'alto a sinistra |
 | Ombre | verso l'esterno, nette | tutte in basso a destra, morbide |
 
@@ -81,7 +81,7 @@ luminosità voluta. **I Kelvin non compaiono nell'interfaccia:** richiesta dell'
 
 - **Moneta:** il piano d'appoggio che tiene il centro più in basso, sopra i pezzi che copre.
 - **Banconota:** foglio di 25 × 13 punti che si adagia sul sostegno. Se un punto finirebbe sotto qualcosa, si alza tutta.
-- **Ordine in volo:** chi atterra prima sta sotto. In uscita parte prima chi sta sopra; le banconote ondeggiano
+- **Ordine in volo:** chi atterra prima sta sotto, monete e banconote insieme; chi sta sopra si alza quanto serve. In uscita parte prima chi sta sopra; le banconote ondeggiano
   soltanto, senza capriole.
 - **Vincita parziale:** a parità di taglio si prende il pezzo più in alto; quelli sopra a un pezzo che esce si scostano
   verso l'alto. Non era nella prova: va verificato con un test.
@@ -100,7 +100,7 @@ valgono anche nel disegno di riserva.
 ## Verifiche
 
 - **Unità:** urti con pesi diversi; luce nelle impostazioni, anche salvate prima; appoggi puri: nessuna banconota sotto
-  piatto o pezzi in arrivo, a raffica, in chiusura e in vincita parziale; nessun pezzo fermo oltre l'orlo.
+  piatto o pezzi in arrivo, a raffica, con monete e banconote insieme, in chiusura e in vincita parziale; nessun pezzo fermo oltre l'orlo.
 - **Browser:** il Chromium dei test di norma non ha WebGPU, quindi i test attuali coprono la riserva. Un'impostazione di
   sviluppo (`import.meta.env.DEV`) la forza dove WebGPU c'è. Un test WebGPU a parte controlla: parte senza errori, si
   ferma a riposo, cambia luce. Opzioni che funzionano: `--enable-unsafe-webgpu --enable-features=Vulkan
