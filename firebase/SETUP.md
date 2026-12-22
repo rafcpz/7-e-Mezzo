@@ -47,9 +47,9 @@ Le regole fanno questo:
   qualsiasi posto. Ogni telefono autenticato che conosce il codice legge l'elenco (serve a "Chi sei?"). Il telefono
   libera il posto da solo quando si scollega;
 - **proposte** (`proposals/<codice>/<utente>`): ogni telefono autenticato scrive solo la propria, solo se la
-  stanza esiste e **solo per il giocatore di cui tiene il posto**; campi ammessi `playerId` (al massimo 64 caratteri), `amountCents` (intero da 1 a 10000000),
-  `seq`, `at` (non nel futuro); l'esito (`result`) lo scrive solo chi ha la stanza; chi ha la stanza legge tutta
-  la lista, ogni telefono solo la sua;
+  stanza esiste e **solo per il giocatore di cui tiene il posto**; campi ammessi `playerId` (al massimo 64
+  caratteri), `amountCents` (intero da 1 a 10000000), `seq`, `at` (non nel futuro); l'esito (`result`) lo scrive
+  solo chi ha la stanza; chi ha la stanza legge tutta la lista, ogni telefono solo la sua;
 - **telefoni collegati** (`viewers/<codice>/<utente>`): ogni telefono scrive solo la propria presenza (un orario,
   non nel futuro), e solo chi ha la stanza legge l'elenco;
 - **chiusura**: chi ha la stanza cancella stanza, proposte, presenze e posti con un solo aggiornamento; ciò che
