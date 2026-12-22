@@ -42,7 +42,7 @@ async function proposeTyped(viewer: Page, text: string) {
 const roomSnapshot = (page: Page, roomId: string) =>
   page.evaluate(key => {
     const room = JSON.parse(localStorage.getItem(key)!) as { json: string };
-    return JSON.parse(room.json) as { seq: number; players: Array<{ id: string; name: string }> };
+    return JSON.parse(room.json) as { seq: number; challengerId: string; players: Array<{ id: string; name: string }> };
   }, CHANNEL + roomId);
 
 // The answers written on the proposals of a room, one per phone that has proposed
@@ -75,6 +75,36 @@ async function writeProposal(
       `${CHANNEL}proposte:${roomId}:${proposal.uid}`,
       JSON.stringify({ playerId, amountCents: proposal.amountCents, seq: (proposal.snapshotSeq ?? snapshot.seq) * 1000 }),
     ],
+  );
+}
+
+/**
+ * A proposal reaches the dealer's page and the dealer picks another challenger, in the order asked, in
+ * one task of the page: no render can happen between the two.
+ */
+async function proposalMeetsTap(
+  host: Page,
+  roomId: string,
+  proposal: { uid: string; player: string; amountCents: number },
+  tap: string,
+  order: 'proposal first' | 'tap first',
+) {
+  const snapshot = await roomSnapshot(host, roomId);
+  const playerId = snapshot.players.find(p => p.name === proposal.player)!.id;
+  const value = { playerId, amountCents: proposal.amountCents, seq: snapshot.seq * 1000 };
+  await host.evaluate(
+    ([key, json, name, first]) => {
+      const arrive = () => {
+        localStorage.setItem(key, JSON.stringify({ ...JSON.parse(json), at: Date.now() }));
+        dispatchEvent(new StorageEvent('storage', { key })); // as another tab's write would
+      };
+      const choose = () =>
+        [...document.querySelectorAll<HTMLButtonElement>('[aria-labelledby="chi-gioca"] button')]
+          .find(button => button.textContent === name)!
+          .click();
+      for (const step of first === 'proposal first' ? [arrive, choose] : [choose, arrive]) step();
+    },
+    [`${CHANNEL}proposte:${roomId}:${proposal.uid}`, JSON.stringify(value), tap, order] as const,
   );
 }
 
@@ -146,6 +176,37 @@ test('the propose button is there only on your turn', async ({ browser }) => {
   await expect(fieldAmount(host, '0,00 €')).toBeVisible();
   await expect(proposeButton(anna)).toHaveCount(0);
   await expect(anna.getByText('Tocca a Giocatore 2')).toBeVisible();
+  await context.close();
+});
+
+test("a proposal and the dealer's change of challenger at the same moment", async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const published = (name: string) =>
+    expect
+      .poll(async () => {
+        const snapshot = await roomSnapshot(host, roomId);
+        return snapshot.players.find(p => p.id === snapshot.challengerId)?.name;
+      })
+      .toBe(name);
+  await published('Giocatore 2');
+
+  // Accepted, then the dealer turns to Anna: the amount does not stay in the field for Anna
+  const first = { uid: 'uno', player: 'Giocatore 2', amountCents: 40 };
+  await proposalMeetsTap(host, roomId, first, 'Anna', 'proposal first');
+  await expect.poll(() => answerTo(host, roomId, first.uid)).toBe('accepted');
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
+
+  // The dealer turns to Bruno, then Anna's proposal arrives: it is not for the player on screen
+  await published('Anna');
+  const second = { uid: 'due', player: 'Anna', amountCents: 40 };
+  await proposalMeetsTap(host, roomId, second, 'Bruno', 'tap first');
+  await expect.poll(() => answerTo(host, roomId, second.uid)).toBe('rejected');
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
   await context.close();
 });
 
