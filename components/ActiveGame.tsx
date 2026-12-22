@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useStore } from 'zustand';
 import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
@@ -56,6 +56,18 @@ const useSystemReducesMotion = () => {
   return reduces;
 };
 
+// State that handlers and the proposal desk also read between a change and the next render: the ref
+// holds the new value as soon as it is set. A proposal and the dealer's tap can both fall in there.
+function useLiveState<T>(initial: T | (() => T)) {
+  const [value, setValue] = useState(initial);
+  const ref = useRef(value);
+  const set = useCallback((next: T) => {
+    ref.current = next;
+    setValue(next);
+  }, []);
+  return [value, set, ref] as const;
+}
+
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
   // The rules, the undo history and the autosave live in the per-game store
   const [store] = useState(() => createGameStore(initialGame));
@@ -63,8 +75,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const history = useStore(store, s => s.history);
   const [settings, updateSettings] = useSettings();
   const [toast, setToast] = useState<string | null>(null);
-  const [betAmount, setBetAmount] = useState('');
-  const [selectedChallengerId, setSelectedChallengerId] = useState(() => proposeChallenger(initialGame.state));
+  const [betAmount, setBetAmount, betRef] = useLiveState('');
+  const [selectedChallengerId, setSelectedChallengerId, challengerRef] = useLiveState(() => proposeChallenger(initialGame.state));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -72,21 +84,19 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showSeats, setShowSeats] = useState(false);
   const [showShare, setShowShare] = useState(false);
   // The proposal that filled the bet field, for as long as its turn lasts
-  const [proposed, setProposed] = useState<AcceptedBet | null>(null);
+  const [proposed, setProposed, proposedRef] = useLiveState<AcceptedBet | null>(null);
   // Each proposal that changes the amount takes the next number, and the outcome buttons wait until the
   // newest one is released. Numbers only grow, so a late timer can't free the buttons of a newer one.
   const [lock, setLock] = useState(0);
   const [released, setReleased] = useState(0);
   const locked = lock > released;
 
-  // The proposals are judged between renders, against the challenger on screen
-  const challengerRef = useRef(selectedChallengerId);
-  challengerRef.current = selectedChallengerId;
+  // The proposals are judged between renders, against the challenger last chosen
   const sharing = useSharing(gameState, selectedChallengerId, {
     current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
     // A proposal only fills the bet field: the hand is played by the dealer
     onAccepted: accepted => {
-      if (Math.round(parseAmount(betAmount) * 100) !== accepted.amountCents) setLock(n => n + 1);
+      if (Math.round(parseAmount(betRef.current) * 100) !== accepted.amountCents) setLock(n => n + 1);
       setBetAmount(formatAmountInput(accepted.amountCents / 100));
       setErrorMsg(null);
       setProposed(accepted);
@@ -165,7 +175,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   const chooseChallenger = (id: string) => {
     // An amount proposed by one player doesn't stay in the field for another
-    if (proposed && id !== selectedChallengerId && Math.round(parseAmount(betAmount) * 100) === proposed.amountCents) {
+    const proposal = proposedRef.current;
+    if (proposal && id !== challengerRef.current && Math.round(parseAmount(betRef.current) * 100) === proposal.amountCents) {
       setBetAmount('');
       setErrorMsg(null);
     }
