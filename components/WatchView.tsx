@@ -3,6 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
+import { giroText } from '../sync/giroText';
 import { loadIdentity, loadTurnSound, saveIdentity, saveTurnSound } from '../sync/room';
 import { unlockChime } from '../sync/turnChime';
 import { staleSeconds } from '../sync/watchState';
@@ -205,8 +206,7 @@ const Table: React.FC<{
         <p data-testid="pot-amount" className="font-display text-3xl text-gold tabular-nums">{formatEuro(snapshot.pot)}</p>
         <p className="mt-1 text-sm text-felt-text">
           {dealer && <>Banco: {dealer.name} · </>}
-          Giro {snapshot.giro}
-          {snapshot.giriPerDealer ? ` di ${snapshot.giriPerDealer}` : ''}
+          {giroText(snapshot.giro, snapshot.giriPerDealer)}
         </p>
         {/* My own turn is said by the panel below */}
         {challenger && !isMyTurn(snapshot, me.id) && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
