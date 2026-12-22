@@ -78,6 +78,17 @@ describe('HostSync', () => {
   const make = (ch: FakeChannel, onStatus?: (s: HostStatus) => void) =>
     new HostSync({ channel: ch, roomId: 'room-1', now: () => 5000, throttleMs: 300, onStatus });
 
+  it("publishes the dealer's change of a bet, also one that waits for the throttle window", async () => {
+    const ch = fakeChannel();
+    const host = make(ch);
+    const change = { playerId: 'p2', proposedCents: 40, amountCents: 30 };
+    const state = { ...stateWithPot(1), roundActive: true };
+    host.update(state, 'p2');
+    host.update(state, 'p2', change);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(ch.published.map(json => snap(json).betChange)).toEqual([undefined, change]);
+  });
+
   it('the first update is published at once', () => {
     const ch = fakeChannel();
     make(ch).update(stateWithPot(1), 'p2');

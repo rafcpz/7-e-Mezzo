@@ -61,7 +61,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
       </div>
 
       <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
-        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy}`}>
+        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d}`}>
           <div
             data-testid="pot-total"
             aria-live="polite"

@@ -5,7 +5,7 @@ import { GameState } from '../types';
 import { ChannelStatus, SyncChannel } from './channel';
 import { turnKey } from './proposal';
 import { AcceptedBet, ProposalDesk, TableNow } from './proposalDesk';
-import { buildSnapshot, serializeSnapshot } from './snapshot';
+import { buildSnapshot, serializeSnapshot, type ViewBetChange } from './snapshot';
 
 export type HostStatus = 'starting' | 'live' | 'offline' | 'error';
 
@@ -20,6 +20,9 @@ export interface HostSyncOptions {
   onAccepted?: (bet: AcceptedBet) => void;
   onViewers?: (count: number | null) => void;
 }
+
+// What goes into a publication
+type Published = TableNow & { betChange: ViewBetChange | null };
 
 export class HostSync {
   private readonly channel: SyncChannel;
@@ -41,7 +44,7 @@ export class HostSync {
   private unwatch: (() => void) | null = null;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null; // open while a throttle window runs
-  private pending: TableNow | null = null;
+  private pending: Published | null = null;
   private lastSettledSeq = -Infinity; // newest publish whose outcome already set the status
 
   constructor(opts: HostSyncOptions) {
@@ -71,15 +74,15 @@ export class HostSync {
     }
   }
 
-  update(state: GameState, challengerId: string): void {
+  update(state: GameState, challengerId: string, betChange: ViewBetChange | null = null): void {
     if (this.stopped) return;
     try {
       this.turnFrom({ state, challengerId }); // a queued state counts as a turn too
       if (this.timer === null) {
-        this.publish({ state, challengerId });
+        this.publish({ state, challengerId, betChange });
         this.openWindow();
       } else {
-        this.pending = { state, challengerId };
+        this.pending = { state, challengerId, betChange };
       }
     } catch {
       this.setPublished('error'); // building the snapshot must never reach the game
@@ -129,11 +132,11 @@ export class HostSync {
 
   // Publishes are not serialized: a slow or hanging one must not hold up newer states. Only the newest
   // publish to settle sets the status, so a late failure of an old one cannot hide a newer success.
-  private publish(table: TableNow): void {
-    const { state, challengerId } = table;
+  private publish(table: Published): void {
+    const { state, challengerId, betChange } = table;
     this.turnFrom(table); // a queued state may be older than the turn the desk has already seen
     const seq = this.seq++;
-    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now()));
+    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now(), betChange));
     const settle = (status: HostStatus) => {
       if (this.stopped || seq < this.lastSettledSeq) return;
       this.lastSettledSeq = seq;

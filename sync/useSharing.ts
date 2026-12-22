@@ -9,6 +9,7 @@ import type { AcceptedBet, TableNow } from './proposalDesk';
 import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './room';
 import { loadChannel } from './loadChannel';
 import { syncAvailable } from './syncConfig';
+import type { ViewBetChange } from './snapshot';
 
 /** How the proposals reach the game screen. */
 export interface TableBridge {
@@ -25,7 +26,12 @@ export interface Sharing {
   stop(): Promise<void>;
 }
 
-export function useSharing(state: GameState, challengerId: string, table?: TableBridge): Sharing {
+export function useSharing(
+  state: GameState,
+  challengerId: string,
+  table?: TableBridge,
+  betChange: ViewBetChange | null = null, // the same object for as long as it stands: it is published when it changes
+): Sharing {
   const [available] = useState(() => syncAvailable());
   // The latest bridge, so that the HostSync need not be created again when it changes
   const tableRef = useRef(table);
@@ -77,13 +83,13 @@ export function useSharing(state: GameState, challengerId: string, table?: Table
 
   // Publishes the current state; also runs once the HostSync exists, so a resume publishes promptly
   useEffect(() => {
-    host?.update(state, challengerId);
+    host?.update(state, challengerId, betChange);
     // A failed load is tried again on the next change of the game
     if (host === null && roomId !== null && status === 'error') {
       setStatus('starting');
       setAttempt(a => a + 1);
     }
-  }, [host, state, challengerId]);
+  }, [host, state, challengerId, betChange]);
 
   const start = useCallback(async () => {
     if (!syncAvailable() || roomId !== null) return;

@@ -228,3 +228,44 @@ describe('isExpired', () => {
     expect(SNAPSHOT_MAX_AGE_MS).toBe(12 * 60 * 60 * 1000);
   });
 });
+
+describe("the dealer's change of a proposed bet", () => {
+  const change = { playerId: 'p2', proposedCents: 40, amountCents: 30 };
+  // p1 deals, p2 is up
+  const open = () => {
+    const store = setup();
+    const challenger = store.getState().collectAntes();
+    return { state: store.getState().state, challenger };
+  };
+
+  it('travels with the turn of the player it is about, and only then', () => {
+    const { state, challenger } = open();
+    expect(buildSnapshot(state, challenger, 1, 1, change).betChange).toEqual(change);
+    expect(buildSnapshot(state, 'p3', 1, 1, change)).not.toHaveProperty('betChange');
+    expect(buildSnapshot({ ...state, roundActive: false }, challenger, 1, 1, change)).not.toHaveProperty('betChange');
+    expect(buildSnapshot(state, challenger, 1, 1, null)).not.toHaveProperty('betChange');
+    expect(buildSnapshot(state, challenger, 1, 1)).not.toHaveProperty('betChange');
+  });
+
+  it('survives the round trip', () => {
+    const { state, challenger } = open();
+    const parsed = parseSnapshot(serializeSnapshot(buildSnapshot(state, challenger, 1, 1, change)));
+    expect(parsed.ok && parsed.snapshot.betChange).toEqual(change);
+  });
+
+  it('a malformed one is ignored, not the whole snapshot', () => {
+    const { state, challenger } = open();
+    const bad = [
+      null, 1, 'x', [], {},
+      { ...change, playerId: 2 },
+      { ...change, amountCents: '30' },
+      { ...change, proposedCents: 0.5 },
+      { ...change, amountCents: -1 },
+    ];
+    for (const betChange of bad) {
+      const parsed = parseSnapshot(JSON.stringify({ ...buildSnapshot(state, challenger, 1, 1), betChange }));
+      expect(parsed.ok, JSON.stringify(betChange)).toBe(true);
+      expect(parsed.ok && parsed.snapshot).not.toHaveProperty('betChange');
+    }
+  });
+});
