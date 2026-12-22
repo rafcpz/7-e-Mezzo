@@ -368,7 +368,7 @@ describe('HostSync, proposals and connected phones', () => {
     await settle();
     expect(t.propose(5000)).toBe('accepted');
     expect(t.propose(5001)).toBe('accepted');
-    expect(t.propose(5002)).toBe('rejected'); // not published
+    expect(t.propose(5002)).toBeUndefined(); // not published: not this page's to answer
   });
 
   it('after a hand only the new snapshot is good, also while its publication is still queued', async () => {
@@ -379,7 +379,7 @@ describe('HostSync, proposals and connected phones', () => {
     t.update(); // queued: it will be 5001
     expect(t.ch.published).toHaveLength(1);
     expect(t.propose(5000)).toBe('rejected');
-    expect(t.propose(5001)).toBe('rejected'); // nobody can have seen it yet
+    expect(t.propose(5001)).toBeUndefined(); // nobody can have seen it from this page yet
     await settle();
     expect(t.propose(5000)).toBe('rejected');
     expect(t.propose(5001)).toBe('accepted');
