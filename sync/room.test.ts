@@ -76,10 +76,16 @@ describe('room ids', () => {
 
 describe('links', () => {
   it('watchUrl puts the room after the hash under the app base', () => {
-    expect(watchUrl(ID, 'https://x.github.io/7-e-Mezzo/')).toBe(`https://x.github.io/7-e-Mezzo/#/guarda/${ID}`);
+    expect(watchUrl(ID, 'https://x.github.io/7-e-Mezzo/')).toBe(`https://x.github.io/7-e-Mezzo/#/partecipa/${ID}`);
   });
 
   it('parseWatchHash', () => {
+    expect(parseWatchHash(`#/partecipa/${ID}`)).toEqual({ kind: 'watch', roomId: ID });
+    expect(parseWatchHash(`#/partecipa/${ID.toUpperCase()}`)).toEqual({ kind: 'watch', roomId: ID });
+    expect(parseWatchHash('#/partecipa')).toEqual({ kind: 'invalid' });
+    expect(parseWatchHash('#/partecipa/xyz')).toEqual({ kind: 'invalid' });
+    expect(parseWatchHash(`#/partecipazione/${ID}`)).toEqual({ kind: 'invalid' });
+    // '#/guarda' is what links sent before the rename say
     expect(parseWatchHash('')).toEqual({ kind: 'none' });
     expect(parseWatchHash('#')).toEqual({ kind: 'none' });
     expect(parseWatchHash('#/')).toEqual({ kind: 'none' });
