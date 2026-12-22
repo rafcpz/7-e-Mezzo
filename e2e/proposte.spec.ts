@@ -1,0 +1,352 @@
+// Phase 2 in the browser: the challenger proposes the bet from their own phone, and the dealer sees how
+// many phones are connected. The dealer's phone only fills its bet field: it never plays a hand.
+import { test, expect, type Page } from '@playwright/test';
+import {
+  APP,
+  balance,
+  closeSharePanel,
+  newContext,
+  openSharePanel,
+  potOf,
+  roomIdOf,
+  startShared,
+  watchAs,
+} from './helpers';
+
+const CHANNEL = '7-e-mezzo:canale-locale:';
+
+// The dealer's phone
+const notice = (host: Page) => host.getByTestId('proposal-notice');
+const hostPot = (host: Page) => host.getByTestId('pot-total');
+const fieldAmount = (host: Page, amount: string) =>
+  host.getByRole('button', { name: `Puntata ${amount}, tocca per azzerare` });
+const dealerWins = (host: Page) => host.getByRole('button', { name: /Vince il banco/ });
+const chooseChallenger = (host: Page, name: string) =>
+  host.getByRole('group', { name: 'Chi gioca' }).getByRole('button', { name }).click();
+
+// A viewer's phone
+const myTurn = (viewer: Page) => viewer.getByRole('heading', { name: 'Tocca a te' });
+const proposeButton = (viewer: Page) => viewer.getByRole('button', { name: /^Proponi/ });
+const outcome = (viewer: Page) => viewer.getByTestId('proposal-outcome');
+const addCoin = (page: Page, amount: string) => page.getByRole('button', { name: `Aggiungi ${amount}` }).click();
+const accepted = (amount: string) => `Il banco ha la tua puntata di ${amount}.`;
+
+async function proposeTyped(viewer: Page, text: string) {
+  const field = viewer.getByLabel('Puntata in euro');
+  if (!(await field.isVisible())) await viewer.getByRole('button', { name: 'Altro' }).click();
+  await field.fill(text);
+  await proposeButton(viewer).click();
+}
+
+// What the local channel holds for a room
+const roomSnapshot = (page: Page, roomId: string) =>
+  page.evaluate(key => {
+    const room = JSON.parse(localStorage.getItem(key)!) as { json: string };
+    return JSON.parse(room.json) as { seq: number; players: Array<{ id: string; name: string }> };
+  }, CHANNEL + roomId);
+
+const channelKeys = (page: Page, roomId: string) =>
+  page.evaluate(
+    ([prefix, id]) => Object.keys(localStorage).filter(key => key.startsWith(prefix) && key.includes(id)),
+    [CHANNEL, roomId],
+  );
+
+/** A proposal written by hand, as a phone with a modified app could, with the `seq` of the given snapshot. */
+async function writeProposal(
+  page: Page,
+  roomId: string,
+  proposal: { uid: string; player: string; amountCents: number; snapshotSeq?: number },
+) {
+  const snapshot = await roomSnapshot(page, roomId);
+  const playerId = snapshot.players.find(p => p.name === proposal.player)!.id;
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(value), at: Date.now() })),
+    [
+      `${CHANNEL}proposte:${roomId}:${proposal.uid}`,
+      JSON.stringify({ playerId, amountCents: proposal.amountCents, seq: (proposal.snapshotSeq ?? snapshot.seq) * 1000 }),
+    ],
+  );
+}
+
+const answerTo = (page: Page, roomId: string, uid: string) =>
+  page.evaluate(
+    key => (JSON.parse(localStorage.getItem(key) ?? '{}') as { result?: string }).result,
+    `${CHANNEL}proposte:${roomId}:${uid}`,
+  );
+
+test("a proposal fills the dealer's field and only the dealer plays the hand", async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  // What the outcome buttons are like in the very render that brings the proposal in
+  await host.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('[data-testid="proposal-notice"]')) return;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('button.outcome-btn')];
+      document.body.dataset.atNotice = buttons.map(b => (b.disabled ? 'locked' : 'free')).join(' ');
+      observer.disconnect();
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+
+  await addCoin(viewer, '0,20 €');
+  await addCoin(viewer, '0,20 €');
+  await viewer.getByRole('button', { name: 'Proponi 0,40 €' }).click();
+
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  // The amount changed by itself under the dealer's finger: for a moment no hand can be played
+  await expect(host.locator('body')).toHaveAttribute('data-at-notice', 'locked locked');
+  await expect(dealerWins(host)).toBeEnabled();
+
+  // Nothing has been played: the proposal moved no money
+  await expect(hostPot(host)).toHaveText('0,80 €');
+  await expect(potOf(viewer)).toHaveText('0,80 €');
+  await expect(balance(viewer)).toHaveText('−0,20 €');
+
+  await dealerWins(host).click();
+  await expect(hostPot(host)).toHaveText('1,20 €');
+  await expect(potOf(viewer)).toHaveText('1,20 €');
+  await expect(balance(viewer)).toHaveText('−0,60 €');
+  await expect(notice(host)).toHaveCount(0);
+  await expect(myTurn(viewer)).toHaveCount(0);
+  await context.close();
+});
+
+test('the propose button is there only on your turn', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const anna = await watchAs(context, link, 'Anna');
+
+  await expect(anna.getByText('Tocca a Giocatore 2')).toBeVisible();
+  await expect(proposeButton(anna)).toHaveCount(0);
+
+  await chooseChallenger(host, 'Anna');
+  await expect(myTurn(anna)).toBeVisible();
+  await addCoin(anna, '0,20 €');
+  await proposeButton(anna).click();
+  await expect(notice(host)).toHaveText('Anna propone 0,20 €');
+
+  // The dealer picks someone else: Anna's amount does not stay in the field for another player
+  await chooseChallenger(host, 'Giocatore 2');
+  await expect(notice(host)).toHaveCount(0);
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(proposeButton(anna)).toHaveCount(0);
+  await expect(anna.getByText('Tocca a Giocatore 2')).toBeVisible();
+  await context.close();
+});
+
+test('an old proposal is refused', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  // The turn passes and comes back (a hand, then its undo): what was proposed before is stale
+  const before = await roomSnapshot(viewer, roomId);
+  await addCoin(host, '0,20 €');
+  await dealerWins(host).click();
+  await expect(potOf(viewer)).toHaveText('1,00 €');
+  await host.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
+  await expect(potOf(viewer)).toHaveText('0,80 €');
+  await expect(myTurn(viewer)).toBeVisible();
+
+  const stale = { uid: 'telefono-finto', player: 'Giocatore 2', amountCents: 40 };
+  await writeProposal(viewer, roomId, { ...stale, snapshotSeq: before.seq });
+  await expect.poll(() => answerTo(viewer, roomId, stale.uid)).toBe('rejected');
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
+
+  // The same proposal made on what is on the table now is taken: only its age was wrong
+  await writeProposal(viewer, roomId, stale);
+  await expect.poll(() => answerTo(viewer, roomId, stale.uid)).toBe('accepted');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await context.close();
+});
+
+test('the bet cannot be below the ante or above the pot', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  // On the viewer's phone: ante 0,20, pot 0,80
+  await expect(proposeButton(viewer)).toBeDisabled();
+  await expect(viewer.getByRole('button', { name: 'Aggiungi 0,05 €' })).toBeDisabled();
+  await expect(viewer.getByRole('button', { name: 'Aggiungi 1,00 €' })).toBeDisabled();
+  await viewer.getByRole('button', { name: 'Altro' }).click();
+  const field = viewer.getByLabel('Puntata in euro');
+  await field.fill('0,10');
+  await expect(proposeButton(viewer)).toBeDisabled();
+  await field.fill('0,90');
+  await expect(viewer.getByRole('alert')).toContainText('La puntata non può superare il piatto!');
+  await expect(proposeButton(viewer)).toBeDisabled();
+  await field.fill('0,80');
+  await expect(proposeButton(viewer)).toBeEnabled();
+  await field.fill('0,20');
+  await expect(proposeButton(viewer)).toBeEnabled();
+
+  // And on the dealer's, which does not trust the page that wrote the proposal
+  for (const [uid, amountCents] of [['poco', 10], ['troppo', 90]] as const) {
+    await writeProposal(viewer, roomId, { uid, player: 'Giocatore 2', amountCents });
+    await expect.poll(() => answerTo(viewer, roomId, uid)).toBe('rejected');
+  }
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
+
+  await proposeButton(viewer).click();
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,20 €');
+  await context.close();
+});
+
+test('two phones with the same name: the newest wins', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const first = await watchAs(context, link, 'Giocatore 2');
+  const second = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(first, '0,20');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,20 €');
+  await expect(outcome(first)).toHaveText(accepted('0,20 €'));
+
+  await proposeTyped(second, '0,40');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await expect(outcome(second)).toHaveText(accepted('0,40 €'));
+  await expect(outcome(first)).toHaveText('Proposta di 0,20 € rifiutata: riprova.');
+
+  // The dealer still has the last word on the amount
+  await addCoin(host, '0,20 €');
+  await dealerWins(host).click();
+  await expect(hostPot(host)).toHaveText('1,40 €');
+  await context.close();
+});
+
+test('after an undo the player can propose again', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(viewer, '0,20');
+  await expect(outcome(viewer)).toHaveText(accepted('0,20 €'));
+  await dealerWins(host).click();
+  await expect(potOf(viewer)).toHaveText('1,00 €');
+
+  await host.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
+  await expect(potOf(viewer)).toHaveText('0,80 €');
+  await expect(myTurn(viewer)).toBeVisible();
+  // The turn is back, but not what was said in it
+  await expect(outcome(viewer)).toHaveText('');
+  await expect(notice(host)).toHaveCount(0);
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+
+  await proposeTyped(viewer, '0,40');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await context.close();
+});
+
+test('a proposal still works after the dealer reloads', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(viewer, '0,20');
+  await expect(outcome(viewer)).toHaveText(accepted('0,20 €'));
+
+  // To know when the viewer has heard from the reloaded dealer (nothing on its screen changes)
+  await viewer.evaluate(key => {
+    addEventListener('storage', event => {
+      if (event.key === key) document.body.dataset.republished = 'yes';
+    });
+  }, CHANNEL + roomIdOf(link));
+  await host.goto(APP);
+  await host.getByRole('button', { name: 'Riprendi' }).click();
+  await expect(viewer.locator('body')).toHaveAttribute('data-republished', 'yes');
+
+  // The answered proposal is still in the room: it is not applied a second time
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
+
+  await proposeTyped(viewer, '0,40');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await context.close();
+});
+
+test('the dealer sees how many phones are connected', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  await openSharePanel(host);
+  const count = host.getByTestId('viewer-count');
+  await expect(count).toHaveText('Nessun telefono collegato');
+
+  // A phone counts as soon as it has the table, before saying who it is
+  const first = await context.newPage();
+  await first.goto(link);
+  await expect(first.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
+  await expect(count).toHaveText('1 telefono collegato');
+
+  const second = await watchAs(context, link, 'Anna');
+  await expect(count).toHaveText('2 telefoni collegati');
+
+  await second.close({ runBeforeUnload: true }); // the page gets to say goodbye, as on a phone
+  await expect(count).toHaveText('1 telefono collegato');
+
+  await closeSharePanel(host);
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await expect(host.getByRole('menuitem', { name: 'Condividi partita' })).toContainText('1 telefono collegato');
+  await context.close();
+});
+
+test('stopping sharing removes proposals and presence', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(viewer, '0,20');
+  await expect(outcome(viewer)).toHaveText(accepted('0,20 €'));
+  // The room, one proposal and one connected phone
+  await expect.poll(async () => (await channelKeys(host, roomId)).length).toBe(3);
+
+  await openSharePanel(host);
+  await host.getByRole('button', { name: 'Smetti di condividere' }).click();
+  await expect(viewer.getByText('La partita non esiste o è finita.')).toBeVisible();
+  await expect(proposeButton(viewer)).toHaveCount(0);
+  await expect.poll(() => channelKeys(host, roomId)).toEqual([]);
+  await context.close();
+});
+
+test('without network the player cannot propose', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await addCoin(viewer, '0,20 €');
+  await addCoin(viewer, '0,20 €');
+  await expect(proposeButton(viewer)).toBeEnabled();
+
+  // The dealer does not move while offline: the local channel would still deliver it to the viewer
+  await context.setOffline(true);
+  await expect(viewer.getByTestId('watch-status')).toContainText('Non aggiornato da');
+  await expect(proposeButton(viewer)).toBeDisabled();
+
+  await context.setOffline(false);
+  await expect(viewer.getByTestId('watch-status')).toContainText('In diretta');
+  await proposeButton(viewer).click();
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await context.close();
+});
