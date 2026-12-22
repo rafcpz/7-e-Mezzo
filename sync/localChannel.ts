@@ -266,6 +266,8 @@ export function createLocalChannel(opts: {
     async sendProposal(roomId, draft) {
       if (!roomExists(roomId)) throw new Error('La stanza non esiste');
       const { playerId, amountCents, seq } = draft;
+      // As the database rules: a phone proposes only for the player it holds
+      if (backend.get(claimPrefix(roomId) + playerId) !== viewerId) throw new Error('Il posto non è di questo telefono');
       backend.set(proposalPrefix(roomId) + viewerId, JSON.stringify({ playerId, amountCents, seq, at: now() }));
     },
     watchOwnProposal(roomId, onProposal) {

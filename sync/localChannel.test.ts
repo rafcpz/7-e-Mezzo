@@ -33,6 +33,7 @@ describe('local channel: keys and identities', () => {
     const host = createLocalChannel({ backend, deviceId: 'host' });
     const tab = createLocalChannel({ backend, deviceId: 'browser', viewerId: 'tab-1', now: () => 1234 });
     await host.publish(ROOM, '{}');
+    tab.claimPlayer(ROOM, 'p1', () => {});
     await tab.sendProposal(ROOM, draft);
     tab.announceViewer(ROOM);
     expect(JSON.parse(backend.get(`${PREFIX}proposte:${ROOM}:tab-1`)!)).toEqual({ ...draft, at: 1234 });
@@ -53,7 +54,9 @@ describe('local channel: keys and identities', () => {
   it('the viewer id is the device id when none is given', async () => {
     const backend = memoryBackend();
     await createLocalChannel({ backend, deviceId: 'host' }).publish(ROOM, '{}');
-    await createLocalChannel({ backend, deviceId: 'phone' }).sendProposal(ROOM, draft);
+    const phone = createLocalChannel({ backend, deviceId: 'phone' });
+    phone.claimPlayer(ROOM, 'p1', () => {});
+    await phone.sendProposal(ROOM, draft);
     expect(backend.keys(`${PREFIX}proposte:`)).toEqual([`${PREFIX}proposte:${ROOM}:phone`]);
   });
 
@@ -91,6 +94,7 @@ describe('local channel: keys and identities', () => {
     const counts: Array<number | null> = [];
     host.watchProposals(ROOM, (l) => lists.push(l));
     host.watchViewers(ROOM, (n) => counts.push(n));
+    phone.claimPlayer(ROOM, 'p1', () => {});
     await phone.sendProposal(ROOM, draft);
     await host.publish(ROOM, '{"v":2}'); // the room changes, proposals and phones do not
     expect(lists.map((l) => l.length)).toEqual([0, 1]);
@@ -103,6 +107,7 @@ describe('local channel: keys and identities', () => {
     const host = createLocalChannel({ backend, deviceId: 'host' });
     const phone = createLocalChannel({ backend, deviceId: 'phone' });
     await host.publish(ROOM, '{}');
+    phone.claimPlayer(ROOM, 'p1', () => {});
     await phone.sendProposal(ROOM, draft);
     const results: Array<string | undefined> = [];
     host.watchProposals(ROOM, (l) => results.push(l[0]?.result));
@@ -172,6 +177,7 @@ describe('local channel: keys and identities', () => {
     expect(() => host.watchProposals(ROOM, boom)).not.toThrow();
     expect(() => host.watchViewers(ROOM, boom)).not.toThrow();
     expect(() => phone.watchOwnProposal(ROOM, boom)).not.toThrow();
+    phone.claimPlayer(ROOM, 'p1', () => {});
     await expect(phone.sendProposal(ROOM, draft)).resolves.toBeUndefined();
     expect(() => phone.announceViewer(ROOM)()).not.toThrow();
   });

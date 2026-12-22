@@ -496,6 +496,33 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
 
     // One phone for each player
 
+    it('a proposal is taken only from the phone that holds its player', async () => {
+      const { host, viewer, other } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      await expect(viewer.sendProposal(id, draft())).rejects.toBeDefined(); // nobody holds p1
+      await sit(other, id);
+      await expect(viewer.sendProposal(id, draft())).rejects.toBeDefined(); // another phone does
+      expect(await proposalsNow(host, id)).toEqual([]);
+      await sit(viewer, id, 'p2');
+      await viewer.sendProposal(id, draft({ playerId: 'p2' }));
+      expect(await proposalsNow(host, id)).toHaveLength(1);
+    });
+
+    it('the host answers also after the phone has let its player go', async () => {
+      const { host, viewer } = await make();
+      const id = room();
+      await host.publish(id, '{"v":1}');
+      const mine = await sit(viewer, id);
+      await viewer.sendProposal(id, draft());
+      const [sent] = await proposalsNow(host, id);
+      mine.stop();
+      const seen = takenOf(host, id);
+      await until(() => expect(seen.last()).toEqual([]));
+      await host.answerProposal(id, sent.uid, 1000, 'accepted');
+      expect((await proposalsNow(host, id))[0]).toMatchObject({ result: 'accepted' });
+    });
+
     it('a phone that claims a free player holds it, and the others see it taken', async () => {
       const { host, viewer, other } = await make();
       const id = room();

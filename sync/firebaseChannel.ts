@@ -151,6 +151,9 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     }, onRefused);
   }
 
+  // The claims being made, by path: each resolves once the database has answered it, or cannot
+  const claiming = new Map<string, Promise<void>>();
+
   return {
     async publish(roomId, json) {
       const uid = await signIn();
@@ -267,6 +270,8 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     async sendProposal(roomId, draft) {
       const uid = await signIn();
       const { playerId, amountCents, seq } = draft; // nothing else may be written
+      // The rules want the claim first: one still on its way must not be overtaken
+      await claiming.get(`claims/${roomId}/${playerId}`);
       await set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
     },
     watchOwnProposal(roomId, onProposal) {
@@ -310,9 +315,13 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     },
 
     claimPlayer(roomId, playerId, onState) {
+      const path = `claims/${roomId}/${playerId}`;
       let held = false; // said once
-      return whenSignedIn((uid, retry, recovered) => {
-        const node = ref(db(), `claims/${roomId}/${playerId}`);
+      let answered: () => void = ignore;
+      const first = new Promise<void>((resolve) => (answered = resolve));
+      claiming.set(path, first);
+      const stop = whenSignedIn((uid, retry, recovered) => {
+        const node = ref(db(), path);
         let active = true;
         let connected = false;
         let holder: unknown; // undefined until the database has said
@@ -331,6 +340,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         // The room is not there, or the database has no claims: try again later, saying nothing
         const refused = () => {
           if (!active) return;
+          answered();
           detach();
           retry();
         };
@@ -347,6 +357,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
               if (!current()) return;
               writing = false;
               written = holder === uid;
+              answered();
               recovered();
               if (!held) {
                 held = true;
@@ -377,6 +388,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
               if (!active) return;
               holder = snap.val();
               if (holder !== null && holder !== uid) {
+                answered();
                 detach(); // another phone's: this claim is over
                 onDisconnect(node).cancel().catch(ignore);
                 quietly(() => onState('taken'));
@@ -394,7 +406,12 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
           if (mine) remove(node).catch(ignore);
           onDisconnect(node).cancel().catch(ignore);
         };
-      });
+      }, answered); // a failed sign-in is an answer too
+      return () => {
+        if (claiming.get(path) === first) claiming.delete(path);
+        answered();
+        stop();
+      };
     },
     watchClaims(roomId, onTaken) {
       return listen(

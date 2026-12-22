@@ -129,6 +129,7 @@ describe('firebase channel (emulator)', () => {
     await until(() => expect(last()).toBe('{"v":1}'));
     t.listen();
     stops.push(t.viewer.channel.announceViewer(t.id));
+    claim(t.viewer.channel, t.id);
     await t.viewer.channel.sendProposal(t.id, draft);
     await until(() => expect(t.lastList()).toHaveLength(1));
     await until(() => expect(t.lastCount()).toBe(1));
@@ -160,6 +161,7 @@ describe('firebase channel (emulator)', () => {
     await until(() => expect(t.lastCount()).toBe(0));
     stop();
     goOnline(db);
+    claim(t.viewer.channel, t.id);
     await t.viewer.channel.sendProposal(t.id, draft); // a round trip on the restored line
     await until(() => expect(t.lastList()).toHaveLength(1));
     await pause(300);
@@ -172,6 +174,7 @@ describe('firebase channel (emulator)', () => {
     const t = hostRoom();
     await t.host.channel.publish(t.id, '{"v":1}');
     t.listen();
+    claim(t.viewer.channel, t.id);
     await t.viewer.channel.sendProposal(t.id, draft);
     await until(() => expect(t.lastCount()).toBe(0));
     const stop = t.viewer.channel.announceViewer(t.id);
@@ -192,6 +195,7 @@ describe('firebase channel (emulator)', () => {
     await t.host.channel.closeRoom(t.id);
     await until(() => expect(t.lastCount()).toBeNull());
     await t.host.channel.publish(t.id, '{"v":2}');
+    claim(t.viewer.channel, t.id);
     await t.viewer.channel.sendProposal(t.id, draft);
     stops.push(t.viewer.channel.announceViewer(t.id));
     await until(() => expect(t.lastList()).toHaveLength(1));
