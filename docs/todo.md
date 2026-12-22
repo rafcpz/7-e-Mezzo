@@ -27,14 +27,18 @@ Nessuna idea in sospeso.
 
 - **Stanze abbandonate:** quelle non chiuse con "Esci" o "Smetti di condividere" restano nel database, insieme
   alle proposte (`proposals/<codice>`; le presenze in `viewers` e i posti in `claims` spariscono da soli quando il
-  telefono si scollega). Oggi si cancellano a mano da Realtime Database (`rooms`, `proposals`, `viewers`,
-  `claims`); decidere se serve una pulizia o una scadenza automatica.
+  telefono si scollega, ma non quelli presi da un'app modificata). Oggi si cancellano a mano da Realtime Database
+  (`rooms`, `proposals`, `viewers`, `claims`); decidere se serve una pulizia o una scadenza automatica.
 - **Limiti del piano gratuito (Spark):** non ancora verificati (connessioni contemporanee, dati scaricati); ora
   si collegano e accedono anche i telefoni che guardano. Controllarli nella documentazione di Firebase e
   impostare un avviso di quota.
 - **Limiti dell'accesso anonimo:**
-  - chi ha il link può riempire la stanza di voci, una per ogni account anonimo che si crea (proposte e presenze):
-    le regole limitano la grandezza di ogni voce, non il loro numero, e il conteggio dei telefoni si può gonfiare;
+  - chi ha il link può riempire la stanza di proposte e presenze, una per ogni account anonimo che si crea: le
+    regole limitano la grandezza di ogni voce, non il loro numero, e il conteggio dei telefoni si può gonfiare;
+  - per i posti (`claims`) basta un account solo: ne scrive quanti vuole, sotto identificativi di giocatori
+    inventati, e ogni telefono che guarda li scarica tutti. Consuma la quota di dati scaricati e lo spazio (sul
+    piano gratuito non costa denaro), e i posti di un'app ostile restano anche dopo che se n'è andata, finché la
+    stanza non viene chiusa;
   - chi ha il link può scegliere in "Chi sei?" il nome di uno che non è collegato e proporre al suo posto: il
     banco vede "Anna propone…" e decide lui;
   - chi ha il link può tenere occupati tutti i nomi (con un'app modificata, anche da un telefono solo): gli altri

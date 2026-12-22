@@ -44,8 +44,8 @@ Le regole fanno questo:
 - **posti** (`claims/<codice>/<giocatore>`): dice quale telefono è quel giocatore (vi è scritto il suo utente
   anonimo). Un telefono autenticato scrive solo un posto libero, in una stanza che esiste, o il proprio, e solo col
   proprio utente; il posto di un altro non lo può né cambiare né cancellare. Chi ha la stanza può liberare
-  qualsiasi posto. Ogni telefono autenticato che conosce il codice legge l'elenco (serve a "Chi sei?"). Il telefono
-  libera il posto da solo quando si scollega;
+  qualsiasi posto. Ogni telefono autenticato che conosce il codice legge l'elenco (serve a "Chi sei?"). A liberare
+  il posto quando il telefono si scollega è l'app, non il database;
 - **proposte** (`proposals/<codice>/<utente>`): ogni telefono autenticato scrive solo la propria, solo se la
   stanza esiste e **solo per il giocatore di cui tiene il posto**; campi ammessi `playerId` (al massimo 64
   caratteri), `amountCents` (intero da 1 a 10000000), `seq`, `at` (non nel futuro); l'esito (`result`) lo scrive
@@ -56,11 +56,19 @@ Le regole fanno questo:
   resta di una stanza che non c'è più lo può solo cancellare chi è autenticato e ne conosce il codice;
 - nessun nodo accetta "priorità" (un valore nascosto che sfuggirebbe ai limiti di grandezza).
 
-**Cosa le regole non possono impedire:** chi ha il link può riempire la stanza di tante voci (proposte e
-presenze), una per ogni account anonimo che si crea, e può tenere occupati tutti i posti (rimedio: "Smetti di
-condividere" e condividi di nuovo, con un link nuovo); e chiunque abbia la configurazione pubblica può creare
-stanze proprie. Le regole limitano la grandezza di ogni voce, non quante sono né quanto in fretta arrivano. Per
-questo servono l'avviso di budget (passo 7) e un'occhiata ogni tanto al database.
+**Cosa le regole non possono impedire:**
+
+- chi ha il link può riempire la stanza di proposte e presenze, una per ogni account anonimo che si crea;
+- per i **posti** basta un account solo: ne scrive quanti vuole, sotto identificativi di giocatori inventati, e
+  ogni telefono che guarda se li scarica tutti. Sul piano gratuito non costa denaro, ma consuma la quota di dati
+  scaricati e lo spazio. I posti presi da un'app ostile **restano anche dopo che se n'è andata**, finché la stanza
+  non viene chiusa (o li cancelli a mano);
+- chi ha il link può anche tenere occupati tutti i nomi (rimedio, per questo e per i posti inventati: "Smetti di
+  condividere" e condividi di nuovo, con un link nuovo);
+- chiunque abbia la configurazione pubblica può creare stanze proprie.
+
+Le regole limitano la grandezza di ogni voce, non quante sono né quanto in fretta arrivano. Per questo servono
+l'avviso di budget (passo 7) e un'occhiata ogni tanto al database.
 
 ## 4. Abilitare l'accesso anonimo
 
