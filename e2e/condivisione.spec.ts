@@ -8,7 +8,7 @@ test('a player watches the table live', async ({ browser }) => {
 
   // 4 players (Giocatore 1, Giocatore 2, Anna, Bruno), ante 0,20: pot 0,80
   const link = await startShared(host);
-  expect(link).toContain('#/guarda/');
+  expect(link).toContain('#/partecipa/');
 
   await viewer.goto(link);
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
@@ -87,6 +87,17 @@ test('leaving the table closes the room', async ({ browser }) => {
   await host.getByRole('button', { name: 'Esci dalla partita' }).click();
   await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
   await expect(viewer.getByText('La partita non esiste o è finita.')).toBeVisible();
+  await context.close();
+});
+
+test('a link sent when the page was called "guarda" still opens its game', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const viewer = await context.newPage();
+  const link = await startShared(host);
+
+  await viewer.goto(link.replace('#/partecipa/', '#/guarda/'));
+  await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
   await context.close();
 });
 
@@ -178,7 +189,7 @@ test('an unknown identity asks Chi sei? again', async ({ browser }) => {
   const viewer = await context.newPage();
   const link = await startShared(host);
 
-  const roomId = link.split('#/guarda/')[1];
+  const roomId = link.split('#/partecipa/')[1];
   await viewer.goto(link);
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
   await viewer.evaluate(id => localStorage.setItem('7-e-mezzo:chi-sei:' + id, 'giocatore-che-non-esiste'), roomId);
