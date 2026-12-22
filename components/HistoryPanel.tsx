@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus } from 'lucide-react';
+import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus, SkipForward } from 'lucide-react';
 import { GameLog } from '../types';
 import { formatBalance, formatEuro, potAfterLogs, shownAmount } from '../balances';
 import { balanceTone } from './PlayerStrip';
@@ -16,10 +16,10 @@ const logTimeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute
 // An icon and a colour per kind of move, so the history reads at a glance. 'win' and 'loss' are
 // the bank's side: a 'win' entry is a player who lost the hand, so it points down
 const LOG_ICON: Record<GameLog['type'], typeof Coins> = {
-  ante: Coins, win: TrendingDown, loss: TrendingUp, collect: HandCoins, info: Info, seat: Info,
+  ante: Coins, win: TrendingDown, loss: TrendingUp, collect: HandCoins, info: Info, seat: Info, skip: SkipForward,
 };
 const LOG_TONE: Record<GameLog['type'], string> = {
-  ante: 'text-gold', win: 'text-loss', loss: 'text-win', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint',
+  ante: 'text-gold', win: 'text-loss', loss: 'text-win', collect: 'text-gold', info: 'text-felt-faint', seat: 'text-felt-faint', skip: 'text-felt-faint',
 };
 
 const iconFor = (log: GameLog) => (log.type === 'seat' ? (log.message.startsWith('Esce') ? UserMinus : UserPlus) : LOG_ICON[log.type]);

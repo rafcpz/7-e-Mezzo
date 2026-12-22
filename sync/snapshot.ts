@@ -99,7 +99,7 @@ export type ParsedSnapshot = { ok: true; snapshot: ViewSnapshot } | { ok: false;
 
 const INVALID: ParsedSnapshot = { ok: false, reason: 'invalid' };
 // Exhaustive on purpose: tsc fails here when a new log type is added
-const LOG_TYPES: Record<GameLog['type'], true> = { ante: true, win: true, loss: true, collect: true, info: true, seat: true };
+const LOG_TYPES: Record<GameLog['type'], true> = { ante: true, win: true, loss: true, collect: true, info: true, seat: true, skip: true };
 const isLogType = (x: string): x is GameLog['type'] => Object.prototype.hasOwnProperty.call(LOG_TYPES, x);
 
 type Obj = Record<string, unknown>;

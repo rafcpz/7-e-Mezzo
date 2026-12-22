@@ -1,6 +1,6 @@
 // A hand against the bank as a state machine: (state, move) → state. Pure. A move that is not allowed
 // gives back the very same object. Money is never touched here: gameStore reads the outcome.
-import { FULL_DECK, shuffle, type Card, type RandomInt } from './deck';
+import { FULL_DECK, isCard, shuffle, type Card, type RandomInt } from './deck';
 import { points, SEVEN_AND_A_HALF } from './score';
 
 export type HandPhase = 'bet' | 'challenger' | 'dealer' | 'done';
@@ -121,3 +121,30 @@ export const clearShown = (c: CardsState): CardsState =>
   c.hand?.phase === 'done' ? { ...c, discards: withHandDiscarded(c), hand: null, step: c.step + 1 } : c;
 
 export const bankPassed = (c: CardsState): CardsState => ({ ...c, reshuffle: true, step: c.step + 1 });
+
+const isCards = (x: unknown): x is Card[] => Array.isArray(x) && x.every(isCard);
+
+function parseHand(x: unknown): Hand | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const { id, dealerId, challengerId, phase, betCents, challenger, dealer, outcome } = x as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof dealerId !== 'string' || typeof challengerId !== 'string') return null;
+  if (dealerId === challengerId || !isCards(challenger) || !isCards(dealer) || !challenger.length || !dealer.length) return null;
+  if (phase !== 'bet' && phase !== 'challenger' && phase !== 'dealer' && phase !== 'done') return null;
+  if (phase === 'bet' ? betCents !== null : !(typeof betCents === 'number' && Number.isInteger(betCents) && betCents > 0)) return null;
+  if (phase === 'done' ? outcome !== 'player' && outcome !== 'dealer' : outcome !== null) return null;
+  return { id, dealerId, challengerId, phase, betCents: betCents as number | null, challenger, dealer, outcome: outcome as Hand['outcome'] };
+}
+
+/** Saved cards, or null when they are not a whole deck in a state this machine can be in. */
+export function parseCards(x: unknown): CardsState | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const { deck, discards, step, reshuffle, voided, hand: rawHand } = x as Record<string, unknown>;
+  if (!isCards(deck) || !isCards(discards)) return null;
+  if (typeof step !== 'number' || !Number.isInteger(step) || step < 0) return null;
+  if (typeof reshuffle !== 'boolean' || typeof voided !== 'boolean') return null;
+  const hand = rawHand === null ? null : parseHand(rawHand);
+  if (rawHand !== null && hand === null) return null;
+  const all = [...deck, ...discards, ...(hand ? [...hand.challenger, ...hand.dealer] : [])];
+  if (all.length !== FULL_DECK.length || new Set(all).size !== all.length) return null;
+  return { deck, discards, step, reshuffle, voided, hand };
+}

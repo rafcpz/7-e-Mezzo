@@ -60,7 +60,7 @@ function App() {
 
   const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules) => {
     // Remember the choices for the next game; before ActiveGame mounts, so its settings load sees them
-    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules } });
+    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules, deck: 'nostro' } });
     setGame({ version: 1, state: createGameState(playerNames, anteAmount, rules), history: [] });
     setCurrentView(GameView.PLAY);
   };
