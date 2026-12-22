@@ -2,7 +2,7 @@
 // the channel reports it; the dealer's side of the story is in proposalDesk.ts.
 import { formatEuro } from '../balances';
 import type { Proposal } from './proposal';
-import type { ViewSnapshot } from './snapshot';
+import type { ViewBetChange, ViewSnapshot } from './snapshot';
 
 /** The last proposal this page sent. */
 export interface SentProposal {
@@ -18,7 +18,7 @@ export const SILENT_AFTER_MS = 8000;
 export const REJECTED_SHOWN_MS = 10000;
 
 export interface ProposalMessage {
-  kind: 'waiting' | 'silent' | 'accepted' | 'rejected' | 'failed';
+  kind: 'waiting' | 'silent' | 'accepted' | 'changed' | 'rejected' | 'failed';
   text: string;
 }
 
@@ -55,8 +55,9 @@ export function proposalMessage(a: {
   myTurn: boolean;
   turn: string;
   now: number;
+  change?: ViewBetChange | null; // the dealer's change of a proposed bet, as the snapshot has it
 }): ProposalMessage | null {
-  const { sent, own, resultAt, failed, myTurn, turn, now } = a;
+  const { sent, own, resultAt, failed, myTurn, turn, now, change } = a;
   if (!sent) return null;
   if (failed) return { kind: 'failed', text: 'Proposta non inviata: dillo a voce al banco.' };
   const amount = formatEuro(sent.amountCents / 100);
@@ -68,6 +69,10 @@ export function proposalMessage(a: {
   }
   // Waiting or accepted only mean something while the turn they were sent in lasts
   if (turn !== sent.turn) return null;
+  // Said even before the answer to the proposal arrives: the two come by different ways
+  if (change && change.playerId === sent.playerId && change.proposedCents === sent.amountCents) {
+    return { kind: 'changed', text: `Il banco ha cambiato la tua puntata: ${formatEuro(change.amountCents / 100)}.` };
+  }
   if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha ricevuto la tua proposta di ${amount}.` };
   return now - sent.sentAt >= SILENT_AFTER_MS
     ? { kind: 'silent', text: 'Il banco non risponde: dillo a voce.' }

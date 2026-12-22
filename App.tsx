@@ -6,7 +6,7 @@ import { GameRules, GameView, SavedGame } from './types';
 import { createGameState } from './gameState';
 import { loadSettings, saveSettings } from './settings';
 import { clearGame, loadGame } from './storage';
-import { endHosting, loadHostedRoom, parseWatchHash } from './sync/room';
+import { endHosting, loadHostedRoom, parseWatchHash, saveMe } from './sync/room';
 import { loadChannel } from './sync/loadChannel';
 
 // Closes the room this device hosts, if any, and forgets it; never waits, never throws
@@ -53,6 +53,7 @@ function App() {
 
   const handleNewGame = () => {
     clearGame();
+    saveMe(null);
     closeHostedRoom();
     setSaved(null);
   };
@@ -67,6 +68,7 @@ function App() {
   // Leaving the table ends the evening: the saved game is deleted
   const handleExit = () => {
     clearGame();
+    saveMe(null);
     closeHostedRoom();
     setGame(null);
     setSaved(null);

@@ -6,6 +6,7 @@ import { formatBalance, formatEuro } from '../balances';
 import { giroText } from '../sync/giroText';
 import { loadIdentity, loadTurnSound, saveIdentity, saveTurnSound } from '../sync/room';
 import { unlockChime } from '../sync/turnChime';
+import { useChimeUnlock } from '../sync/useTurnChime';
 import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
@@ -37,13 +38,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   const [sound, setSound] = useState(() => loadTurnSound());
   useWakeLock(true);
 
-  // Browsers only start audio from a tap: any tap on the page readies the chime
-  useEffect(() => {
-    if (!sound) return;
-    const events = ['pointerup', 'click'] as const;
-    events.forEach(e => document.addEventListener(e, unlockChime, true));
-    return () => events.forEach(e => document.removeEventListener(e, unlockChime, true));
-  }, [sound]);
+  useChimeUnlock(sound);
   const toggleSound = () => {
     saveTurnSound(!sound);
     setSound(!sound);

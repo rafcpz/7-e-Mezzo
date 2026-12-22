@@ -14,11 +14,12 @@ import { useWakeLock } from '../tavolo/useWakeLock';
 import { betError } from '../tavolo/bet';
 import { revealCard, celebrateCard } from './PlayerStrip';
 import { PlayTable } from './PlayTable';
-import { HandControls } from './HandControls';
+import { HandControls, type BetMode } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
 import { ExitSummary } from './ExitSummary';
 import { SharePanelBoundary } from './SharePanelBoundary';
+import { WhoAmI } from './WhoAmI';
 // Only the dealer who opens the share panel downloads it
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 import { useSharing } from '../sync/useSharing';
@@ -26,6 +27,9 @@ import { turnKey } from '../sync/proposal';
 import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
 import type { AcceptedBet } from '../sync/proposalDesk';
 import { viewersText } from '../sync/viewersText';
+import type { ViewBetChange } from '../sync/snapshot';
+import { loadMe, saveMe } from '../sync/room';
+import { useChimeUnlock, useTurnChime } from '../sync/useTurnChime';
 
 interface ActiveGameProps {
   initialGame: SavedGame;
@@ -35,10 +39,14 @@ interface ActiveGameProps {
 // After a proposal changes the amount by itself, no hand can be played for this long
 const OUTCOME_LOCK_MS = 700;
 
-// The turn's latest accepted proposal, and what a proposal last wrote in the bet field
+// The turn's latest accepted proposal, what a proposal last wrote in the bet field, and what the
+// screen is doing with it
 interface Proposed {
   bet: AcceptedBet;
   filled: Fill | null;
+  mode: BetMode;
+  before: string; // the field as it was at «Modifica», for «Lascia com'era»
+  change: ViewBetChange | null; // the field holds what «Fatto» kept instead: the proposer's phone is told
 }
 
 // Who should play next in this giro (none when no round is active)
@@ -91,6 +99,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showWho, setShowWho] = useState(false);
+  // The player this phone belongs to, if it is not only the table
+  const [meId, setMeId] = useState(() => loadMe());
+  const chooseMe = (id: string | null) => {
+    saveMe(id);
+    setMeId(id);
+  };
   // The accepted proposal, for as long as its turn lasts
   const [proposed, setProposed, proposedRef] = useLiveState<Proposed | null>(null);
   // Each proposal that changes the amount takes the next number, and the outcome buttons wait until the
@@ -106,29 +121,66 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
   // The proposals are judged between renders, against the challenger last chosen
   const sharing = useSharing(gameState, selectedChallengerId, {
+    betChange: proposed?.change ?? null,
+    own: meId,
+    onTurnedAway: id => {
+      chooseMe(null);
+      setToast(`${store.getState().state.players.find(p => p.id === id)?.name} è già su un altro telefono.`);
+    },
+    table: {
     current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
     // A proposal only fills the bet field (or offers to): the hand is played by the dealer
     onAccepted: bet => {
       const at = Date.now();
-      let filled = proposedRef.current?.filled ?? null;
-      if (proposalFill(betRef.current, bet, filled, at) === 'fill') {
+      const current = proposedRef.current?.bet.turn === bet.turn ? proposedRef.current : null;
+      let filled = current?.filled ?? null;
+      let mode = current?.mode ?? 'pad';
+      let change = current?.change ?? null;
+      if (proposalFill(betRef.current, bet, filled, at, mode === 'editing') === 'fill') {
         filled = writeProposed(bet, at);
+        mode = 'settled'; // the bet is there: the keys are in the way
+        change = null;
         setLock(n => n + 1);
       }
-      setProposed({ bet, filled });
+      setProposed({ bet, filled, mode, before: current?.before ?? '', change });
       haptic(20, settings.sound);
+    },
     },
   });
   // "Usa": the dealer's own tap, so nothing is locked. It writes the amount that was on screen.
   const takeProposed = (shown: AcceptedBet) => {
     const latest = proposedRef.current;
-    if (latest) setProposed({ bet: latest.bet, filled: writeProposed(shown, Date.now()) });
+    if (latest) setProposed({ ...latest, filled: writeProposed(shown, Date.now()), mode: 'settled', change: null });
+  };
+  const editBet = () => {
+    const latest = proposedRef.current;
+    if (latest) setProposed({ ...latest, mode: 'editing', before: betRef.current });
+  };
+  const finishEdit = () => {
+    const latest = proposedRef.current;
+    if (!latest) return;
+    const { playerId, amountCents: proposedCents } = latest.bet;
+    const amountCents = Math.round(parseAmount(betRef.current) * 100);
+    const change = amountCents === proposedCents ? null : { playerId, proposedCents, amountCents };
+    setProposed({ ...latest, mode: 'settled', change });
+  };
+  const cancelEdit = () => {
+    const latest = proposedRef.current;
+    if (!latest) return;
+    setBetAmount(latest.before);
+    setErrorMsg(null);
+    setProposed({ ...latest, mode: 'settled' });
   };
   // Dropped, not just hidden, at the first change of turn: an undo brings the same turn key back, and
   // the old notice must not come back with it
   if (proposed && proposed.bet.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
 
   useWakeLock(true);
+
+  const me = seatedPlayers(gameState.players).find(p => p.id === meId) ?? null;
+  const mine = !!me && gameState.roundActive && selectedChallengerId === me.id;
+  useChimeUnlock(settings.sound && meId !== null);
+  useTurnChime(mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
 
   useEffect(() => {
     if (!lock) return;
@@ -197,7 +249,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const chooseChallenger = (id: string) => {
     // An amount proposed by one player doesn't stay in the field for another
     const current = proposedRef.current;
-    const fromProposal = [current?.bet, current?.filled].some(p => p && holdsAmount(betRef.current, p.amountCents));
+    const fromProposal =
+      !!current && (current.mode !== 'pad' || [current.bet, current.filled].some(p => p && holdsAmount(betRef.current, p.amountCents)));
     if (fromProposal && id !== challengerRef.current) {
       setBetAmount('');
       setErrorMsg(null);
@@ -272,6 +325,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 >
                   Storico
                 </button>
+                <button
+                  role="menuitem"
+                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
+                  onClick={() => { setShowWho(true); setShowMenu(false); }}
+                >
+                  {me ? <>Io sono <span className="text-gold">{me.name}</span></> : 'Io sono…'}
+                </button>
                 {sharing.available && (
                   <button
                     role="menuitem"
@@ -333,6 +393,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             players={seatedPlayers(gameState.players)}
             dealerId={gameState.currentDealerId}
             challengerId={selectedChallengerId}
+            meId={meId}
             balances={balances}
             played={gameState.playersPlayedThisRound}
             picking={gameState.roundActive}
@@ -350,7 +411,12 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           challengerId={selectedChallengerId}
           bet={betAmount}
           error={errorMsg}
-          proposal={proposed && `${proposed.bet.name} propone ${formatEuro(proposed.bet.amountCents / 100)}`}
+          proposal={proposed && proposed.bet}
+          mode={proposed?.mode}
+          mine={mine}
+          onEdit={editBet}
+          onEditDone={finishEdit}
+          onEditCancel={cancelEdit}
           onUseProposal={
             proposed && !holdsAmount(betAmount, proposed.bet.amountCents) ? () => takeProposed(proposed.bet) : null
           }
@@ -392,6 +458,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             />
           </Suspense>
         </SharePanelBoundary>
+      )}
+      {showWho && (
+        <WhoAmI
+          players={seatedPlayers(gameState.players)}
+          meId={me?.id ?? null}
+          taken={sharing.taken}
+          onChoose={id => { chooseMe(id); setShowWho(false); }}
+          onClose={() => setShowWho(false)}
+        />
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (

@@ -100,6 +100,26 @@ export const saveTurnSound = (on: boolean, storage: KeyValueStorage | undefined 
   }
 };
 
+// «Io sono»: which player the phone that runs the table belongs to
+export const ME_KEY = '7-e-mezzo:io-sono';
+
+export const loadMe = (storage: KeyValueStorage | undefined = defaultStorage()): string | null => {
+  try {
+    return storage?.getItem(ME_KEY) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export const saveMe = (playerId: string | null, storage: KeyValueStorage | undefined = defaultStorage()): void => {
+  try {
+    if (playerId === null) storage?.removeItem(ME_KEY);
+    else storage?.setItem(ME_KEY, playerId);
+  } catch {
+    // ignore
+  }
+};
+
 /** Forgets the room this device hosts (if any) first, then asks the channel to close it. Channel errors are ignored. */
 export const endHosting = async (
   channel: SyncChannel | null,

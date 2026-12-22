@@ -12,6 +12,7 @@ interface Props {
   players: Player[];           // who is seated, in table order
   dealerId: string | null;
   challengerId: string;
+  meId?: string | null;        // the player this phone belongs to
   balances: Record<string, number>;
   played: string[];
   picking: boolean;            // a giro is on: a seat chooses who plays
@@ -45,7 +46,7 @@ function useBoxSize() {
 const oval: React.CSSProperties = { position: 'absolute', borderRadius: '50%' };
 const FRAME = 13; // width of the wooden rim
 
-export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, balances, played, picking, onPick, cardRef, plate, sound, motion, pot }) => {
+export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, onPick, cardRef, plate, sound, motion, pot }) => {
   const [box, { width, height }] = useBoxSize();
   const t = tableLayout(width, height, Math.max(players.length, 2));
   const id = useId();
@@ -61,7 +62,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
       </div>
 
       <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
-        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy}`}>
+        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d}`}>
           <div
             data-testid="pot-total"
             aria-live="polite"
@@ -87,6 +88,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
           const spot = t.seats[i];
           const dealer = p.id === dealerId;
           const done = played.includes(p.id);
+          const me = p.id === meId;
           const pickable = picking && !dealer && !done;
           const turn = pickable && p.id === challengerId;
           const balance = balances[p.id] ?? 0;
@@ -122,6 +124,9 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
               }`}
               style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH }}
             >
+              {me && (
+                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink shadow-[0_1px_3px_rgba(0,0,0,.5)]">tu</span>
+              )}
               <span className="flex max-w-full items-center gap-0.5">
                 <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>
                 {marks}
@@ -130,7 +135,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
                 {formatBalance(balance)}
               </span>
               <span id={about} className="sr-only">
-                saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}
+                {me && 'sei tu, '}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}
               </span>
             </button>
           );
