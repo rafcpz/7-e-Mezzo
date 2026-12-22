@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ProposalDesk, type AcceptedBet } from './proposalDesk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ANSWER_RETRY_MS, ProposalDesk, type AcceptedBet } from './proposalDesk';
 import { Proposal, ProposalResult, SEQ_SPAN, turnKey } from './proposal';
 import { createGameStore } from '../gameStore';
 import { createGameState, DEFAULT_RULES } from '../gameState';
@@ -17,7 +17,7 @@ function setup(names = ['Carla', 'Anna', 'Bruno']) {
     store,
     challengerId: store.getState().collectAntes(),
     turn: { from: 5, next: 8 },
-    answer: vi.fn<(uid: string, seq: number, result: ProposalResult) => void>(),
+    answer: vi.fn<(uid: string, seq: number, result: ProposalResult) => void | Promise<void>>(),
     onAccepted: vi.fn<(bet: AcceptedBet) => void>(),
   };
   const desk = new ProposalDesk({
@@ -189,8 +189,9 @@ describe('ProposalDesk', () => {
     for (let i = 0; i < 4; i++) desk.receive([older]);
     desk.receive([older, proposal('b', 60)]);
     desk.receive([older]);
+    // The refusal is a new answer: it is repeated too while the list comes without it
     expect(answer.mock.calls.filter((c) => c[0] === 'a').map((c) => c[2])).toEqual([
-      'accepted', 'accepted', 'accepted', 'rejected',
+      'accepted', 'accepted', 'accepted', 'rejected', 'rejected',
     ]);
   });
 
@@ -294,5 +295,82 @@ describe('ProposalDesk', () => {
     expect(() => desk.receive(list)).not.toThrow();
     expect(onAccepted).toHaveBeenCalledTimes(3);
     expect(answer.mock.calls.map((c) => c[0])).toContain('c');
+  });
+});
+
+describe('ProposalDesk, answers the channel writes', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const refused = () => Promise.reject(new Error('disconnect'));
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  const told = (answer: ReturnType<typeof setup>['answer']) => answer.mock.calls.map((c) => [c[0], c[2]]);
+
+  it('does not send an answer again while it is in flight', () => {
+    const { desk, proposal, answer } = setup();
+    answer.mockReturnValue(new Promise<void>(() => {}));
+    const p = proposal('a', 40);
+    for (let i = 0; i < 5; i++) desk.receive([p]);
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it('sends a refused write again after a growing delay, three times in all', async () => {
+    const { desk, proposal, answer } = setup();
+    answer.mockImplementation(refused);
+    const p = proposal('a', 40);
+    desk.receive([p]);
+    await pass(ANSWER_RETRY_MS - 1);
+    desk.receive([p]); // a delivery does not jump the delay
+    expect(answer).toHaveBeenCalledTimes(1);
+    await pass(1);
+    expect(answer).toHaveBeenCalledTimes(2);
+    await pass(2 * ANSWER_RETRY_MS - 1);
+    expect(answer).toHaveBeenCalledTimes(2);
+    await pass(1);
+    expect(answer).toHaveBeenCalledTimes(3);
+    await pass(60_000);
+    desk.receive([p]);
+    expect(told(answer)).toEqual(Array(3).fill(['a', 'accepted']));
+  });
+
+  it("the echoes of the channel's own writes do not use up the attempts", async () => {
+    const { desk, proposal, answer } = setup();
+    const p = proposal('a', 40);
+    // As a channel may do: its own write reaches its listener before it turns out to have failed
+    answer.mockImplementation(() => {
+      desk.receive([p]);
+      return refused();
+    });
+    desk.receive([p]);
+    expect(answer).toHaveBeenCalledTimes(1);
+    await pass(ANSWER_RETRY_MS);
+    expect(answer).toHaveBeenCalledTimes(2);
+  });
+
+  it('a changed answer is sent at once, and the retry of the old one is dropped', async () => {
+    const { desk, proposal, answer } = setup();
+    const older = proposal('a', 40);
+    answer.mockImplementationOnce(refused);
+    desk.receive([older]);
+    await pass(0);
+    desk.receive([older, proposal('b', 60)]); // 'a' has been replaced
+    expect(told(answer)).toEqual([['a', 'accepted'], ['b', 'accepted'], ['a', 'rejected']]);
+    await pass(60_000);
+    expect(answer).toHaveBeenCalledTimes(3);
+  });
+
+  it('dispose clears the retries, also of answers refused afterwards', async () => {
+    const { desk, proposal, answer } = setup();
+    answer.mockImplementation(refused);
+    desk.receive([proposal('a', 40)]);
+    await pass(0);
+    let fail: (error: Error) => void = () => {};
+    answer.mockImplementationOnce(() => new Promise<void>((_ok, no) => (fail = no)));
+    desk.receive([proposal('a', 60, { seq: 5 * SEQ_SPAN + 1 })]);
+    desk.dispose();
+    fail(new Error('disconnect'));
+    await pass(60_000);
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

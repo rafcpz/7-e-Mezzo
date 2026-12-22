@@ -56,10 +56,8 @@ export class HostSync {
       this.desk = new ProposalDesk({
         current,
         turnRange: (now) => ({ from: this.turnFrom(now), next: this.seq }),
-        answer: (uid, seq, result) => {
-          // A lost answer is not an error here: the desk sends it again if the proposal comes back
-          this.channel.answerProposal(this.roomId, uid, seq, result).catch(() => {});
-        },
+        // A lost answer is not an error here: the desk hears of it and sends it again
+        answer: (uid, seq, result) => this.channel.answerProposal(this.roomId, uid, seq, result),
         onAccepted,
       });
     }
@@ -93,6 +91,7 @@ export class HostSync {
     this.pending = null;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    this.desk?.dispose();
     for (const stop of [this.unwatch, ...this.stops]) {
       try {
         stop?.();

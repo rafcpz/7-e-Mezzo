@@ -503,7 +503,7 @@ describe('HostSync, proposals and connected phones', () => {
     expect(() => h.stop()).not.toThrow();
   });
 
-  it('an answer cut off by a dropped line is sent again when the proposal comes back, 3 times at most', async () => {
+  it('an answer cut off by a dropped line is sent again after a while, 3 times at most', async () => {
     const ch = tableChannel();
     const sent: Array<[string, number, ProposalResult]> = [];
     ch.answerProposal = (_room, uid, seq, result) => {
@@ -520,6 +520,24 @@ describe('HostSync, proposals and connected phones', () => {
     }
     expect(sent).toEqual(Array(3).fill(['a', p.seq, 'accepted']));
     expect(t.accepted).toHaveLength(1);
+  });
+
+  it('stop gives up on the answers still to be sent again', async () => {
+    const ch = tableChannel();
+    let sent = 0;
+    ch.answerProposal = () => {
+      sent++;
+      return Promise.reject(new Error('disconnect'));
+    };
+    const t = shared(undefined, ch);
+    t.update();
+    await settle();
+    t.propose(5000);
+    await vi.advanceTimersByTimeAsync(0);
+    t.host.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('an answer the channel refuses, or fails to send, is ignored', async () => {

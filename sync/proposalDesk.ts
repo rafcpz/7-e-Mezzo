@@ -22,25 +22,35 @@ export interface ProposalDeskOptions {
    * of the next publication). Empty while that turn has not been published.
    */
   turnRange: (now: TableNow) => { from: number; next: number };
-  answer: (uid: string, seq: number, result: ProposalResult) => void;
+  /** A returned promise rejects when the write is lost or refused; `void`: nothing will be known. */
+  answer: (uid: string, seq: number, result: ProposalResult) => void | Promise<void>;
   onAccepted: (bet: AcceptedBet) => void;
 }
 
-// Answers sent per proposal before giving up: a write that is refused for good must not loop
+// Sends of one answer before giving up: a write that is refused for good must not loop
 const MAX_ANSWERS = 3;
+/** Wait before sending a failed answer again; it doubles at each further failure. */
+export const ANSWER_RETRY_MS = 1000;
+
+interface Answer {
+  result: ProposalResult;
+  sent: number; // sends so far
+  busy: boolean; // a send is in flight, or waiting to be repeated, or given up
+}
 
 // One proposal of one phone. `at` is part of which one it is: a phone that reloads can reuse a seq.
 interface Judged {
   seq: number;
   at: number;
-  result?: ProposalResult; // unset while undecided (and for good if left alone, or judging failed)
-  sent: number; // answers sent so far
+  answer?: Answer; // unset while undecided (and for good if left alone, or judging failed)
 }
 
 export class ProposalDesk {
   private readonly options: ProposalDeskOptions;
   private readonly judged = new Map<string, Judged>(); // the newest proposal of each phone
   private applied: { uid: string; judged: Judged; turn: string; from: number } | null = null;
+  private readonly retries = new Set<ReturnType<typeof setTimeout>>();
+  private disposed = false;
 
   constructor(options: ProposalDeskOptions) {
     this.options = options;
@@ -48,8 +58,9 @@ export class ProposalDesk {
 
   /**
    * The channel's whole list, delivered again on every change. Each proposal (same phone, seq and
-   * `at`) is judged once; while it comes back without the answer given, the same answer is sent again, for
-   * a write can be lost when the line drops. Never throws.
+   * `at`) is judged once. A failed answer is sent again after a delay; one that nothing is known of
+   * is also sent again when the proposal comes back without it. Never while a send is in flight, so
+   * that the echoes of the channel's own writes don't use up the attempts. Never throws.
    */
   receive(list: Proposal[]): void {
     const fresh: Array<[Proposal, Judged]> = [];
@@ -57,11 +68,9 @@ export class ProposalDesk {
       const { uid, seq, at, result } = proposal;
       const known = this.judged.get(uid);
       if (known && seq <= known.seq && at <= known.at) {
-        if (seq === known.seq && at === known.at && result !== known.result && known.sent < MAX_ANSWERS) {
-          this.send(uid, known);
-        }
+        if (seq === known.seq && at === known.at && result !== known.answer?.result) this.send(uid, known);
       } else if (result === undefined) {
-        const judged = { seq, at, sent: 0 };
+        const judged: Judged = { seq, at };
         this.judged.set(uid, judged);
         fresh.push([proposal, judged]);
       }
@@ -75,20 +84,45 @@ export class ProposalDesk {
     }
   }
 
+  /** Gives up on every answer still to be sent: nothing is left scheduled. */
+  dispose(): void {
+    this.disposed = true;
+    for (const retry of this.retries) clearTimeout(retry);
+    this.retries.clear();
+  }
+
   // Nothing to say to a phone that has proposed something else since
   private decide(uid: string, judged: Judged, result: ProposalResult): void {
     if (this.judged.get(uid) !== judged) return;
-    judged.result = result;
+    // A new answer, with its own attempts; what was left of an earlier one is dropped
+    judged.answer = { result, sent: 0, busy: false };
     this.send(uid, judged);
   }
 
   private send(uid: string, judged: Judged): void {
-    if (judged.result === undefined) return;
-    judged.sent++;
+    const { answer } = judged;
+    if (this.disposed || !answer || answer.busy || answer.sent >= MAX_ANSWERS) return;
+    answer.sent++;
+    answer.busy = true;
+    const done = () => {
+      answer.busy = false;
+    };
+    const failed = () => {
+      if (this.disposed || answer.sent >= MAX_ANSWERS) return;
+      const retry = setTimeout(() => {
+        this.retries.delete(retry);
+        answer.busy = false;
+        // Not an answer that has been changed since, nor one to a proposal that has been replaced
+        if (judged.answer === answer && this.judged.get(uid) === judged) this.send(uid, judged);
+      }, ANSWER_RETRY_MS * 2 ** (answer.sent - 1));
+      this.retries.add(retry);
+    };
     try {
-      this.options.answer(uid, judged.seq, judged.result);
+      const written = this.options.answer(uid, judged.seq, answer.result);
+      if (written) written.then(done, failed);
+      else done();
     } catch {
-      // sent again if the proposal comes back without it
+      failed();
     }
   }
 
