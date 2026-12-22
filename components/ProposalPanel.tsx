@@ -31,6 +31,7 @@ const TONE: Record<ProposalMessage['kind'], string> = {
   waiting: 'text-felt-text',
   silent: 'text-loss',
   accepted: 'text-win',
+  changed: 'text-gold',
   rejected: 'text-loss',
   failed: 'text-loss',
 };
@@ -102,7 +103,13 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
     myTurn,
     turn,
     now,
+    change: snapshot.betChange,
   });
+  // News that comes on its own, without a tap: bring it on screen
+  const changed = message?.kind === 'changed' ? message.text : null;
+  useEffect(() => {
+    if (changed) outcomeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [changed]);
 
   const error = betError(bet, snapshot.pot);
   const current = betValue(bet);

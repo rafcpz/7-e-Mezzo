@@ -29,6 +29,13 @@ export interface ViewLog {
   timestamp: number;
 }
 
+/** The dealer changed the bet a phone had proposed («Modifica»): that phone is told. */
+export interface ViewBetChange {
+  playerId: string;
+  proposedCents: number;
+  amountCents: number; // what stands on the dealer's screen instead
+}
+
 export interface ViewSnapshot {
   v: 1;
   seq: number; // grows with every publication, so a viewer can discard stale ones
@@ -44,9 +51,16 @@ export interface ViewSnapshot {
   minBet: number;
   players: ViewPlayer[]; // table order, everyone, also those who left
   recent: ViewLog[]; // newest first
+  betChange?: ViewBetChange; // only while it is about the challenger of an open round
 }
 
-export function buildSnapshot(state: GameState, challengerId: string, seq: number, at: number): ViewSnapshot {
+export function buildSnapshot(
+  state: GameState,
+  challengerId: string,
+  seq: number,
+  at: number,
+  betChange: ViewBetChange | null = null,
+): ViewSnapshot {
   const balances = computeBalances(state.players.map((p) => p.id), state.logs);
   return {
     v: SNAPSHOT_VERSION,
@@ -75,6 +89,7 @@ export function buildSnapshot(state: GameState, challengerId: string, seq: numbe
       if (amount !== undefined) log.amount = amount;
       return log;
     }),
+    ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
   };
 }
 
@@ -111,6 +126,15 @@ function parseLog(x: unknown): ViewLog | null {
   return log;
 }
 
+// An extra: a malformed one is left out, the rest of the snapshot still shows
+function parseBetChange(x: unknown): ViewBetChange | null {
+  if (!isObj(x)) return null;
+  const { playerId, proposedCents, amountCents } = x;
+  const isCents = (n: unknown): n is number => isNum(n) && Number.isInteger(n) && n > 0;
+  if (!isStr(playerId) || !isCents(proposedCents) || !isCents(amountCents)) return null;
+  return { playerId, proposedCents, amountCents };
+}
+
 function parseAll<T>(xs: unknown, parseOne: (x: unknown) => T | null): T[] | null {
   if (!Array.isArray(xs)) return null;
   const out: T[] = [];
@@ -137,11 +161,13 @@ export function parseSnapshot(json: string): ParsedSnapshot {
     const players = parseAll(raw.players, parsePlayer);
     const recent = parseAll(raw.recent, parseLog);
     if (players === null || recent === null) return INVALID;
+    const betChange = parseBetChange(raw.betChange);
     return {
       ok: true,
       snapshot: {
         v: SNAPSHOT_VERSION, seq, at, ante, pot, giro, giriPerDealer, roundActive,
         dealerId, challengerId, allInAllowed, minBet, players, recent,
+        ...(betChange ? { betChange } : {}),
       },
     };
   } catch {

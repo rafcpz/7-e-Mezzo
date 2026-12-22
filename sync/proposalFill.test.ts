@@ -40,6 +40,12 @@ describe('proposalFill', () => {
     expect(proposalFill('', bet, last, later)).toBe('fill');
   });
 
+  it('writes nothing while the dealer is changing the bet, not even in an empty field', () => {
+    expect(proposalFill('', bet, null, 10_000, true)).toBe('offer');
+    expect(proposalFill('0,20', bet, last, later, true)).toBe('offer');
+    expect(proposalFill('0,40', bet, last, later, true)).toBe('keep');
+  });
+
   it('takes no notice of what was written in another turn', () => {
     const old = { ...last, turn: 'S' };
     expect(proposalFill('', bet, old, old.at + 1)).toBe('fill');
