@@ -73,8 +73,8 @@ const between = (H: Float32Array, fx: number, fy: number) => {
   const i = Math.min(NX - 2, fx | 0), j = Math.min(NY - 2, fy | 0), a = fx - i, b = fy - j, k = j * NX + i;
   return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + NX] * (1 - a) + H[k + NX + 1] * a) * b;
 };
-const RING = Array.from({ length: 17 }, (_, i) => {
-  const a = i * Math.PI / 4, r = i === 16 ? 0 : i < 8 ? 1 : .55;
+const RING = Array.from({ length: 33 }, (_, i) => {
+  const a = i * Math.PI / (i < 24 ? 12 : 4), r = i === 32 ? 0 : i < 24 ? 1 : .55;
   return [Math.cos(a) * r, Math.sin(a) * r] as const;
 });
 
@@ -120,12 +120,29 @@ export class Poses {
   private settleCoin(p: Piece, under: Piece[], support: (x: number, y: number) => number) {
     const pts = [[0, 0, support(p.x, p.y)]];
     const add = (x: number, y: number) => pts.push([x, y, support(p.x + x, p.y + y)]);
-    for (const [k, n] of [[.985, 24], [.6, 12]]) for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; add(p.r * k * Math.cos(a), p.r * k * Math.sin(a)); }
+    for (const [k, n] of [[1, under.some(q => q.note) ? 48 : 24], [.6, 12]]) for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; add(p.r * k * Math.cos(a), p.r * k * Math.sin(a)); }
     for (const q of under) if (!q.note) for (let i = 0; i < 20; i++) {
       const a = i / 20 * 2 * Math.PI, x = q.x + q.r * .985 * Math.cos(a) - p.x, y = q.y + q.r * .985 * Math.sin(a) - p.y;
       if (x * x + y * y < p.r * p.r) add(x, y);
     }
-    const centre = (a: number, b: number) => { let m = -9; for (const [x, y, h] of pts) m = Math.max(m, h - a * x - b * y); return m + .02 * (a * a + b * b); };
+    // A fold or a corner of a note can fall between those points: every point of the sheet counts
+    for (const q of under) if (q.note && q.tH) {
+      const c = Math.cos(q.ang), s = Math.sin(q.ang);
+      for (let i = 0; i < N; i++) {
+        const u = ((i % NX) / (NX - 1) * 2 - 1) * q.hl, v = (Math.floor(i / NX) / (NY - 1) * 2 - 1) * q.hw;
+        const x = q.x + u * c - v * s - p.x, y = q.y + u * s + v * c - p.y;
+        if (x * x + y * y < p.r * p.r * 1.1) pts.push([x, y, Math.max(q.tH[i] + .004, support(p.x + x, p.y + y))]);
+      }
+    }
+    // Read thousands of times below: flat, and without the points too low to matter at any slope up to .5
+    const P = new Float64Array(pts.length * 3), h0 = pts[0][2];
+    let n = 0;
+    for (const [x, y, h] of pts) if (n === 0 || h + .5 * (Math.abs(x) + Math.abs(y)) > h0) { P[n++] = x; P[n++] = y; P[n++] = h; }
+    const centre = (a: number, b: number) => {
+      let m = -9;
+      for (let i = 0; i < n; i += 3) { const h = P[i + 2] - a * P[i] - b * P[i + 1]; if (h > m) m = h; }
+      return m + .02 * (a * a + b * b);
+    };
     const lowest = (g: (v: number) => number) => {
       let l = -.5, r = .5;
       for (let i = 0; i < 20; i++) { const m = l + (r - l) / 3, n = r - (r - l) / 3; if (g(m) < g(n)) r = n; else l = m; }
@@ -288,7 +305,7 @@ export class Poses {
     // If any of its points would end up under something, the whole sheet rises
     const below = p.held || leaving ? rest.filter(q => q.c.layer < c.layer) : rest;
     const sheets = notes.filter(q => loose(q) && q.zn + .25 - .9 * Math.max(0, Math.hypot(q.x - p.x, q.y - p.y) - .82) > c.z - .25);
-    const discs = coins.filter(q => !q.held || q.lift > .001);
+    const discs = coins.filter(q => !q.held || q.lift > .001 || q.c.z > 0 || wobbleTilt(q.c) > 0);
     const gap = p.held && !sheets.length && !discs.length ? .002 : .012;
     let need = 0;
     for (let i = 0; i < N; i++) {
