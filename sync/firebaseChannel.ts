@@ -17,7 +17,8 @@ import type { SyncChannel } from './channel';
 import { parseProposal, type Proposal } from './proposal';
 
 const APP_NAME = '7-e-mezzo-sync';
-// A sign-in that fails, or a read that is refused, is tried again after 3 s, then doubling up to 60 s
+// A sign-in that fails, or a read that is refused, is tried again after 3 s, then doubling up to 60 s.
+// A sign-in that succeeds in the meantime ends the wait.
 const RETRY_MS = 3000;
 const MAX_RETRY_MS = 60_000;
 
@@ -55,14 +56,21 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   // Anonymous sign-in happens once: for the host, and for a viewer who proposes or counts as
   // connected. Just watching a room needs no sign-in.
   let signedIn: Promise<string> | null = null;
+  const waiting = new Set<() => void>(); // retries waiting for their timer: each runs one at once
   const signIn = (): Promise<string> => {
     if (!signedIn) {
       // In an async function, so that a failing set-up rejects instead of throwing
       const attempt = (async () => (await signInAnonymously(getAuth(getApp()))).user.uid)();
       signedIn = attempt;
-      attempt.catch(() => {
-        if (signedIn === attempt) signedIn = null; // allow a retry on the next call
-      });
+      attempt.then(
+        // Once only, and before any refused read can be waiting: these all waited for a sign-in
+        () => {
+          for (const run of [...waiting]) run();
+        },
+        () => {
+          if (signedIn === attempt) signedIn = null; // allow a retry on the next call
+        },
+      );
     }
     return signedIn;
   };
@@ -83,8 +91,19 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     const retry = () => {
       if (!active) return;
       quietly(onFailure);
-      timer = setTimeout(attempt, delay);
+      waiting.add(wake);
+      timer = setTimeout(() => {
+        waiting.delete(wake);
+        attempt();
+      }, delay);
       delay = Math.min(delay * 2, MAX_RETRY_MS);
+    };
+    // Another call has signed in: no need to sit out the delay
+    const wake = () => {
+      clearTimeout(timer);
+      waiting.delete(wake);
+      delay = RETRY_MS;
+      attempt();
     };
     const recovered = () => {
       delay = RETRY_MS;
@@ -104,6 +123,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
       if (!active) return; // a second call must not undo what a newer one set up
       active = false;
       clearTimeout(timer);
+      waiting.delete(wake);
       quietly(stop);
     };
   }
