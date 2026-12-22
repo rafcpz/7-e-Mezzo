@@ -1,21 +1,12 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { GameState } from '../types';
-import { formatAmountInput, formatEuro, parseAmount, toCurrency } from '../balances';
+import { formatEuro, toCurrency } from '../balances';
 import { canChangeSeats, giroLimitReached, isAllInAllowed, seatedPlayers } from '../gameState';
 import { haptic } from '../haptics';
-import { coinImage, noteImage, paintCoins } from '../tavolo/coinArt';
-import { addToBet, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
-
-// Coins from 5c to 2 €, then the 5 € and 10 € banknotes. 5c and 10c stay locked
-// until the bet reaches the minimum (the ante): you can then refine it to 25c, 30c...
-const BET_COINS = [5, 10, 20, 50, 100, 200] as const;
-const BET_NOTES = [500, 1000] as const;
-const SMALL_COINS: readonly number[] = [5, 10];
+import { betValue, isAtLeastMinimum, minimumBet } from '../tavolo/bet';
+import { BetPad } from './BetPad';
 
 const chip = 'shrink-0 min-h-[44px] rounded-full px-3 py-2 text-sm font-semibold bg-porcelain text-ink aria-pressed:bg-gold';
-// Tighter on 360px phones, where the four would not fit on one row
-const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
 
 interface Props {
   game: GameState;
@@ -34,8 +25,8 @@ interface Props {
 }
 
 export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, locked = false, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
-  const [showField, setShowField] = useState(false);
-  const [faces, setFaces] = useState<Record<number, string>>({});
+  // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
+  const betField = useState(false);
   const tap = (ms: number) => haptic(ms, sound);
 
   // The names sit on one row that scrolls sideways: keep the selected one in view. Only the row
@@ -58,19 +49,6 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
     observer.observe(row);
     return () => observer.disconnect();
   }, [challengerId, game.roundActive, game.playersPlayedThisRound]);
-
-  // The coin faces are painted once the fonts are in
-  useEffect(() => {
-    let alive = true;
-    paintCoins().then(() => {
-      if (!alive) return;
-      const next: Record<number, string> = {};
-      for (const d of BET_COINS) next[d] = coinImage(d, 104);
-      for (const d of BET_NOTES) next[d] = noteImage(d, 148);
-      setFaces(next);
-    });
-    return () => { alive = false; };
-  }, []);
 
   if (!game.roundActive) {
     return (
@@ -99,19 +77,13 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
     p => p.id !== game.currentDealerId && !game.playersPlayedThisRound.includes(p.id),
   );
   const hasError = !!error;
-  const amount = parseAmount(bet);
-  const current = Number.isNaN(amount) ? 0 : amount;
-  const allInDisabled = !isAllInAllowed(game);
+  const current = betValue(bet);
   const limitReached = giroLimitReached(game);
-  const tooLittle = game.pot < game.ante;
-  const pieceOfPot = Math.max(0, toCurrency(game.pot - game.ante));
   const minBet = minimumBet(game.ante, game.pot);
   const smallUnlocked = isAtLeastMinimum(current, game.ante, game.pot);
-  const canAdd = (euros: number) => !hasError && toCurrency(current + euros) <= game.pot + 0.001;
   // A challenger who already played in this giro can't play again, and the bet must reach the minimum
   const alreadyPlayed = !!challengerId && game.playersPlayedThisRound.includes(challengerId);
   const canPlayHand = !!challengerId && !alreadyPlayed && current > 0 && smallUnlocked && !hasError;
-  const pieces = current > 0 && Number.isFinite(current) ? piecesFor(current * 100).map(pieceLabel).join(' + ') : '';
   // In the proposal notice a long name is cut short, never the amount that follows it
   const nameEnd = proposal ? proposal.lastIndexOf(' propone ') : -1;
   // The stake shown on the outcome buttons, when the bet is a valid amount
@@ -144,95 +116,22 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         </div>
       </div>
 
-      <div>
-        <div className="flex justify-between items-baseline gap-2 text-sm text-felt-text mb-1">
-          {proposal ? (
-            <span role="status" data-testid="proposal-notice" className="min-w-0 flex font-semibold text-gold">
-              <span className="truncate">{proposal.slice(0, nameEnd)}</span>
-              <span className="shrink-0 whitespace-pre">{proposal.slice(nameEnd)}</span>
-            </span>
-          ) : (
-            <span className="min-w-0 truncate">
-              Puntata
-              {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
-            </span>
-          )}
-          <button
-            onClick={() => onBet('')}
-            aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
-            className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
-          >
-            {formatEuro(current)}
-          </button>
-        </div>
-        <span aria-live="polite" aria-atomic="true" className="sr-only">Puntata {formatEuro(current)}</span>
-        <div className="flex gap-1.5 items-center flex-wrap">
-          {BET_COINS.map(d => {
-            const locked = SMALL_COINS.includes(d) && !smallUnlocked;
-            return (
-              <button
-                key={d}
-                aria-label={`Aggiungi ${formatEuro(d / 100)}`}
-                title={locked ? `Si sblocca dalla puntata minima di ${formatEuro(minBet)}` : undefined}
-                disabled={locked || !canAdd(d / 100)}
-                onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
-                className="w-[44px] h-[44px] shrink-0 rounded-full grid place-items-center disabled:opacity-35"
-              >
-                {faces[d] && <img alt="" src={faces[d]} width={44} height={44} className="drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
-              </button>
-            );
-          })}
-          {BET_NOTES.map(d => (
-            <button
-              key={d}
-              aria-label={`Aggiungi ${formatEuro(d / 100)}`}
-              disabled={!canAdd(d / 100)}
-              onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
-              className="h-[44px] shrink-0 grid place-items-center disabled:opacity-35"
-            >
-              {faces[d] && <img alt="" src={faces[d]} className="h-[32px] w-auto drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-1.5 flex-wrap mt-1.5">
-          <button className={quick} disabled={tooLittle || hasError} onClick={() => { tap(6); onBet(formatAmountInput(game.ante)); }}>
-            Imposta
-          </button>
-          <button className={quick} disabled={pieceOfPot <= 0 || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
-            Banco − imposta
-          </button>
-          <button
-            className={quick}
-            disabled={allInDisabled || hasError}
-            title={allInDisabled ? 'Non disponibile al primo giro del mazziere' : 'Punta tutto il piatto'}
-            onClick={() => { tap(6); onBet(formatAmountInput(game.pot)); }}
-          >
-            Tutto
-          </button>
-          <button className={quick} aria-expanded={showField} onClick={() => setShowField(s => !s)}>
-            Altro
-          </button>
-        </div>
-        {tooLittle && !hasError && (
-          <p className="text-xs text-felt-text mt-1">Il piatto è meno dell'imposta: si può puntare solo il piatto.</p>
-        )}
-        {showField && (
-          <input
-            type="text"
-            inputMode="decimal"
-            value={bet}
-            onChange={e => onBet(e.target.value)}
-            placeholder="0,00"
-            aria-label="Puntata in euro"
-            className={`mt-1.5 w-full min-h-[44px] rounded-xl bg-black/30 px-3 text-lg text-white tabular-nums outline-none ${hasError ? 'ring-2 ring-loss' : 'focus:ring-2 focus:ring-gold'}`}
-          />
-        )}
-        {error && (
-          <p role="alert" className="text-loss text-sm mt-1 font-medium flex items-center gap-1">
-            <AlertTriangle size={14} /> {error}
-          </p>
-        )}
-      </div>
+      <BetPad
+        bet={bet}
+        onBet={onBet}
+        error={error}
+        ante={game.ante}
+        pot={game.pot}
+        allInDisabled={!isAllInAllowed(game)}
+        sound={sound}
+        field={betField}
+        label={proposal ? (
+          <span role="status" data-testid="proposal-notice" className="min-w-0 flex font-semibold text-gold">
+            <span className="truncate">{proposal.slice(0, nameEnd)}</span>
+            <span className="shrink-0 whitespace-pre">{proposal.slice(nameEnd)}</span>
+          </span>
+        ) : undefined}
+      />
 
       {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
       {playHint && !limitReached && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}

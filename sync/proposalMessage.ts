@@ -1,0 +1,62 @@
+// What the phone that proposed a bet shows about it. Pure: it reads the snapshot and the proposal as
+// the channel reports it; the dealer's side of the story is in proposalDesk.ts.
+import { formatEuro } from '../balances';
+import type { Proposal } from './proposal';
+import type { ViewSnapshot } from './snapshot';
+
+/** The last proposal this page sent. */
+export interface SentProposal {
+  seq: number;
+  playerId: string;
+  amountCents: number;
+  turn: string; // viewerTurn when it was sent; emptied for good once that turn has passed
+  sentAt: number; // this phone's clock
+}
+
+export const SILENT_AFTER_MS = 8000;
+export const REJECTED_SHOWN_MS = 10000;
+
+export interface ProposalMessage {
+  kind: 'waiting' | 'silent' | 'accepted' | 'rejected' | 'failed';
+  text: string;
+}
+
+/**
+ * The turn as a viewer sees it: a hand, an undo or another challenger changes it. It is not unique
+ * over time (undoing a move brings the earlier one back), so compare one snapshot with the next.
+ */
+export const viewerTurn = (s: ViewSnapshot): string =>
+  JSON.stringify([s.roundActive, s.dealerId, s.challengerId, s.recent[0]?.id ?? null, s.pot]);
+
+/** Whether this player is the one up against the dealer right now. */
+export function isMyTurn(s: ViewSnapshot, playerId: string): boolean {
+  const me = s.players.find((p) => p.id === playerId);
+  return !!me && s.roundActive && s.challengerId === me.id && !me.played && !me.away && !me.isDealer;
+}
+
+export function proposalMessage(a: {
+  sent: SentProposal | null;
+  own: Proposal | null; // the channel's copy; it may still be an earlier one
+  resultAt: number | null; // when its result arrived, on this phone's clock
+  failed: boolean; // the write was refused
+  myTurn: boolean;
+  turn: string;
+  now: number;
+}): ProposalMessage | null {
+  const { sent, own, resultAt, failed, myTurn, turn, now } = a;
+  if (!sent) return null;
+  if (failed) return { kind: 'failed', text: 'Proposta non inviata: dillo a voce al banco.' };
+  const amount = formatEuro(sent.amountCents / 100);
+  const result = own?.seq === sent.seq ? own.result : undefined;
+  if (result === 'rejected') {
+    if (resultAt !== null && now - resultAt >= REJECTED_SHOWN_MS) return null;
+    const why = myTurn ? 'riprova' : 'non è il tuo turno';
+    return { kind: 'rejected', text: `Proposta di ${amount} rifiutata: ${why}.` };
+  }
+  // Waiting or accepted only mean something while the turn they were sent in lasts
+  if (turn !== sent.turn) return null;
+  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha la tua puntata di ${amount}.` };
+  return now - sent.sentAt >= SILENT_AFTER_MS
+    ? { kind: 'silent', text: 'Il banco non risponde: dillo a voce.' }
+    : { kind: 'waiting', text: `Inviata ${amount}: aspetto il banco…` };
+}

@@ -4,13 +4,14 @@ import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
 import { nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
-import { computeBalances, formatAmountInput, formatEuro, isApproximatelyZero, parseAmount, validateAmount } from '../balances';
+import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../balances';
 import { computeStats } from '../stats';
 import { useSettings } from '../settings';
 import { haptic } from '../haptics';
 import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
+import { betError } from '../tavolo/bet';
 import { PlayerStrip, revealCard, celebrateCard } from './PlayerStrip';
 import { HandControls } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
@@ -159,18 +160,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // Validate bet amount
   const handleBetChange = (val: string) => {
     setBetAmount(val);
-    const invalid = validateAmount(val);
-    if (invalid) {
-      setErrorMsg(invalid);
-      return;
-    }
-    const amount = parseAmount(val);
-    // Allow slight tolerance for "All In" typing
-    if (!isNaN(amount) && amount > gameState.pot && !isApproximatelyZero(amount - gameState.pot)) {
-      setErrorMsg('La puntata non può superare il piatto!');
-    } else {
-      setErrorMsg(null);
-    }
+    setErrorMsg(betError(val, gameState.pot));
   };
 
   const chooseChallenger = (id: string) => {
