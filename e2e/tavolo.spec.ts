@@ -41,10 +41,13 @@ for (const [width, height] of [[360, 590], [390, 780]]) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await start(page, '2d', '0,20');
-    const shape = () => page.evaluate(() => ['.flat-table > div', '[style*="aspect-ratio"]'].map(s => {
+    const shape = async () => {
+      await page.waitForTimeout(150); // the table follows a change of room one frame later
+      return page.evaluate(() => ['.flat-table > div', '[style*="aspect-ratio"]'].map(s => {
       const { left, top, width, height } = document.querySelector(s)!.getBoundingClientRect();
-      return { left, top, width, height };
-    }));
+      return { left, top: top + scrollY, width, height };
+      }));
+    };
     await page.getByRole('button', { name: 'Va bene così' }).click(); // the reduced-motion notice takes room
     const first = await shape();
     const [table, plate] = first;
@@ -58,6 +61,20 @@ for (const [width, height] of [[360, 590], [390, 780]]) {
     await page.getByRole('button', { name: /Chiudi banco/ }).click();
     await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
     expect(await shape()).toEqual(first);
+    // The last giri of the dealer, with the big «Chiudi banco»
+    await collect(page);
+    for (let giro = 0; giro < 3; giro++) {
+      await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+      await page.getByRole('button', { name: /Vince il banco/ }).click();
+    }
+    await expect(page.getByRole('button', { name: /giro finito/ })).toBeVisible();
+    expect(await shape()).toEqual(first);
+    // The typed field stays open from one bank to the next: its room is kept too
+    await page.getByRole('button', { name: 'Altro' }).click();
+    const typing = await shape();
+    await page.getByRole('button', { name: /Chiudi banco/ }).click();
+    await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
+    expect(await shape()).toEqual(typing);
   });
 }
 
@@ -100,7 +117,7 @@ test('a lost device brings the 2D table back, is tried once more, then left alon
     const ask = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (...a) { const d = await ask.apply(this, a); devices.push(d); return d; };
   });
-  const lose = () => page.evaluate(() => { (window as unknown as { devices: GPUDevice[] }).devices.at(-1)!.destroy(); });
+  const lose = () => page.evaluate(() => { (window as unknown as { devices: GPUDevice[] }).devices.pop()!.destroy(); });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page, 'prova');
   await expect(root(page)).toHaveAttribute('data-light', 'alogena', { timeout: 40_000 });
@@ -120,4 +137,35 @@ test('a lost device brings the 2D table back, is tried once more, then left alon
   })).toBe(true);
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(page.getByText('Luce del tavolo')).toHaveCount(0);
+});
+
+test('an error while drawing brings the 2D table back, and the game goes on', async ({ page }) => {
+  test.setTimeout(90_000);
+  await start(page, 'prova');
+  await expect(root(page)).toHaveAttribute('data-light', 'alogena', { timeout: 40_000 });
+  await page.evaluate(() => { GPUQueue.prototype.submit = () => { throw new Error('test'); }; });
+  await collect(page);
+  await expect(root(page)).not.toHaveAttribute('data-light', /./, { timeout: 5_000 });
+  await expect(pot(page)).toHaveText('7,00 €');
+  await expect(surface(page)).toHaveCount(0, { timeout: 30_000 });
+  // The coins still fly and land: the next move is drawn too
+  await page.getByRole('button', { name: 'Annulla' }).click();
+  await expect(pot(page)).toHaveText('0,00 €');
+});
+
+test('coming back to the page draws the table again', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, 'prova');
+  await expect(root(page)).toHaveAttribute('data-light', 'alogena', { timeout: 40_000 });
+  await still(page);
+  await page.waitForTimeout(800); // after the change of drawing
+  await still(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { sent: number }, submit = GPUQueue.prototype.submit;
+    w.sent = 0;
+    GPUQueue.prototype.submit = function (...a) { w.sent++; return submit.apply(this, a); };
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sent: number }).sent)).toBeGreaterThan(0);
 });

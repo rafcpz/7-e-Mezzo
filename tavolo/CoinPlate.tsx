@@ -88,7 +88,11 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
       const dt = Math.min(.033, last ? (t - last) / 1000 : 1 / 60); last = t;
       for (let i = 0; i < 2; i++) world.step(dt / 2, i => audio.play(i));
       const P = geom(); drawn.cx = P.cx; drawn.cy = P.cy; drawn.R = P.R;
-      const final = gpu ? gpu.frame(world, dt, { cx: P.cx, cy: P.cy, r: P.R, ...sceneRef.current }) : true;
+      let final = true;
+      if (gpu) {
+        // An error here must not stop the loop, or the coins and whoever waits for them would hang
+        try { final = gpu.frame(world, dt, { cx: P.cx, cy: P.cy, r: P.R, ...sceneRef.current }); } catch { giveUp(); }
+      }
       if (flat) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight);
         rest.length = 0; flying.length = 0;
@@ -127,6 +131,7 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
       flat = true; canvas.style.opacity = '1';
       applyResize();
     };
+    const giveUp = () => { showFlat(); onGraphicsRef.current?.(false); };
     const startGpu = async () => {
       const mode = graphicsMode();
       if (mode === '2d' || !navigator.gpu) return;
@@ -139,8 +144,7 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
         const made = await createRenderer(behind, () => {
           if (!alive) return;
           losses++;
-          showFlat();
-          onGraphicsRef.current?.(false);
+          giveUp();
           if (graphicsPlan(losses) === 'retry') void whenVisible().then(() => { if (alive) return startGpu(); });
         }, mode === 'prova' ? { scale: .25, stillFrames: 4 } : undefined);
         if (!alive) { made.destroy(); behind.remove(); return; }
@@ -153,7 +157,8 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
         onGraphicsRef.current?.(true);
         fade = window.setTimeout(() => { flat = false; applyResize(); }, FADE_MS);
       } catch {
-        behind.remove(); // this device cannot: the 2D drawing stays
+        // This device cannot: the 2D drawing stays
+        if (alive && surface === behind) giveUp(); else behind.remove();
       }
     };
     void startGpu();
@@ -168,11 +173,14 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
       const P = geom();
       if (P.cx !== drawn.cx || P.cy !== drawn.cy || P.R !== drawn.R) loop.wake();
     };
+    // Some phones drop the picture of a page left in the background
+    const onVisible = () => { if (document.visibilityState === 'visible') loop.wake(); };
+    document.addEventListener('visibilitychange', onVisible);
     addEventListener('resize', requestResize); addEventListener('scroll', onScroll, { passive: true, capture: true });
     for (const type of unlockEvents) document.addEventListener(type, unlock, { passive: true });
     return () => {
       alive = false; clearTimeout(fade); gpu?.destroy(); surface?.remove(); cancelAnimationFrame(raf); cancelAnimationFrame(resizeRaf);
-      ro.disconnect(); removeEventListener('resize', requestResize); removeEventListener('scroll', onScroll, { capture: true });
+      ro.disconnect(); document.removeEventListener('visibilitychange', onVisible); removeEventListener('resize', requestResize); removeEventListener('scroll', onScroll, { capture: true });
       for (const type of unlockEvents) document.removeEventListener(type, unlock);
       audio.close();
     };

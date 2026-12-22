@@ -43,7 +43,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
   if (!game.roundActive) {
     return (
-      <div className="hand-controls mt-auto flex flex-col justify-center">
+      <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
         <button
           onClick={() => { tap(10); onCollect(); }}
           className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
@@ -120,7 +120,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   );
 
   return (
-    <div className="hand-controls mt-auto flex flex-col justify-center">
+    <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
       <BetPad
         bet={bet}
         onBet={onBet}

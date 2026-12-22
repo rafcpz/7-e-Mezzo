@@ -8,7 +8,7 @@ Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Play
 - `npm run dev` — Vite dev server.
 - `npm test` — Vitest unit run (`*.test.ts` files sit next to the code they test; `e2e/` is excluded in `vitest.config.ts`).
 - `npx vitest run balances.test.ts -t "<test name>"` — run one unit test.
-- `npm run test:e2e` — Playwright browser tests in `e2e/` (own Vite server on port 5180; needs `npx playwright install chromium` once, or `PLAYWRIGHT_CHANNEL=chrome`).
+- `npm run test:e2e` — Playwright browser tests in `e2e/` (own Vite server on port 5180; needs `npx playwright install chromium` once, or `PLAYWRIGHT_CHANNEL=chrome`, or `PLAYWRIGHT_CHROMIUM_PATH`: a headless shell for all but `e2e/tavolo.spec.ts`, which needs the full Chromium).
 - `npm run build` — `tsc` type-check (noEmit, also checks tests) then `vite build` into `dist/`. There is no linter; this is the verification step.
 
 ## Rules and money (easy to break)
@@ -23,7 +23,7 @@ Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Play
 - Every money-moving log entry needs `movements`. User-typed amounts (ante, bets) must pass `validateAmount` (no negatives, max 2 decimals) and accept both comma and dot; display uses Italian format and U+2212 minus.
 - Logs are newest-first prepended, never edited or removed. Undo snapshots (`HistoryEntry`) omit `logs` and restore them by `logCount`; each user move records exactly one history entry after validation guards and before mutating state. `undo()` restores state and returns a message.
 - `storage.ts` (key `7-e-mezzo:partita`, versioned `SavedGame` v1) and `settings.ts` (key `7-e-mezzo:impostazioni`) validate their own data and must never throw (private mode / corrupted data). "Esci" clears the saved game.
-- `tavolo/` is purely visual: coin and banknote physics, painting, sound, and `plateDirector.ts` turning log `movements` into piece flights. Rules/balances/log/undo/save must never read animation state or wait for animations. Undo/load only sync the plate. No ancestor of `CoinPlate` may create a stacking context (its pot-total child at z-6 sits above the z-5 canvas, on the plate's bottom rim so it never covers pieces).
+- `tavolo/` is purely visual: coin and banknote physics, painting, sound, and `plateDirector.ts` turning log `movements` into piece flights. Rules/balances/log/undo/save must never read animation state or wait for animations. Undo/load only sync the plate. No ancestor of `CoinPlate` may create a stacking context (its pot-total child at z-6 sits above the z-5 canvas, on the plate's bottom rim so it never covers pieces). `tavolo/gpu/` is the WebGPU drawing of the whole table (shaders in `shaders.js`), loaded only where the device can; the 2D drawing stays as the start and the fallback. Never show the lights' Kelvin values to the user. The table keeps one shape in every phase: `.hand-controls` reserves the keys' height (`--keys` in `index.css`).
 
 ## Tailwind / deploy
 
