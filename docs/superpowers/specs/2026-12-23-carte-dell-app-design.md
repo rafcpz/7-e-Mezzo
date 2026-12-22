@@ -1,7 +1,7 @@
 # Giocare con le carte dell'app
 
-Stato: da approvare (23 dicembre 2026). Regole, strada, skin e posizione delle carte sono già scelte con l'utente sulle
-bozze (`.superpowers/brainstorm/939-1797980906/content/`, fuori da git: `skin-carte.html`, `schermate.html`). Le bozze
+Stato: approvato dall'utente (23 dicembre 2026). Regole, strada, skin e posizione delle carte sono già scelte con l'utente sulle
+bozze (`2026-12-23-carte-bozze/`: `skin-carte.html`, `schermate.html`). Le bozze
 sono il riferimento per l'aspetto; il loro codice si riscrive.
 
 ## Perché
