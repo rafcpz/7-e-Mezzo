@@ -4,9 +4,10 @@ import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
 import { nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
-import { computeBalances, formatEuro, isApproximatelyZero, parseAmount, validateAmount } from '../balances';
+import { computeBalances, formatAmountInput, formatEuro, isApproximatelyZero, parseAmount, validateAmount } from '../balances';
 import { computeStats } from '../stats';
 import { useSettings } from '../settings';
+import { haptic } from '../haptics';
 import CoinPlate, { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
@@ -19,11 +20,17 @@ import { SharePanelBoundary } from './SharePanelBoundary';
 // Only the dealer who opens the share panel downloads it
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 import { useSharing } from '../sync/useSharing';
+import { turnKey } from '../sync/proposal';
+import type { AcceptedBet } from '../sync/proposalDesk';
+import { viewersText } from '../sync/viewersText';
 
 interface ActiveGameProps {
   initialGame: SavedGame;
   onExit: () => void;
 }
+
+// After a proposal changes the amount by itself, no hand can be played for this long
+const OUTCOME_LOCK_MS = 700;
 
 // Who should play next in this giro (none when no round is active)
 const proposeChallenger = (state: GameState) =>
@@ -63,9 +70,39 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  const sharing = useSharing(gameState, selectedChallengerId);
+  // The proposal that filled the bet field, for as long as its turn lasts
+  const [proposed, setProposed] = useState<AcceptedBet | null>(null);
+  // Each proposal that changes the amount takes the next number, and the outcome buttons wait until the
+  // newest one is released. Numbers only grow, so a late timer can't free the buttons of a newer one.
+  const [lock, setLock] = useState(0);
+  const [released, setReleased] = useState(0);
+  const locked = lock > released;
+
+  // The proposals are judged between renders, against the challenger on screen
+  const challengerRef = useRef(selectedChallengerId);
+  challengerRef.current = selectedChallengerId;
+  const sharing = useSharing(gameState, selectedChallengerId, {
+    current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
+    // A proposal only fills the bet field: the hand is played by the dealer
+    onAccepted: accepted => {
+      if (Math.round(parseAmount(betAmount) * 100) !== accepted.amountCents) setLock(n => n + 1);
+      setBetAmount(formatAmountInput(accepted.amountCents / 100));
+      setErrorMsg(null);
+      setProposed(accepted);
+      haptic(20, settings.sound);
+    },
+  });
+  // Dropped, not just hidden, at the first change of turn: an undo brings the same turn key back, and
+  // the old notice must not come back with it
+  if (proposed && proposed.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
 
   useWakeLock(true);
+
+  useEffect(() => {
+    if (!lock) return;
+    const t = setTimeout(() => setReleased(lock), OUTCOME_LOCK_MS);
+    return () => clearTimeout(t);
+  }, [lock]);
 
   // The plate and the players' cards, for the coin flights
   const plateRef = useRef<CoinPlateHandle>(null);
@@ -134,6 +171,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     } else {
       setErrorMsg(null);
     }
+  };
+
+  const chooseChallenger = (id: string) => {
+    // An amount proposed by one player doesn't stay in the field for another
+    if (proposed && id !== selectedChallengerId && Math.round(parseAmount(betAmount) * 100) === proposed.amountCents) {
+      setBetAmount('');
+      setErrorMsg(null);
+    }
+    setSelectedChallengerId(id);
   };
 
   const startRound = () => {
@@ -210,6 +256,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                     onClick={() => { setShowShare(true); setShowMenu(false); }}
                   >
                     Condividi partita{sharing.status === 'live' && <span className="text-felt-faint"> · in diretta</span>}
+                    {!!sharing.viewers && <span className="block text-xs text-felt-faint">{viewersText(sharing.viewers)}</span>}
                   </button>
                 )}
                 <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Animazioni</div>
@@ -295,8 +342,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           challengerId={selectedChallengerId}
           bet={betAmount}
           error={errorMsg}
+          proposal={proposed && `${proposed.name} propone ${formatEuro(proposed.amountCents / 100)}`}
+          locked={locked}
           sound={settings.sound}
-          onChallenger={setSelectedChallengerId}
+          onChallenger={chooseChallenger}
           onBet={handleBetChange}
           onCollect={startRound}
           onPlay={handleTransaction}
@@ -326,6 +375,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             <SharePanel
               roomId={sharing.roomId}
               status={sharing.status}
+              viewers={sharing.viewers}
               onStart={() => { void sharing.start(); }}
               onStop={() => { void sharing.stop(); }}
               onClose={() => setShowShare(false)}

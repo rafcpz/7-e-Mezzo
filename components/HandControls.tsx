@@ -22,6 +22,8 @@ interface Props {
   challengerId: string;
   bet: string;
   error: string | null;
+  proposal?: string | null;   // "<Nome> propone 0,50 €": takes the place of the bet's label
+  locked?: boolean;           // the amount has just changed by itself: no hand can be played yet
   sound: boolean;             // haptic feedback follows the sound setting
   onChallenger: (id: string) => void;
   onBet: (value: string) => void;
@@ -31,7 +33,7 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, locked = false, sound, onChallenger, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   const [showField, setShowField] = useState(false);
   const [faces, setFaces] = useState<Record<number, string>>({});
   const tap = (ms: number) => haptic(ms, sound);
@@ -110,6 +112,8 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const alreadyPlayed = !!challengerId && game.playersPlayedThisRound.includes(challengerId);
   const canPlayHand = !!challengerId && !alreadyPlayed && current > 0 && smallUnlocked && !hasError;
   const pieces = current > 0 && Number.isFinite(current) ? piecesFor(current * 100).map(pieceLabel).join(' + ') : '';
+  // In the proposal notice a long name is cut short, never the amount that follows it
+  const nameEnd = proposal ? proposal.lastIndexOf(' propone ') : -1;
   // The stake shown on the outcome buttons, when the bet is a valid amount
   const stake = current > 0 && !hasError ? formatEuro(current) : '';
   const playHint = canPlayHand || hasError
@@ -141,15 +145,22 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       </div>
 
       <div>
-        <div className="flex justify-between items-baseline text-sm text-felt-text mb-1">
-          <span className="min-w-0 truncate">
-            Puntata
-            {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
-          </span>
+        <div className="flex justify-between items-baseline gap-2 text-sm text-felt-text mb-1">
+          {proposal ? (
+            <span role="status" data-testid="proposal-notice" className="min-w-0 flex font-semibold text-gold">
+              <span className="truncate">{proposal.slice(0, nameEnd)}</span>
+              <span className="shrink-0 whitespace-pre">{proposal.slice(nameEnd)}</span>
+            </span>
+          ) : (
+            <span className="min-w-0 truncate">
+              Puntata
+              {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
+            </span>
+          )}
           <button
             onClick={() => onBet('')}
             aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
-            className="font-display text-[22px] font-bold text-white tabular-nums"
+            className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
           >
             {formatEuro(current)}
           </button>
@@ -228,7 +239,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       <div className="grid grid-cols-2 gap-2.5">
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
-          disabled={!canPlayHand}
+          disabled={!canPlayHand || locked}
           className="outcome-btn rounded-2xl bg-porcelain text-ink font-bold text-[17px] leading-tight flex flex-col items-center justify-center disabled:opacity-40"
         >
           Vince il banco
@@ -236,7 +247,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         </button>
         <button
           onClick={() => { tap(14); onPlay('player'); }}
-          disabled={!canPlayHand}
+          disabled={!canPlayHand || locked}
           className="outcome-btn rounded-2xl bg-felt-dark text-white font-bold text-[17px] leading-tight flex flex-col items-center justify-center shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40"
         >
           <span className="truncate max-w-full px-1">Vince {challenger ? challenger.name : 'lo sfidante'}</span>
@@ -246,7 +257,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
       <button
         onClick={() => { tap(6); onCloseBank(); }}
-        disabled={hasError}
+        disabled={hasError || locked}
         className={limitReached
           ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold leading-tight flex flex-col items-center justify-center disabled:opacity-50'
           : 'self-center text-sm font-medium text-felt-text underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
