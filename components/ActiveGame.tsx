@@ -19,6 +19,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
 import { ExitSummary } from './ExitSummary';
 import { SharePanelBoundary } from './SharePanelBoundary';
+import { WhoAmI } from './WhoAmI';
 // Only the dealer who opens the share panel downloads it
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 import { useSharing } from '../sync/useSharing';
@@ -27,6 +28,8 @@ import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
 import type { AcceptedBet } from '../sync/proposalDesk';
 import { viewersText } from '../sync/viewersText';
 import type { ViewBetChange } from '../sync/snapshot';
+import { loadMe, saveMe } from '../sync/room';
+import { useChimeUnlock, useTurnChime } from '../sync/useTurnChime';
 
 interface ActiveGameProps {
   initialGame: SavedGame;
@@ -96,6 +99,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showWho, setShowWho] = useState(false);
+  // The player this phone belongs to, if it is not only the table
+  const [meId, setMeId] = useState(() => loadMe());
+  const chooseMe = (id: string | null) => {
+    saveMe(id);
+    setMeId(id);
+  };
   // The accepted proposal, for as long as its turn lasts
   const [proposed, setProposed, proposedRef] = useLiveState<Proposed | null>(null);
   // Each proposal that changes the amount takes the next number, and the outcome buttons wait until the
@@ -111,6 +121,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
   // The proposals are judged between renders, against the challenger last chosen
   const sharing = useSharing(gameState, selectedChallengerId, {
+    betChange: proposed?.change ?? null,
+    own: meId,
+    onTurnedAway: id => {
+      chooseMe(null);
+      setToast(`${store.getState().state.players.find(p => p.id === id)?.name} è già su un altro telefono.`);
+    },
+    table: {
     current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
     // A proposal only fills the bet field (or offers to): the hand is played by the dealer
     onAccepted: bet => {
@@ -128,7 +145,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       setProposed({ bet, filled, mode, before: current?.before ?? '', change });
       haptic(20, settings.sound);
     },
-  }, proposed?.change ?? null);
+    },
+  });
   // "Usa": the dealer's own tap, so nothing is locked. It writes the amount that was on screen.
   const takeProposed = (shown: AcceptedBet) => {
     const latest = proposedRef.current;
@@ -158,6 +176,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   if (proposed && proposed.bet.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
 
   useWakeLock(true);
+
+  const me = seatedPlayers(gameState.players).find(p => p.id === meId) ?? null;
+  const mine = !!me && gameState.roundActive && selectedChallengerId === me.id;
+  useChimeUnlock(settings.sound);
+  useTurnChime(mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
 
   useEffect(() => {
     if (!lock) return;
@@ -302,6 +325,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 >
                   Storico
                 </button>
+                <button
+                  role="menuitem"
+                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
+                  onClick={() => { setShowWho(true); setShowMenu(false); }}
+                >
+                  {me ? <>Io sono <span className="text-gold">{me.name}</span></> : 'Io sono…'}
+                </button>
                 {sharing.available && (
                   <button
                     role="menuitem"
@@ -363,6 +393,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             players={seatedPlayers(gameState.players)}
             dealerId={gameState.currentDealerId}
             challengerId={selectedChallengerId}
+            meId={meId}
             balances={balances}
             played={gameState.playersPlayedThisRound}
             picking={gameState.roundActive}
@@ -382,6 +413,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           error={errorMsg}
           proposal={proposed && proposed.bet}
           mode={proposed?.mode}
+          mine={mine}
           onEdit={editBet}
           onEditDone={finishEdit}
           onEditCancel={cancelEdit}
@@ -426,6 +458,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             />
           </Suspense>
         </SharePanelBoundary>
+      )}
+      {showWho && (
+        <WhoAmI
+          players={seatedPlayers(gameState.players)}
+          meId={me?.id ?? null}
+          taken={sharing.taken}
+          onChoose={id => { chooseMe(id); setShowWho(false); }}
+          onClose={() => setShowWho(false)}
+        />
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (
