@@ -111,7 +111,8 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
 
   await undoBtn(page).click();
   await expect(pot(page)).toHaveText('0,40 €');
-  await expect(page.getByRole('status')).toContainText('Annullato:');
+  // the toast: the screen's other status region (the proposals') is always there, empty
+  await expect(page.getByRole('status').filter({ hasText: 'Annullato:' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'Storico' }).click();
   await expect(history).not.toContainText('perde. Paga al piatto');
