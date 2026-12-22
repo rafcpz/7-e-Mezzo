@@ -109,11 +109,12 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         )}
       </span>
       {proposal && onUseProposal && (
-        // 44px to the finger, no taller than the pill to the row
+        // 44px to the finger, no taller than the pill to the row. Above the keys below, which a
+        // disabled one's opacity would paint over it; still under the coins' canvas (z 5)
         <button
           type="button"
           onClick={() => { tap(6); onUseProposal(); }}
-          className="-my-3 -mr-2.5 ml-1 shrink-0 min-h-[44px] min-w-[44px] grid place-items-center"
+          className="relative z-[1] -my-3 -mr-2.5 ml-1 shrink-0 min-h-[44px] min-w-[44px] grid place-items-center"
         >
           <span className="rounded-full bg-ink px-2 text-xs leading-5 text-porcelain">Usa</span>
         </button>
