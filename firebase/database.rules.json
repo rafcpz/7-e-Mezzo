@@ -31,6 +31,17 @@
         }
       }
     },
+    "claims": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (!newData.exists() && !root.child('rooms').child($room).exists()))",
+        ".validate": "newData.hasChildren() && newData.getPriority() === null",
+        "$player": {
+          ".write": "auth != null && ((!data.exists() && root.child('rooms').child($room).exists()) || data.val() === auth.uid)",
+          ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && $player.length <= 64 && newData.isString() && newData.val() === auth.uid && newData.getPriority() === null"
+        }
+      }
+    },
     "viewers": {
       "$room": {
         ".read": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
