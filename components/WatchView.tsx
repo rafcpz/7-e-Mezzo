@@ -13,8 +13,9 @@ import { useWakeLock } from '../tavolo/useWakeLock';
 import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
 
-// The page of someone watching a shared game: it can only propose its own bet. It must not import the
-// game store, the coin sounds or the coin plate: it draws the snapshot it receives.
+// The page of someone watching a shared game: it can only propose its own bet. One player is on one
+// phone at a time. It must not import the game store, the coin sounds or the coin plate: it draws the
+// snapshot it receives.
 
 const noop = () => {};
 const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -30,6 +31,8 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   const watch = useWatch(roomId);
   const [identity, setIdentity] = useState<string | null>(() => loadIdentity(roomId));
   const [choosing, setChoosing] = useState(false);
+  // The player this phone was turned away from: said on "Chi sei?" while another phone has it
+  const [turnedAwayFrom, setTurnedAwayFrom] = useState<string | null>(null);
   const [sound, setSound] = useState(() => loadTurnSound());
   useWakeLock(true);
 
@@ -47,8 +50,13 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   };
 
   const snapshot = watch.snapshot;
+  const me = snapshot?.players.find(p => p.id === identity) ?? null;
   // The phone takes part (it is counted, and may propose) also while "Chi sei?" is up, and offline
-  const link = useViewerLink(roomId, snapshot !== null && watch.phase !== 'ended');
+  const link = useViewerLink(roomId, snapshot !== null && watch.phase !== 'ended', me?.id ?? null, playerId => {
+    setTurnedAwayFrom(playerId);
+    setIdentity(null);
+    setChoosing(false);
+  });
   if (!snapshot) {
     if (watch.phase === 'ended') return <Message>La partita non esiste o è finita.</Message>;
     if (watch.phase === 'invalid') return <Message>Questo link non è valido.</Message>;
@@ -56,29 +64,40 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     return <Message>Mi collego…</Message>;
   }
 
-  const me = snapshot.players.find(p => p.id === identity) ?? null;
   if (!me || choosing) {
+    const lost = snapshot.players.find(p => p.id === turnedAwayFrom && link.taken.includes(p.id));
     return (
       <main className="min-h-screen px-4 py-8 font-sans text-felt-text max-w-md mx-auto">
         <h1 className="font-display text-3xl text-white mb-1">Chi sei?</h1>
         <p className="mb-4 text-sm text-felt-text">Chi tiene il banco vede quanti telefoni sono collegati.</p>
+        {lost && (
+          <p role="alert" className="mb-3 rounded-xl bg-black/30 px-3 py-2 text-sm font-semibold text-white">
+            {lost.name} è già su un altro telefono.
+          </p>
+        )}
         <ul className="flex flex-col gap-2">
-          {snapshot.players.map(p => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)] cursor-pointer"
-                onClick={() => {
-                  saveIdentity(roomId, p.id);
-                  setIdentity(p.id);
-                  setChoosing(false);
-                }}
-              >
-                {p.name}
-                {p.away && <span className="ml-2 font-sans text-sm text-felt-muted">uscito</span>}
-              </button>
-            </li>
-          ))}
+          {snapshot.players.map(p => {
+            const held = link.taken.includes(p.id);
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  disabled={held}
+                  className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)] cursor-pointer disabled:cursor-default disabled:bg-black/10 disabled:text-felt-muted"
+                  onClick={() => {
+                    saveIdentity(roomId, p.id);
+                    setIdentity(p.id);
+                    setChoosing(false);
+                    setTurnedAwayFrom(null);
+                  }}
+                >
+                  {p.name}
+                  {p.away && <span className="ml-2 font-sans text-sm text-felt-muted">uscito</span>}
+                  {held && <span className="block font-sans text-sm">già su un altro telefono</span>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </main>
     );
