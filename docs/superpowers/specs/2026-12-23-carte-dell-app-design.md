@@ -41,8 +41,8 @@ Decise dall'utente, salvo dove è scritto *(scelta della sessione)*.
 - Sfidante e banco ricevono **una carta coperta a testa, nuove a ogni sfida**. Ognuno vede subito la propria.
 - Lo sfidante punta **dopo** aver visto la carta. Limiti di oggi: minimo `minimumBet`, massimo il piatto, «Tutto» secondo
   `isAllInAllowed`. La puntata vale subito, il banco non la conferma *(scelta della sessione)*.
-- Poi chiede carte, sempre scoperte, o sta. Oltre 7 e mezzo **sballa**: mostra la coperta e perde; il banco non gioca e
-  la sua carta non si mostra.
+- Poi chiede carte, sempre scoperte, o sta. Oltre 7 e mezzo **sballa**: mostra la coperta e perde. Il banco non
+  gioca, ma scopre anche lui la sua carta.
 - Chi fa **7 e mezzo si ferma da solo e mostra subito le carte**. Vale per lo sfidante e per il banco.
 - Se lo sfidante sta, la sua coperta resta coperta fino all'esito. Il banco scopre la sua e gioca, libero di fermarsi
   quando vuole. Se sballa, vince lo sfidante.
@@ -51,8 +51,8 @@ Decise dall'utente, salvo dove è scritto *(scelta della sessione)*.
 - **Matta: il sette di denari (settebello).** Vale da mezzo punto a 7, sempre il valore migliore per chi ce l'ha,
   scelto dall'app: il totale più alto che non supera 7 e mezzo. Da sola 7; con una figura 7 e mezzo; con un 3 fa 7;
   con un 7 fa 7 e mezzo; con 4 e ½ fa 7 e mezzo. Se neppure con mezzo punto si resta entro 7 e mezzo, si sballa.
-- **Si rimescola** prima di una mano se restano 2 carte o meno, e a metà mano se il mazzo è finito. A metà mano si
-  rimescolano gli scarti, mai le carte sul tavolo. Il mazzo continua anche quando passa il banco *(scelta della sessione)*.
+- **Si rimescola** tutto il mazzo quando passa il banco (chiuso o sbancato) e prima di una mano se restano 2 carte o
+  meno; a metà mano, se il mazzo è finito, si rimescolano gli scarti, mai le carte sul tavolo.
 - Il banco passa solo quando il piatto finisce o con «Chiudi banco». A giri finiti l'app **consiglia** e basta.
 
 ## Approcci considerati
@@ -201,7 +201,7 @@ premuto funziona anche da tastiera. Con le animazioni ridotte le carte compaiono
 ## Verifiche
 
 - **Unità:** 40 carte diverse; punteggi con e senza matta, compresi tutti gli esempi sopra; pari; sballo; 7 e mezzo
-  automatico; rimescolata a 2 carte e a metà mano senza duplicati; mosse fuori turno, doppie e in ritardo; Annulla che non
+  automatico; rimescolata al cambio del banco, a 2 carte e a metà mano, senza duplicati; mosse fuori turno, doppie e in ritardo; Annulla che non
   recupera carte; salto, anche dell'ultimo del giro, con giri e statistiche giusti; ricarica in ogni fase; salvataggi vecchi e rovinati.
 - **Riservatezza:** durante una mano intera, nessuna istantanea contiene la coperta o il mazzo; nell'emulatore un altro
   `uid` non legge la carta e non scrive mosse per un posto non suo.
