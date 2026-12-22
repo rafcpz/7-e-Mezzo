@@ -2,7 +2,13 @@
 
 Funzionalità discusse e rimandate (dicembre 2026).
 
-Nessuna idea in sospeso.
+- **Tavolo ovale con le carte sopra,** per giocare con le carte dell'app: tavolo a tutto schermo sul telefono al
+  centro (o un tablet), piatto più piccolo in mezzo, carte del banco sopra e dello sfidante sotto. Vanno rifatte le
+  posizioni dei posti da 2 a 12 giocatori e trovato un posto ai tasti; qui le carte in WebGPU avrebbero senso. La prima
+  versione le mette sotto il tavolo rotondo.
+- **Chat vocale** per chi gioca a distanza con le carte dell'app. Oggi si usa una chiamata a parte. Da valutare: audio
+  diretto tra i telefoni (WebRTC), che su alcune reti ha bisogno di un server di appoggio, consenso al microfono e
+  consumo di batteria.
 
 ## Prima di pubblicare
 

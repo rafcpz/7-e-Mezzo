@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bozze: schermate con le carte</title>
+<style>
+@font-face{font-family:"Bodoni Moda";src:url("/files/bodoni-moda-latin.woff2") format("woff2");font-weight:400 900}
+@font-face{font-family:"Figtree";src:url("/files/figtree-latin.woff2") format("woff2");font-weight:300 900}
+*{box-sizing:border-box}
+html{background:#12241a}
+body{margin:0;color:#EAF3EC;font-family:Figtree,system-ui,sans-serif;line-height:1.45}
+main{max-width:1240px;margin:auto;padding:36px 28px 80px}
+h1,h2{font-family:"Bodoni Moda",Georgia,serif;font-weight:500;color:#fff;margin:0;text-wrap:balance}
+h1{font-size:36px;line-height:1.1;margin-bottom:8px}
+h2{font-size:27px;margin:44px 0 6px}
+.lead{max-width:68ch;margin:0 0 22px;color:#CFE5D6}
+.phones{display:flex;gap:30px 22px;flex-wrap:wrap;align-items:flex-start}
+figure{margin:0;width:360px;max-width:100%}
+figcaption{margin-top:12px;color:#CFE5D6;font-size:15px}
+figcaption b{color:#fff;display:block;font-size:17px}
+.phone{width:375px;height:740px;zoom:.96;border-radius:34px;overflow:hidden;position:relative;display:flex;flex-direction:column;
+ background:radial-gradient(70% 45% at 50% 26%,rgba(255,236,190,.16),transparent 70%),radial-gradient(130% 90% at 50% 30%,transparent 35%,rgba(0,0,0,.6) 100%),url("/files/felt-grain-1x.png") 0 0/256px,#1E5B3A;
+ box-shadow:0 0 0 7px #0a0f0c,0 0 0 8px #3a463e,0 20px 40px rgba(0,0,0,.45)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:20px 22px 0}
+.top .n{font:500 21px/1.1 "Bodoni Moda",serif;color:#fff}
+.top small{display:block;font:500 13px/1.4 Figtree,sans-serif;color:#CFE5D6}
+.top div:last-child{text-align:right}
+.loss{color:#FFB4A8!important}.win{color:#9FE0B0!important}.gold{color:#E1BE62!important}
+.hand{padding:0 18px}
+.hh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.hh span:first-child{font:500 20px/1.1 "Bodoni Moda",serif;color:#fff}
+.pts{font-weight:700;font-size:15px}
+.cards{display:flex;gap:9px}
+.cards>div{flex:none}
+.cards svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)) drop-shadow(0 7px 9px rgba(0,0,0,.25))}
+.tag{font-size:12.5px;font-weight:600;color:#EAF3EC;text-align:center;margin-top:7px;line-height:1.2}
+.say{margin:0;text-align:center;font:500 25px/1.15 "Bodoni Moda",serif;color:#fff}
+.sub{margin:4px 0 0;text-align:center;font-size:15px;color:#EAF3EC}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 20px}
+.b{border-radius:16px;min-height:62px;display:grid;place-items:center;font-weight:700;font-size:20px;text-align:center;line-height:1.15}
+.b small{display:block;font-weight:500;font-size:13px}
+.light{background:#F8F8F5;color:#1A2620;box-shadow:0 4px 0 #b9bcb3}
+.dark{background:#12331F;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 4px 0 #0a1c11}
+.one{grid-template-columns:1fr}
+.grow{flex:1}
+.keys{display:block;width:355px;margin:0 auto;border-radius:16px}
+.result{margin:0 16px;border-radius:16px;background:rgba(9,33,20,.55);padding:14px;text-align:center}
+.table{display:block;width:375px;-webkit-mask:linear-gradient(#000 92%,transparent);mask:linear-gradient(#000 92%,transparent)}
+.choice{cursor:pointer;border-radius:40px}
+.choice .phone{transition:box-shadow .15s}
+.choice.selected .phone{box-shadow:0 0 0 7px #C9A445,0 20px 40px rgba(0,0,0,.45)}
+.choice:focus-visible{outline:3px solid #fff;outline-offset:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 14px}
+.panel{border-radius:16px;background:rgba(9,33,20,.5);padding:11px 11px 13px}
+.panel.on{box-shadow:inset 0 0 0 2px #C9A445}
+.panel .hh span:first-child{font-size:18px}
+.fan{display:flex}
+.fan>div{flex:none;width:58px;margin-right:-14px}
+.fan svg{display:block;width:100%;height:auto;filter:drop-shadow(-1px 2px 2px rgba(0,0,0,.35))}
+.over{position:absolute;display:flex}
+.over>div{width:46px;margin-right:-12px}
+.over svg{display:block;width:100%;height:auto;filter:drop-shadow(-1px 3px 3px rgba(0,0,0,.45))}
+</style>
+</head>
+<body>
+<main>
+<h1>Una mano con le carte dell’app</h1>
+<p class="lead">Marco tiene il banco, Anna sfida. Chi gioca da lontano vede sul suo telefono le stesse cose di chi è seduto al tavolo.</p>
+
+<h2>Il telefono di chi gioca</h2>
+<p class="lead">Lo stesso telefono, in tre momenti della mano.</p>
+<div class="phones" id="player"></div>
+
+<h2>Il telefono al centro: dove mettiamo le carte?</h2>
+<p class="lead">Tocca la versione che preferisci.</p>
+<div class="phones" id="table"></div>
+</main>
+<script src="/files/cards.js"></script>
+<script>
+const K='gioco';
+const cd=(s,v,w,tag)=>`<div style="width:${w}px">${card(K,s,v)}${tag?`<div class="tag">${tag}</div>`:''}</div>`;
+const top_=(saldo,cls,pot,extra)=>`<div class="top"><div><span class="n">Anna</span><small class="${cls}" style="font-size:16px;font-weight:700">${saldo}</small></div><div><small>Piatto</small><span class="n gold">${pot}</span>${extra?`<small>${extra}</small>`:''}</div></div>`;
+document.getElementById('player').innerHTML=`
+<figure><div class="phone">${top_('−0,20 €','loss','1,00 €')}
+  <div class="grow"></div>
+  <div style="display:flex;justify-content:center;gap:44px">
+    <div style="width:78px">${card(K,null,0)}<div class="tag">Marco, banco</div></div>
+    <div style="width:128px">${card(K,'coppe',4)}<div class="tag">La vedi solo tu</div></div>
+  </div>
+  <div class="grow"></div>
+  <p class="say" style="margin-bottom:10px">Tocca a te: quanto punti?</p>
+  <img class="keys" src="/files/tasti.png" alt="Tasti della puntata, 0,40 €">
+  <div class="btns one" style="padding-top:12px"><div class="b light">Punta 0,40 €</div></div>
+</div><figcaption><b>1. Guardi la tua carta e punti</b>I tasti sono quelli di oggi. La puntata è valida subito: il banco non deve confermarla.</figcaption></figure>
+
+<figure><div class="phone">${top_('−0,20 €','loss','1,00 €','Hai puntato 0,40 €')}
+  <div class="grow"></div>
+  <div class="hand"><div class="hh"><span>Marco</span><span class="pts">banco</span></div><div class="cards">${cd(null,0,82)}</div></div>
+  <div class="grow"></div>
+  <div class="hand"><div class="hh"><span>Le tue carte</span><span class="pts gold" style="font-size:19px">6 e mezzo</span></div>
+   <div class="cards">${cd('coppe',4,107,'La vedi solo tu')}${cd('bastoni',10,107)}${cd('spade',2,107)}</div></div>
+  <div class="grow"></div>
+  <p class="say" style="margin-bottom:14px">Un’altra carta?</p>
+  <div class="btns"><div class="b dark">Carta</div><div class="b light">Sto</div></div>
+</div><figcaption><b>2. «Carta» o «Sto»</b>L’app fa la somma. Se sballi, la mano finisce da sola; se fai sette e mezzo, si mostra subito.</figcaption></figure>
+
+<figure><div class="phone">${top_('+0,20 €','win','0,60 €')}
+  <div class="grow"></div>
+  <div class="hand"><div class="hh"><span>Marco</span><span class="pts loss" style="font-size:19px">8, sballato</span></div><div class="cards">${cd('spade',5,107)}${cd('bastoni',3,107)}</div></div>
+  <div class="grow"></div>
+  <div class="hand"><div class="hh"><span>Le tue carte</span><span class="pts gold" style="font-size:19px">6 e mezzo</span></div>
+   <div class="cards">${cd('coppe',4,107)}${cd('bastoni',10,107)}${cd('spade',2,107)}</div></div>
+  <div class="grow"></div>
+  <div class="result"><p class="say">Vinci tu: <span class="win"><span style="font-family:Figtree">+</span>0,40 €</span></p><p class="sub">Adesso tocca a Bruno</p></div>
+  <div style="height:22px"></div>
+</div><figcaption><b>3. Gioca il banco, poi si paga</b>Le carte del banco si vedono arrivare una alla volta. I soldi si muovono da soli.</figcaption></figure>`;
+
+document.getElementById('table').innerHTML=`
+<figure class="choice" data-choice="sotto" tabindex="0" onclick="choose(this)" onkeydown="if(event.key==='Enter')this.click()"><div class="phone">
+  <img class="table" src="/files/tavolo.png" alt="Il tavolo di oggi">
+  <div class="grow"></div>
+  <div class="two">
+   <div class="panel"><div class="hh"><span>Marco</span><span class="pts">banco</span></div><div class="fan"><div>${card(K,null,0)}</div></div></div>
+   <div class="panel on"><div class="hh"><span>Anna</span><span class="pts gold">0,40 €</span></div><div class="fan"><div>${card(K,null,0)}</div><div>${card(K,'bastoni',10)}</div><div>${card(K,'spade',2)}</div></div></div>
+  </div>
+  <div class="grow"></div>
+  <p class="say">Anna sta decidendo</p><p class="sub">Restano 36 carte nel mazzo</p>
+  <div class="grow"></div>
+</div><figcaption><b>A. Sotto il tavolo (la mia scelta)</b>Le carte prendono il posto dei tasti. Tavolo, piatto e monete restano come sono, e le carte sono grandi.</figcaption></figure>
+
+<figure class="choice" data-choice="sopra" tabindex="0" onclick="choose(this)" onkeydown="if(event.key==='Enter')this.click()"><div class="phone">
+  <img class="table" src="/files/tavolo.png" alt="Il tavolo di oggi">
+  <div class="over" style="left:62px;top:140px;transform:rotate(-14deg)"><div>${card(K,null,0)}</div></div>
+  <div class="over" style="left:187px;top:226px;transform:rotate(9deg)"><div>${card(K,null,0)}</div><div>${card(K,'bastoni',10)}</div><div>${card(K,'spade',2)}</div></div>
+  <div class="grow"></div>
+  <p class="say">Anna sta decidendo</p><p class="sub">Ha puntato 0,40 € · Restano 36 carte nel mazzo</p>
+  <div class="grow"></div>
+</div><figcaption><b>B. Sul tavolo, davanti a chi gioca</b>È la più vera, ma le carte sono piccole e coprono parte del piatto e delle monete. Va disegnata dentro il tavolo.</figcaption></figure>`;
+function choose(el){document.querySelectorAll('.choice').forEach(s=>s.classList.toggle('selected',s===el))}
+</script>
+</body>
+</html>
