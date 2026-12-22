@@ -479,11 +479,11 @@ describe('HostSync, proposals and connected phones', () => {
     expect(ch.events).toEqual(['watch viewers', 'stop viewers']);
   });
 
-  it('no error of the channel or of the callbacks comes out', async () => {
+  it('no error of the channel, of the viewers listener or of a table that cannot be read comes out', async () => {
     const ch = tableChannel();
-    const boom = () => {
+    const boom = vi.fn(() => {
       throw new Error('boom');
-    };
+    });
     ch.watchViewers = (_room, listener) => {
       listener(1); // at once, as a channel may do
       return boom;
@@ -493,13 +493,38 @@ describe('HostSync, proposals and connected phones', () => {
       roomId: 'room-1',
       now: () => 5000,
       current: boom,
-      onAccepted: boom,
+      onAccepted: () => {},
       onViewers: boom,
     });
     h.update(stateWithPot(1), 'p2');
     await settle();
+    expect(boom).toHaveBeenCalledOnce(); // the viewers listener
     const p: Proposal = { uid: 'a', playerId: 'p2', amountCents: 20, seq: 5000 * SEQ_SPAN, at: 1 };
     expect(() => ch.propose([p])).not.toThrow();
+    expect(boom).toHaveBeenCalledTimes(2); // the table
+    expect(() => h.stop()).not.toThrow();
+    expect(boom).toHaveBeenCalledTimes(3); // the channel's stop
+  });
+
+  it('no error of the callback that takes an accepted bet comes out', async () => {
+    const ch = tableChannel();
+    const t = shared(undefined, ch);
+    t.host.stop();
+    const onAccepted = vi.fn(() => {
+      throw new Error('boom');
+    });
+    const h = new HostSync({
+      channel: ch,
+      roomId: 'room-1',
+      now: () => 5000,
+      current: () => ({ state: t.store.getState().state, challengerId: t.table.challengerId }),
+      onAccepted,
+    });
+    h.update(t.store.getState().state, t.table.challengerId);
+    await settle();
+    const p: Proposal = { uid: 'a', playerId: 'p2', amountCents: 40, seq: 5000 * SEQ_SPAN, at: 1 };
+    expect(() => ch.propose([p])).not.toThrow();
+    expect(onAccepted).toHaveBeenCalledOnce();
     expect(() => h.stop()).not.toThrow();
   });
 

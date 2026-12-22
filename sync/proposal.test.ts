@@ -73,10 +73,10 @@ describe('turnKey', () => {
   it('turnKey changes on every move, on undo and on a challenger change', () => {
     const store = setup();
     const key = (challengerId: string) => turnKey(store.getState().state, challengerId);
-    const before = key('');
+    const start = store.getState().state;
     const challenger = store.getState().collectAntes();
     const dealt = key(challenger);
-    expect(dealt).not.toBe(before);
+    expect(dealt).not.toBe(turnKey(start, challenger)); // the same challenger: the antes make the difference
     expect(key(challenger)).toBe(dealt); // nothing happened: the same turn
     expect(key('p3')).not.toBe(dealt);
     // Same challenger on both sides, so the move alone makes the difference
@@ -91,6 +91,18 @@ describe('turnKey', () => {
     expect(closed).not.toBe(open);
     expect(store.getState().addPlayer('Dario')).toBeNull();
     expect(key('')).not.toBe(closed); // a seat change is a move too
+  });
+});
+
+describe('turnKey and undo', () => {
+  it('turnKey returns to its old value after an undo', () => {
+    const store = setup();
+    const challenger = store.getState().collectAntes();
+    const before = turnKey(store.getState().state, challenger);
+    store.getState().playHand(challenger, 0.2, 'dealer');
+    store.getState().undo();
+    // So a key alone cannot tell an old turn from the current one: callers compare consecutive states
+    expect(turnKey(store.getState().state, challenger)).toBe(before);
   });
 });
 
