@@ -218,3 +218,30 @@ test('the dealer is told when the network drops', async ({ browser }) => {
   await expect(status).toHaveText('In diretta');
   await context.close();
 });
+
+// A change of hash alone keeps the same page: the game screen must not come back as it was before
+test("opening the watch link in the dealer's own tab and going back keeps the game", async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+  await host.getByRole('button', { name: /Vince il banco/ }).click();
+  await expect(host.getByTestId('pot-total')).toHaveText('1,00 €');
+
+  await host.goto(link);
+  await expect(host.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
+  await host.goBack();
+
+  // Whatever screen comes back, the saved game still has the hand
+  const resume = host.getByRole('button', { name: 'Riprendi' });
+  await expect(resume.or(host.getByRole('button', { name: 'Menu' }))).toBeVisible();
+  const savedPot = () =>
+    host.evaluate(() => (JSON.parse(localStorage.getItem('7-e-mezzo:partita')!) as { state: { pot: number } }).state.pot);
+  expect(await savedPot()).toBe(1);
+
+  await resume.click();
+  await expect(host.getByTestId('pot-total')).toHaveText('1,00 €');
+  await expect(host.getByRole('button', { name: "Annulla l'ultima mossa" })).toBeEnabled();
+  expect(await savedPot()).toBe(1);
+  await context.close();
+});
