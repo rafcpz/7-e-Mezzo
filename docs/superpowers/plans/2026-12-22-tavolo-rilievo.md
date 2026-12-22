@@ -1,4 +1,8 @@
-# Il tavolo inclinato — Implementation Plan
+# Il tavolo del banco — Implementation Plan
+
+> Dopo la prova dell'app l'utente ha preferito la vista dall'alto (A). La proiezione del Task 1 è stata tolta
+> (niente `plateGeom`, niente `tilt`: resta solo `place` su `CoinPlate`), il piatto è tondo e i posti non hanno
+> scala. Valgono i Task 2-6, letti con la vista dall'alto.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +12,7 @@
 
 **Tech Stack:** React 19, TypeScript, Tailwind 4, Vitest, Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-12-22-tavolo-inclinato-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-22-tavolo-rilievo-design.md`
 
 ## Global Constraints
 

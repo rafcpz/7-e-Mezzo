@@ -1,7 +1,6 @@
 // Coin and banknote artwork painted once per denomination and side on offscreen canvases,
 // then drawn every frame with the piece's position, turn, tilt and shadow.
 import { DENOMS, NOTE_MM, isNote, wobbleTilt, type Coin, type CoinDenom, type Denom, type NoteDenom } from './coinPhysics';
-import { toScreen, type PlateGeom } from './plateGeom';
 
 type Metal = 'nordic' | 'copper' | 'nickel' | 'brass';
 const METAL: Record<Metal, { hi: string; base: string; lo: string; edge: string }> = {
@@ -290,13 +289,12 @@ export function noteImage(d: NoteDenom, width = 148) {
   return url;
 }
 
-// Height reads more in a tilted view: this is how far up the screen a piece one radius high is drawn
-const lifted = (P: PlateGeom, flat: number) => flat + (1 - P.tilt) * .4;
+export interface PlateGeom { cx: number; cy: number; R: number }
 
 // A banknote: flat rectangle, turned in the plane by c.ang, foreshortened by its flutter (c.flip).
 function drawNote(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   const d = c.d as NoteDenom, sp = sprites![d], nsh = noteShadows![d];
-  const { x: px, y: py } = toScreen(P, c.x, c.y);
+  const px = P.cx + c.x * P.R, py = P.cy + c.y * P.R;
   const ct = Math.cos(c.flip);
   const side = ct < 0 ? (c.side === 'front' ? 'back' : 'front') : c.side;
   const lift = 1 + c.z * .6, w = c.hl * 2 * P.R, h = c.hw * 2 * P.R;
@@ -305,16 +303,14 @@ function drawNote(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   // Soft rounded-rectangle shadow that follows the note's rotation and flutter; wider and fainter when it flies
   g.save();
   g.globalAlpha = c.alpha * .72 / (1 + c.z * 5);
-  g.translate(px + (.02 + c.z * .32) * P.R, py + (.035 + c.z * .55) * P.R * P.tilt);
-  g.scale(1, P.tilt);
+  g.translate(px + (.02 + c.z * .32) * P.R, py + (.035 + c.z * .55) * P.R);
   g.rotate(c.ang);
   g.scale(lift, Math.max(Math.abs(ct), .05) * lift);
   g.drawImage(nsh, -sw / 2, -sh / 2, sw, sh);
   g.restore();
   g.globalAlpha = c.alpha;
   g.save();
-  g.translate(px, py - c.z * P.R * lifted(P, .22));
-  g.scale(1, P.tilt);
+  g.translate(px, py - c.z * P.R * .22);
   g.rotate(c.ang);
   g.scale(1, Math.max(Math.abs(ct), .05));
   g.drawImage(side === 'front' ? sp.front : sp.back, -w / 2, -h / 2, w, h);
@@ -325,7 +321,7 @@ function drawNote(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
 export function drawCoin(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   if (!sprites) return;
   if (isNote(c.d)) { drawNote(g, c, P); return; }
-  const { x: px, y: py } = toScreen(P, c.x, c.y);
+  const px = P.cx + c.x * P.R, py = P.cy + c.y * P.R;
   const flying = c.state === 'air' || c.state === 'out';
   const tilt = flying ? c.flip : wobbleTilt(c), phi = flying ? c.flipAxis : c.phase;
   const ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -334,26 +330,18 @@ export function drawCoin(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   // Shadow on the plate or the felt: a tight contact shadow under the coin plus a softer one that
   // spreads and fades as it lifts (light comes from the top left, so shadows fall down-right)
   const lift = 1 + c.z * .6;
-  // Shadows lie on the plate, so the table's tilt squashes them with it
-  const cast = (alpha: number, x: number, y: number, r: number) => {
-    g.save();
-    g.globalAlpha = alpha;
-    g.translate(px + x * P.R, py + y * P.R * P.tilt);
-    g.scale(1, P.tilt);
-    g.drawImage(shadow, -r, -r, r * 2, r * 2);
-    g.restore();
-  };
-  cast(c.alpha * .34 / (1 + c.z * 9), .012, .022, rp * 1.14);
-  cast(c.alpha * .46 / (1 + c.z * 5), .02 + c.z * .32, .035 + c.z * .55, rp * 1.42 * lift);
+  g.globalAlpha = c.alpha * .34 / (1 + c.z * 9);
+  g.drawImage(shadow, px + .012 * P.R - rp * 1.14, py + .022 * P.R - rp * 1.14, rp * 2.28, rp * 2.28);
+  g.globalAlpha = c.alpha * .46 / (1 + c.z * 5);
+  g.drawImage(shadow, px + (.02 + c.z * .32) * P.R - rp * 1.42 * lift, py + (.035 + c.z * .55) * P.R - rp * 1.42 * lift, rp * 2.84 * lift, rp * 2.84 * lift);
   g.globalAlpha = c.alpha;
   g.save();
-  g.translate(px, py - c.z * P.R * lifted(P, .18));
-  if (P.tilt < 1) {                         // seen from a seat, a coin shows its side
-    const depth = rp * .16;
-    g.fillStyle = METAL[LOOK[c.d].outer].edge;
-    g.beginPath(); g.ellipse(0, depth, rp, rp * k * P.tilt, 0, 0, 7); g.fill(); g.fillRect(-rp, 0, rp * 2, depth);
-  }
-  g.scale(1, P.tilt);
+  g.translate(px, py - c.z * P.R * .18);
+  // In relief, as the table: a sliver of the coin's side shows below it
+  const depth = rp * .16, half = Math.hypot(rp * Math.cos(phi), rp * k * Math.sin(phi));
+  g.fillStyle = METAL[LOOK[c.d].outer].edge;
+  g.beginPath(); g.ellipse(0, depth, rp, rp * k, phi, 0, Math.PI * 2); g.fill();
+  g.fillRect(-half, 0, half * 2, depth);
   g.rotate(phi);
   const thick = rp * .14 * Math.abs(st);
   if (thick > .3) {                         // the coin's edge when it is tilted

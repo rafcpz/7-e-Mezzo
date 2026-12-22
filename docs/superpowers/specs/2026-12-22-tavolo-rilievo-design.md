@@ -1,6 +1,7 @@
-# Il tavolo inclinato sul telefono del banco
+# Il tavolo sul telefono del banco
 
-Stato: approvato dall'utente sulle bozze il 22 dicembre 2026 («fai B»).
+Stato: approvato dall'utente sulle bozze il 22 dicembre 2026. Aveva scelto B (inclinato); vista la B nell'app
+ha preferito la A, in rilievo e vista dall'alto. La B è nella storia del ramo (commit `b99ca88`).
 
 ## Perché
 
@@ -10,7 +11,7 @@ gesto voluto, e chi l'ha proposta deve saperlo.
 
 ## Obiettivi
 
-1. **Tavolo in prospettiva** con il piatto al centro e i giocatori intorno, a posti fissi nell'ordine di gioco.
+1. **Tavolo visto dall'alto, in rilievo,** con il piatto al centro e i giocatori intorno, a posti fissi nell'ordine di gioco.
    Si tocca un posto per scegliere chi gioca: la riga «Chi gioca» sparisce.
 2. **🃏 al posto della corona**, ovunque si indica il banco.
 3. **Con una proposta compilata** il tastierino lascia il posto a «<Nome> propone X» e al tasto «Modifica».
@@ -27,16 +28,16 @@ gesto voluto, e chi l'ha proposta deve saperlo.
 
 ## Approcci considerati
 
-- **A, in rilievo:** tavolo visto dall'alto con spessore e ombre. Nomi grandi, monete invariate. Lavoro piccolo.
-- **B, inclinato (scelto):** come da seduto al tavolo. Fa più scena; i posti in fondo sono più piccoli e le
-  monete vanno disegnate in prospettiva.
+- **A, in rilievo (scelto):** tavolo visto dall'alto con spessore e ombre. Nomi grandi, monete quasi invariate.
+- **B, inclinato (provato e scartato):** come da seduto al tavolo. Fa più scena; i posti in fondo sono più
+  piccoli e le monete vanno disegnate in prospettiva.
 
 ## Come
 
-- La prospettiva è disegnata (ellissi con bordo e spessore). Nessuna trasformazione CSS sugli antenati del
-  piatto: la tela delle monete e il totale del piatto devono restare sopra (regola di `CoinPlate`).
-- `CoinPlate` riceve un'inclinazione: la fisica non cambia, cambia solo la proiezione nel disegno. I voli
-  partono dai posti e ci tornano.
+- Il rilievo è disegnato (bordo e fianco del tavolo, fianco del piatto e delle monete, ombre). Nessuna
+  trasformazione CSS sugli antenati del piatto: la tela delle monete e il totale del piatto devono restare sopra
+  (regola di `CoinPlate`).
+- La fisica delle monete non cambia. I voli partono dai posti e ci tornano.
 - Posti e piatto si calcolano con una funzione pura dalle misure del riquadro: nessuna sovrapposizione da 2 a 12
   giocatori; sugli schermi bassi i posti diventano compatti.
 - L'avviso viaggia nell'istantanea già pubblicata (campo facoltativo `betChange`): le regole Firebase non

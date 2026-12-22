@@ -4,9 +4,8 @@
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { CoinWorld, toCoins, type Coin, type Point } from './coinPhysics';
-import { drawCoin, paintCoins } from './coinArt';
+import { drawCoin, paintCoins, type PlateGeom } from './coinArt';
 import { CoinSound } from './coinSound';
-import { toPlate, type PlateGeom } from './plateGeom';
 
 export interface CoinPlateHandle {
   /** Throw an amount into the plate from an element (a player's card), in real coins. */
@@ -25,7 +24,6 @@ interface Props {
   /** 'auto' follows the system's reduced-motion setting; 'full' animates anyway. */
   motion?: 'auto' | 'full';
   size?: string;            // CSS width of the plate
-  tilt?: number;            // how much the depth is squashed: 1 is seen from above, less from a seat
   place?: string;           // where the plate sits: a change paints the coins again, though its size is the same
   children?: ReactNode;     // drawn above the coins, e.g. the pot amount
 }
@@ -35,7 +33,7 @@ export const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: re
 const byLayer = (a: Coin, b: Coin) => a.layer - b.layer;
 const byZ = (a: Coin, b: Coin) => a.z - b.z;
 
-export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', tilt = 1, place, children }: Props) {
+export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', place, children }: Props) {
   const plateRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lazy refs: constructing the world and the sound only once per mount, not on every render
@@ -50,17 +48,13 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
   audio.enabled = sound;
   const motionRef = useRef(motion); motionRef.current = motion;
   const reducedMotion = () => motionRef.current === 'auto' && systemReducesMotion();
-  const tiltRef = useRef(tilt); tiltRef.current = tilt;
-  const geom = (): PlateGeom => {
-    const r = plateRef.current!.getBoundingClientRect();
-    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: r.width / 2, tilt: tiltRef.current };
-  };
 
   useEffect(() => {
     const canvas = canvasRef.current!, g = canvas.getContext('2d')!;
     let dpr = 1, last = 0, alive = true, running = false;
     let raf = 0, resizeRaf = 0;
     const drawn = { cx: NaN, cy: NaN, R: NaN };   // where the plate was last drawn, in viewport coordinates
+    const geom = (): PlateGeom => { const r = plateRef.current!.getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, R: r.width / 2 }; };
     // Sprites are 200 px: past 2x a larger backing store costs a lot of fill rate for no visible gain
     const applyResize = () => {
       resizeRaf = 0;
@@ -131,8 +125,9 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
   useImperativeHandle(ref, () => {
     // Where an element sits, in plate units; with no element, just below the screen
     const toUnits = (el?: Element | null): Point => {
+      const p = plateRef.current!.getBoundingClientRect(), R = p.width / 2;
       const b = el?.getBoundingClientRect() ?? { left: innerWidth / 2, width: 0, top: innerHeight + 40, height: 0 };
-      return toPlate(geom(), b.left + b.width / 2, b.top + b.height / 2);
+      return { x: (b.left + b.width / 2 - p.left - R) / R, y: (b.top + b.height / 2 - p.top - R) / R };
     };
     const until = (done: () => boolean) => new Promise<void>(resolve => { loop.waiters.push({ done, resolve }); loop.wake(); });
     const send = (coins: Coin[], to?: Element | null) => {
@@ -163,26 +158,21 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
     };
   }, [world, loop]);
 
-  // Seen from a seat the plate shows its side too
-  const side = tilt < 1 ? '0 9px 0 #D5D8CC, 0 14px 0 #9BA193, ' : '';
-
   return (
     <>
-      <div ref={plateRef} className="relative" style={{ width: size, aspectRatio: String(1 / tilt), ['--s' as string]: size }}>
-        {/* The porcelain: a disc squashed to the table's tilt. Only this child is transformed: the
-            plate itself must not be, or its layer above the coins would be trapped under them */}
-        <div
-          aria-hidden="true"
-          className="absolute left-0 top-1/2 w-full rounded-full"
-          style={{
-            height: size,
-            transform: `translateY(-50%) scaleY(${tilt})`,
-            // porcelain with a glaze highlight and two fine blue lines on the rim
-            background: 'radial-gradient(circle at 30% 24%, rgba(255,255,255,.95) 0 3%, rgba(255,255,255,0) 18%), radial-gradient(closest-side, #FFFFFF 0 55%, #F2F2EE 66%, #E4E4DE 76%, #FAFAF7 81%, #EDEDE8 87%, #F8F8F5 92%)',
-            // Its side (when tilted), contact shadow under the rim, a soft ambient shadow around it, then the porcelain glaze
-            boxShadow: side + '0 6px 12px rgba(0,0,0,.26), 0 18px 30px -6px rgba(0,0,0,.38), 0 36px 56px -16px rgba(0,0,0,.42), inset 0 0 0 calc(var(--s) * .032) #F8F8F5, inset 0 0 0 calc(var(--s) * .040) #2E4F8F, inset 0 0 0 calc(var(--s) * .049) #F8F8F5, inset 0 0 0 calc(var(--s) * .053) #2E4F8F, inset -8px -12px 22px rgba(0,0,0,.10), inset 8px 10px 18px rgba(255,255,255,.9)',
-          }}
-        />
+      <div
+        ref={plateRef}
+        className="relative rounded-full"
+        style={{
+          width: size, aspectRatio: '1',
+          // porcelain with a glaze highlight and two fine blue lines on the rim
+          background: 'radial-gradient(circle at 30% 24%, rgba(255,255,255,.95) 0 3%, rgba(255,255,255,0) 18%), radial-gradient(closest-side, #FFFFFF 0 55%, #F2F2EE 66%, #E4E4DE 76%, #FAFAF7 81%, #EDEDE8 87%, #F8F8F5 92%)',
+          // Its side (the table is seen in relief), contact shadow under the rim, a soft ambient shadow
+          // around it, then the porcelain glaze
+          boxShadow: '0 5px 0 #D5D8CC, 0 8px 0 #9BA193, 0 6px 12px rgba(0,0,0,.26), 0 18px 30px -6px rgba(0,0,0,.38), 0 36px 56px -16px rgba(0,0,0,.42), inset 0 0 0 calc(var(--s) * .032) #F8F8F5, inset 0 0 0 calc(var(--s) * .040) #2E4F8F, inset 0 0 0 calc(var(--s) * .049) #F8F8F5, inset 0 0 0 calc(var(--s) * .053) #2E4F8F, inset -8px -12px 22px rgba(0,0,0,.10), inset 8px 10px 18px rgba(255,255,255,.9)',
+          ['--s' as string]: size,
+        }}
+      >
         {/* above the coins' canvas (z 5) */}
         <div className="absolute inset-0 z-[6] pointer-events-none">{children}</div>
       </div>
