@@ -175,7 +175,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 onDrop={(e) => handleDrop(e, idx)}
                 className={`flex items-center justify-between p-3 bg-black/25 border border-white/10 rounded-lg group transition-all ${
                   draggedIndex === idx ? 'opacity-40 border-dashed border-gold' : ''
-                } ${editingIndex === idx ? 'ring-2 ring-gold' : 'cursor-move'}`}
+                } ${editingIndex === idx ? 'ring-2 ring-inset ring-gold' : 'cursor-move'}`}
               >
                 <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
                   <div className={`hidden sm:block text-felt-faint ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>

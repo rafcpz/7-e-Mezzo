@@ -19,14 +19,18 @@ export const newRoomId = (): string => crypto.randomUUID();
 
 export const isRoomId = (s: string): boolean => GUID_V4.test(s);
 
-export const watchUrl = (roomId: string, baseHref: string): string => `${baseHref}#/guarda/${roomId}`;
+export const watchUrl = (roomId: string, baseHref: string): string => `${baseHref}#/partecipa/${roomId}`;
+
+// '#/guarda' is what the links sent before the page was renamed say: they must keep opening their room
+const ROUTES = ['#/partecipa', '#/guarda'];
 
 export type WatchRoute = { kind: 'none' } | { kind: 'watch'; roomId: string } | { kind: 'invalid' };
 
 export const parseWatchHash = (hash: string): WatchRoute => {
   if (hash === '' || hash === '#' || hash === '#/') return { kind: 'none' };
-  if (!hash.startsWith('#/guarda')) return { kind: 'none' };
-  const prefix = '#/guarda/';
+  const route = ROUTES.find((r) => hash.startsWith(r));
+  if (!route) return { kind: 'none' };
+  const prefix = `${route}/`;
   if (hash.startsWith(prefix)) {
     const id = hash.slice(prefix.length);
     if (isRoomId(id)) return { kind: 'watch', roomId: id.toLowerCase() };
