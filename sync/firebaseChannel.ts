@@ -78,11 +78,13 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   /**
    * Runs `start` once signed in. If the sign-in fails, or `start` calls `retry`, it runs again after
    * a while, longer each time; `recovered` makes the next wait short again. The returned function
-   * gives up for good, before or after `start` has run, and calls what `start` returned.
+   * gives up for good, before or after `start` has run, and calls what `start` returned; its `hurry`
+   * runs at once a try that is waiting. `onAttempt` is told of every try as it begins.
    */
   function whenSignedIn(
     start: (uid: string, retry: () => void, recovered: () => void) => () => void,
     onFailure: () => void = ignore,
+    onAttempt: () => void = ignore,
   ) {
     let active = true;
     let stop: () => void = ignore;
@@ -109,6 +111,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
       delay = RETRY_MS;
     };
     const attempt = () => {
+      onAttempt();
       signIn().then((uid) => {
         if (!active) return;
         try {
@@ -119,13 +122,18 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
       }, retry);
     };
     attempt();
-    return () => {
+    const giveUp = () => {
       if (!active) return; // a second call must not undo what a newer one set up
       active = false;
       clearTimeout(timer);
       waiting.delete(wake);
       quietly(stop);
     };
+    return Object.assign(giveUp, {
+      hurry: () => {
+        if (waiting.has(wake)) wake();
+      },
+    });
   }
 
   /**
@@ -152,8 +160,8 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   }
 
   // The claims of this phone, by path: `settled` is pending while one is still being written, or has to
-  // be written again after a dropped line
-  const claiming = new Map<string, { settled: Promise<void> }>();
+  // be written again after a dropped line; `hurry` tries at once one that is waiting to be tried again
+  const claiming = new Map<string, { settled: Promise<void>; hurry: () => void }>();
 
   return {
     async publish(roomId, json) {
@@ -271,9 +279,23 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     async sendProposal(roomId, draft) {
       const uid = await signIn();
       const { playerId, amountCents, seq } = draft; // nothing else may be written
+      const claim = claiming.get(`claims/${roomId}/${playerId}`);
+      // Refused earlier, its next try may be a minute away: the tap does not wait for it
+      claim?.hurry();
       // The rules want the claim first: one still on its way must not be overtaken
-      await claiming.get(`claims/${roomId}/${playerId}`)?.settled;
-      await set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
+      const before = claim?.settled;
+      await before;
+      const write = () =>
+        set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
+      try {
+        await write();
+      } catch (error) {
+        // The line dropped with the write on its way, and the database had freed the player when it was
+        // sent again: once more, after the claim
+        if (!claim || claim.settled === before) throw error;
+        await claim.settled;
+        await write();
+      }
     },
     watchOwnProposal(roomId, onProposal) {
       return listen(
@@ -318,7 +340,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     claimPlayer(roomId, playerId, onState) {
       const path = `claims/${roomId}/${playerId}`;
       let held = false; // said once
-      const claim = { settled: Promise.resolve() };
+      const claim = { settled: Promise.resolve(), hurry: ignore };
       let done: (() => void) | null = null; // set while `settled` is pending
       const pending = () => {
         if (!done) claim.settled = new Promise<void>((resolve) => (done = resolve));
@@ -418,7 +440,8 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
           if (mine) remove(node).catch(ignore);
           onDisconnect(node).cancel().catch(ignore);
         };
-      }, answered); // a failed sign-in is an answer too
+      }, answered, pending); // a failed sign-in is an answer too; every try is waited for
+      claim.hurry = stop.hurry;
       return () => {
         if (claiming.get(path) === claim) claiming.delete(path);
         answered();

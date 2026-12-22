@@ -3,15 +3,20 @@ import { createFirebaseChannel } from './firebaseChannel';
 
 // Only what the SDK cannot show on demand: the pace of the retries. Everything else of this channel
 // is tested against the emulators (firebase/channel.emulator.ts).
-const { signInAnonymously, onValue } = vi.hoisted(() => ({ signInAnonymously: vi.fn(), onValue: vi.fn() }));
+const { signInAnonymously, onValue, set } = vi.hoisted(() => ({
+  signInAnonymously: vi.fn(),
+  onValue: vi.fn(),
+  set: vi.fn(),
+}));
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
 vi.mock('firebase/auth', () => ({ getAuth: () => ({}), signInAnonymously }));
 vi.mock('firebase/database', () => ({
   getDatabase: () => ({}),
-  ref: () => ({}),
+  ref: (_db: unknown, path: string) => path,
   onValue,
-  set: async () => {},
+  set,
   serverTimestamp: () => 0,
+  onDisconnect: () => ({ remove: async () => {}, cancel: async () => {} }),
 }));
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -56,6 +61,33 @@ describe('firebase channel retries', () => {
     refuse();
     await pass(3000);
     expect(onValue).toHaveBeenCalledTimes(4);
+    stop();
+  });
+
+  it('a proposal makes a claim left waiting by a failed sign-in, and goes after it', async () => {
+    signInAnonymously.mockRejectedValueOnce(new Error('offline'));
+    signInAnonymously.mockResolvedValue({ user: { uid: 'u1' } });
+    // A database that answers a little later, and shows a write at once to who listens there
+    const listeners = new Map<string, (snap: { val(): unknown }) => void>();
+    onValue.mockImplementation((path: string, next: (snap: { val(): unknown }) => void) => {
+      listeners.set(path, next);
+      setTimeout(() => next({ val: () => (path === '.info/connected' ? true : null) }), 100);
+      return () => {};
+    });
+    const written: string[] = [];
+    set.mockImplementation(async (path: string, value: unknown) => {
+      written.push(path);
+      listeners.get(path)?.({ val: () => value });
+    });
+    const channel = createFirebaseChannel({});
+    const states: string[] = [];
+    const stop = channel.claimPlayer('room', 'p', (s) => states.push(s));
+    await pass(0); // the sign-in fails: the next try is 3 s away
+    const sent = channel.sendProposal('room', { playerId: 'p', amountCents: 20, seq: 1 });
+    await pass(200);
+    await sent;
+    expect(written).toEqual(['claims/room/p', 'proposals/room/u1']);
+    expect(states).toEqual(['held']);
     stop();
   });
 
