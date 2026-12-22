@@ -18,24 +18,34 @@ Nessuna idea in sospeso.
   banco; "Tocca a te" e "Proponi" raggiungibili senza fatica su uno schermo basso, anche con la tastiera di
   "Altro" aperta; il conteggio dei telefoni che cala a schermo bloccato, pagina chiusa o rete persa e risale al
   ritorno; il banco che perde la rete e la ritrova mentre qualcuno propone.
+- **Un telefono per giocatore, con due telefoni veri** (dopo aver ripubblicato le regole): il secondo vede il nome
+  "già su un altro telefono"; il primo ricarica la pagina e tiene il nome; blocco dello schermo e ritorno, anche
+  dopo qualche minuto, e passaggio da Wi-Fi a rete mobile (si riprende il posto, o torna "Chi sei?" se nel
+  frattempo l'ha preso un altro).
 
 ## Condivisione (Firebase) da tenere d'occhio
 
 - **Stanze abbandonate:** quelle non chiuse con "Esci" o "Smetti di condividere" restano nel database, insieme
-  alle proposte (`proposals/<codice>`; le presenze in `viewers` spariscono da sole quando il telefono si
-  scollega). Oggi si cancellano a mano da Realtime Database (`rooms`, `proposals`, `viewers`); decidere se serve
-  una pulizia o una scadenza automatica.
+  alle proposte (`proposals/<codice>`; le presenze in `viewers` e i posti in `claims` spariscono da soli quando il
+  telefono si scollega). Oggi si cancellano a mano da Realtime Database (`rooms`, `proposals`, `viewers`,
+  `claims`); decidere se serve una pulizia o una scadenza automatica.
 - **Limiti del piano gratuito (Spark):** non ancora verificati (connessioni contemporanee, dati scaricati); ora
   si collegano e accedono anche i telefoni che guardano. Controllarli nella documentazione di Firebase e
   impostare un avviso di quota.
 - **Limiti dell'accesso anonimo:**
   - chi ha il link può riempire la stanza di voci, una per ogni account anonimo che si crea (proposte e presenze):
     le regole limitano la grandezza di ogni voce, non il loro numero, e il conteggio dei telefoni si può gonfiare;
-  - chi ha il link può scegliere il nome di un altro in "Chi sei?" e proporre al suo posto: il banco vede
-    "Anna propone…" e decide lui;
+  - chi ha il link può scegliere in "Chi sei?" il nome di uno che non è collegato e proporre al suo posto: il
+    banco vede "Anna propone…" e decide lui;
+  - chi ha il link può tenere occupati tutti i nomi (con un'app modificata, anche da un telefono solo): gli altri
+    li trovano "già su un altro telefono". Rimedio: "Smetti di condividere" e condividi di nuovo, con un link
+    nuovo;
   - gli account anonimi si accumulano in Authentication → "Utenti";
   - se serve proteggersi di più: App Check.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
-  chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano.
+  chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano. Condividono anche il
+  posto: possono essere lo stesso giocatore, e per il database sono un telefono solo.
+- **Il posto dura finché il telefono è collegato:** a schermo bloccato a lungo o senza rete il nome torna libero e
+  un altro può prenderlo; al ritorno il primo se lo riprende se è ancora libero, altrimenti torna a "Chi sei?".
 - **"Il banco ha ricevuto la tua proposta di …"** resta sul telefono di chi ha proposto finché dura il turno, anche se poi
   il banco cambia o azzera l'importo.
