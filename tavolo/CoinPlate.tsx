@@ -17,8 +17,6 @@ export interface CoinPlateHandle {
   clear(to?: Element | null): Promise<void>;
   /** Make the plate hold exactly this amount, with no flight (undo, resuming a saved game). */
   sync(cents: number): void;
-  /** Paint again: the plate has moved on the page without changing size. */
-  redraw(): void;
 }
 
 interface Props {
@@ -28,6 +26,7 @@ interface Props {
   motion?: 'auto' | 'full';
   size?: string;            // CSS width of the plate
   tilt?: number;            // how much the depth is squashed: 1 is seen from above, less from a seat
+  place?: string;           // where the plate sits: a change paints the coins again, though its size is the same
   children?: ReactNode;     // drawn above the coins, e.g. the pot amount
 }
 
@@ -36,7 +35,7 @@ export const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: re
 const byLayer = (a: Coin, b: Coin) => a.layer - b.layer;
 const byZ = (a: Coin, b: Coin) => a.z - b.z;
 
-export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', tilt = 1, children }: Props) {
+export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', tilt = 1, place, children }: Props) {
   const plateRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lazy refs: constructing the world and the sound only once per mount, not on every render
@@ -127,6 +126,8 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
     };
   }, [world, audio, loop]);
 
+  useEffect(() => { loop.wake(); }, [loop, place]);
+
   useImperativeHandle(ref, () => {
     // Where an element sits, in plate units; with no element, just below the screen
     const toUnits = (el?: Element | null): Point => {
@@ -159,7 +160,6 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
         world.syncTo(cents);
         loop.wake();
       },
-      redraw() { loop.wake(); },
     };
   }, [world, loop]);
 
