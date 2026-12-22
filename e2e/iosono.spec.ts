@@ -100,7 +100,7 @@ test('your name is taken for the other phones, and theirs for you', async ({ bro
   await expect(choice(host, 'Anna')).toBeDisabled();
   await expect(choice(host, 'Anna')).toContainText('già su un altro telefono');
   await expect(choice(host, 'Bruno')).toBeEnabled();
-  await host.getByRole('button', { name: 'Chiudi' }).click();
+  await host.getByRole('button', { name: 'Chiudi', exact: true }).click();
 
   // Sharing stops: nobody is held any more
   await openSharePanel(host);
