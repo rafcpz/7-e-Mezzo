@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CoinWorld, toCoins, drawableCents, isNote, MAX_COINS, coinRadius, type Denom } from './coinPhysics';
+import { CoinWorld, toCoins, drawableCents, isNote, MAX_COINS, COIN_GRAMS, coinRadius, type CoinDenom, type Denom } from './coinPhysics';
 
 // Deterministic random numbers so the tests always see the same throws
 function seeded(seed = 1) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
@@ -209,5 +209,61 @@ describe('drawableCents and compact', () => {
     for (const c of queued) expect(w.coins).toContain(c);
     expect(w.coins.filter(c => c.state === 'rest').length).toBeLessThanOrEqual(MAX_COINS);
     expect(w.pileCents()).toBe(1000);
+  });
+});
+
+describe('real weights', () => {
+  // A coin sliding straight into another one that has just landed
+  const knock = (moving: CoinDenom, hit: CoinDenom) => {
+    const w = new CoinWorld(seeded());
+    w.place([moving, hit]);
+    const [a, b] = w.coins, gap = coinRadius(moving) + coinRadius(hit);
+    Object.assign(a, { x: -gap * .84 + .001, y: 0, vx: 1, vy: 0 });
+    Object.assign(b, { x: 0, y: 0, vx: 0, vy: 0 });
+    w.step(1e-6);
+    return { a: a.vx, b: b.vx };
+  };
+
+  it('knows what each coin weighs', () => {
+    expect(COIN_GRAMS).toEqual({ 200: 8.5, 100: 7.5, 50: 7.8, 20: 5.74, 10: 4.1, 5: 3.92, 2: 3.06, 1: 2.3 });
+  });
+
+  it('a light coin bounces off a heavy one, which hardly moves', () => {
+    const light = knock(1, 200), heavy = knock(200, 1);
+    expect(light.a).toBeLessThan(0);
+    expect(light.b).toBeLessThan(.4);
+    expect(heavy.a).toBeGreaterThan(.6);
+    expect(heavy.b).toBeGreaterThan(1);
+  });
+
+  it('a hit keeps the total momentum', () => {
+    for (const [p, q] of [[1, 200], [200, 1], [50, 20], [10, 10]] as const) {
+      const v = knock(p, q);
+      expect(v.a * COIN_GRAMS[p] + v.b * COIN_GRAMS[q]).toBeCloseTo(COIN_GRAMS[p], 3);
+    }
+  });
+});
+
+describe('the piece on top leaves first', () => {
+  it('takes the highest of two equal notes', () => {
+    const w = new CoinWorld(seeded());
+    w.place([500, 200, 500]);
+    expect(w.takeFromPile(500)).toEqual([w.coins[2]]);
+  });
+
+  it('takes a resting piece before an equal one still flying', () => {
+    const w = new CoinWorld(seeded());
+    w.place([500]);
+    w.throwIn([500], { x: 0, y: 2 });
+    expect(w.takeFromPile(500)).toEqual([w.coins[0]]);
+  });
+
+  it('empties the plate from the top down', () => {
+    const w = new CoinWorld(seeded());
+    w.place([1000, 500, 200, 50]);
+    w.sendOut(w.pile(), () => ({ x: 0, y: -2 }), .1);
+    const byDelay = [...w.coins].sort((a, b) => a.delay - b.delay);
+    expect(byDelay[0].delay).toBe(0);
+    expect(byDelay.map(c => c.layer)).toEqual(w.coins.map(c => c.layer).sort((a, b) => b - a));
   });
 });

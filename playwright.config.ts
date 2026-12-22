@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 // End-to-end tests run against a dedicated Vite dev server on port 5180.
 // Uses Playwright's Chromium (run `npx playwright install chromium` once); to use the
-// system Chrome instead, set PLAYWRIGHT_CHANNEL=chrome.
+// system Chrome instead, set PLAYWRIGHT_CHANNEL=chrome; for any other Chromium, its path in PLAYWRIGHT_CHROMIUM_PATH.
 const port = 5180;
 
 export default defineConfig({
@@ -15,6 +15,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
     trace: 'retain-on-failure',
   },
   webServer: {
