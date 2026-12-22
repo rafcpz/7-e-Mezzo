@@ -36,11 +36,13 @@ interface Props {
   sound: boolean;             // haptic feedback follows the sound setting
   notice?: React.ReactNode;   // stays mounted at the start of that row (it may hold a live region)...
   noticed?: boolean;          // ...and takes the place of "Puntata" and its pieces while it says something
+  collapsed?: boolean;        // the bet is settled: no keys, and the amount is not a button
+  action?: React.ReactNode;   // beside the settled amount: «Modifica»
   // Whether "Altro" is open, when the caller must keep it while this component is not on screen
   field?: [boolean, React.Dispatch<React.SetStateAction<boolean>>];
 }
 
-export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDisabled, sound, notice, noticed = false, field }) => {
+export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDisabled, sound, notice, noticed = false, collapsed = false, action, field }) => {
   const ownField = useState(false);
   const [showField, setShowField] = field ?? ownField;
   // Already painted (the plate paints them too): no blank buttons for a frame
@@ -67,7 +69,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
 
   return (
     <div>
-      <div className="flex justify-between items-baseline gap-2 text-sm text-felt-text mb-1">
+      <div className={`flex gap-2 text-sm text-felt-text mb-1 ${collapsed ? 'flex-wrap items-center' : 'justify-between items-baseline'}`}>
         {notice}
         {!noticed && (
           <span className="min-w-0 truncate">
@@ -75,15 +77,28 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
             {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
           </span>
         )}
-        <button
-          onClick={() => onBet('')}
-          aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
-          className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
-        >
-          {formatEuro(current)}
-        </button>
+        {collapsed ? (
+          // The amount and «Modifica» go to a second row together when they do not fit beside the notice
+          <div className="flex flex-1 items-center justify-between gap-3">
+            <span className="whitespace-nowrap font-display text-[32px] leading-none font-bold text-white tabular-nums">
+              <span className="sr-only">Puntata </span>
+              <span data-testid="bet-amount">{formatEuro(current)}</span>
+            </span>
+            {action}
+          </div>
+        ) : (
+          <button
+            data-testid="bet-amount"
+            onClick={() => onBet('')}
+            aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
+            className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
+          >
+            {formatEuro(current)}
+          </button>
+        )}
       </div>
       <span aria-live="polite" aria-atomic="true" className="sr-only">Puntata {formatEuro(current)}</span>
+      {!collapsed && <>
       <div className="flex gap-1.5 items-center flex-wrap">
         {BET_COINS.map(d => {
           const coinLocked = SMALL_COINS.includes(d) && !smallUnlocked;
@@ -147,6 +162,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
           className={`mt-1.5 w-full min-h-[44px] rounded-xl bg-black/30 px-3 text-lg text-white tabular-nums outline-none ${hasError ? 'ring-2 ring-loss' : 'focus:ring-2 focus:ring-gold'}`}
         />
       )}
+      </>}
       {error && (
         <p role="alert" className="text-loss text-sm mt-1 font-medium flex items-center gap-1">
           <AlertTriangle size={14} /> {error}

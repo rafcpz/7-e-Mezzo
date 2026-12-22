@@ -24,6 +24,7 @@ interface Props {
   /** 'auto' follows the system's reduced-motion setting; 'full' animates anyway. */
   motion?: 'auto' | 'full';
   size?: string;            // CSS width of the plate
+  place?: string;           // where the plate sits: a change paints the coins again, though its size is the same
   children?: ReactNode;     // drawn above the coins, e.g. the pot amount
 }
 
@@ -32,7 +33,7 @@ export const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: re
 const byLayer = (a: Coin, b: Coin) => a.layer - b.layer;
 const byZ = (a: Coin, b: Coin) => a.z - b.z;
 
-export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', children }: Props) {
+export default function CoinPlate({ ref, sound = true, motion = 'auto', size = 'min(74vw, 300px)', place, children }: Props) {
   const plateRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lazy refs: constructing the world and the sound only once per mount, not on every render
@@ -119,6 +120,8 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
     };
   }, [world, audio, loop]);
 
+  useEffect(() => { loop.wake(); }, [loop, place]);
+
   useImperativeHandle(ref, () => {
     // Where an element sits, in plate units; with no element, just below the screen
     const toUnits = (el?: Element | null): Point => {
@@ -164,8 +167,9 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
           width: size, aspectRatio: '1',
           // porcelain with a glaze highlight and two fine blue lines on the rim
           background: 'radial-gradient(circle at 30% 24%, rgba(255,255,255,.95) 0 3%, rgba(255,255,255,0) 18%), radial-gradient(closest-side, #FFFFFF 0 55%, #F2F2EE 66%, #E4E4DE 76%, #FAFAF7 81%, #EDEDE8 87%, #F8F8F5 92%)',
-          // Contact shadow under the rim, a soft ambient shadow around it, then the porcelain glaze
-          boxShadow: '0 6px 12px rgba(0,0,0,.26), 0 18px 30px -6px rgba(0,0,0,.38), 0 36px 56px -16px rgba(0,0,0,.42), inset 0 0 0 calc(var(--s) * .032) #F8F8F5, inset 0 0 0 calc(var(--s) * .040) #2E4F8F, inset 0 0 0 calc(var(--s) * .049) #F8F8F5, inset 0 0 0 calc(var(--s) * .053) #2E4F8F, inset -8px -12px 22px rgba(0,0,0,.10), inset 8px 10px 18px rgba(255,255,255,.9)',
+          // Its side (the table is seen in relief), contact shadow under the rim, a soft ambient shadow
+          // around it, then the porcelain glaze
+          boxShadow: '0 5px 0 #D5D8CC, 0 8px 0 #9BA193, 0 6px 12px rgba(0,0,0,.26), 0 18px 30px -6px rgba(0,0,0,.38), 0 36px 56px -16px rgba(0,0,0,.42), inset 0 0 0 calc(var(--s) * .032) #F8F8F5, inset 0 0 0 calc(var(--s) * .040) #2E4F8F, inset 0 0 0 calc(var(--s) * .049) #F8F8F5, inset 0 0 0 calc(var(--s) * .053) #2E4F8F, inset -8px -12px 22px rgba(0,0,0,.10), inset 8px 10px 18px rgba(255,255,255,.9)',
           ['--s' as string]: size,
         }}
       >

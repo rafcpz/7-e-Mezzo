@@ -3,7 +3,7 @@ import { BetPad } from './BetPad';
 import { formatEuro } from '../balances';
 import { haptic } from '../haptics';
 import { nextSeq, type Proposal, type ProposalDraft } from '../sync/proposal';
-import { playTurnChime } from '../sync/turnChime';
+import { useTurnChime } from '../sync/useTurnChime';
 import {
   isMyTurn,
   proposalMessage,
@@ -31,6 +31,7 @@ const TONE: Record<ProposalMessage['kind'], string> = {
   waiting: 'text-felt-text',
   silent: 'text-loss',
   accepted: 'text-win',
+  changed: 'text-gold',
   rejected: 'text-loss',
   failed: 'text-loss',
 };
@@ -102,7 +103,13 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
     myTurn,
     turn,
     now,
+    change: snapshot.betChange,
   });
+  // News that comes on its own, without a tap: bring it on screen
+  const changed = message?.kind === 'changed' ? message.text : null;
+  useEffect(() => {
+    if (changed) outcomeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [changed]);
 
   const error = betError(bet, snapshot.pot);
   const current = betValue(bet);
@@ -150,16 +157,7 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
   }, [open, turn]);
 
   // And a chime says so to a phone lying on the table. Once per turn too.
-  const rung = useRef<string | null>(null);
-  useEffect(() => {
-    if (!open) {
-      rung.current = null;
-      return;
-    }
-    if (rung.current === turn) return;
-    rung.current = turn;
-    if (chime) playTurnChime();
-  }, [open, turn, chime]);
+  useTurnChime(open ? turn : null, chime);
 
   // With nothing to show, the live region stays (for screen readers) without taking room on the page
   return (

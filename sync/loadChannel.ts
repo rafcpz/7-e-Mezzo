@@ -34,6 +34,31 @@ export function loadChannel(): Promise<SyncChannel | null> {
   return loading;
 }
 
+const RETRY_LOAD_MS = 3000;
+
+/** Runs `start` once the channel is loaded (a failed load is tried again); returns the clean-up. */
+export function withChannel(start: (channel: SyncChannel) => Array<() => void>): () => void {
+  let disposed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let stops: Array<() => void> = [];
+  const load = () => {
+    loadChannel().then(
+      channel => {
+        if (!disposed && channel) stops = start(channel);
+      },
+      () => {
+        if (!disposed) retry = setTimeout(load, RETRY_LOAD_MS);
+      },
+    );
+  };
+  load();
+  return () => {
+    disposed = true;
+    clearTimeout(retry);
+    for (const stop of stops) stop();
+  };
+}
+
 async function pickChannel(): Promise<SyncChannel | null> {
   const choice = chooseBackend(FIREBASE_CONFIG, devLocalEnabled());
   if (choice === 'local') {

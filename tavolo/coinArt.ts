@@ -337,6 +337,11 @@ export function drawCoin(g: CanvasRenderingContext2D, c: Coin, P: PlateGeom) {
   g.globalAlpha = c.alpha;
   g.save();
   g.translate(px, py - c.z * P.R * .18);
+  // In relief, as the table: a sliver of the coin's side shows below it
+  const depth = rp * .16, half = Math.hypot(rp * Math.cos(phi), rp * k * Math.sin(phi));
+  g.fillStyle = METAL[LOOK[c.d].outer].edge;
+  g.beginPath(); g.ellipse(0, depth, rp, rp * k, phi, 0, Math.PI * 2); g.fill();
+  g.fillRect(-half, 0, half * 2, depth);
   g.rotate(phi);
   const thick = rp * .14 * Math.abs(st);
   if (thick > .3) {                         // the coin's edge when it is tilted

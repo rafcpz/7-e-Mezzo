@@ -20,8 +20,15 @@ export const FILL_AGAIN_MS = 3000;
 
 export const holdsAmount = (field: string, cents: number): boolean => Math.round(parseAmount(field) * 100) === cents;
 
-export function proposalFill(field: string, bet: { amountCents: number; turn: string }, last: Fill | null, now: number): FillAction {
+export function proposalFill(
+  field: string,
+  bet: { amountCents: number; turn: string },
+  last: Fill | null,
+  now: number,
+  editing = false, // the dealer is changing the bet: the keys are theirs until they are done
+): FillAction {
   if (holdsAmount(field, bet.amountCents)) return 'keep';
+  if (editing) return 'offer';
   const written = last?.turn === bet.turn ? last : null;
   // Anything a proposal did not write is the dealer's own amount
   if (field.trim() !== '' && !(written && holdsAmount(field, written.amountCents))) return 'offer';
