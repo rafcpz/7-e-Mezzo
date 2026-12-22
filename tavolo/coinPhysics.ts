@@ -21,8 +21,8 @@ export const coinRadius = (d: CoinDenom) => COIN_MM[d] / PLATE_MM * SCALE;
 /** Half-length and half-width of a banknote, in plate units. */
 export const noteHalf = (d: NoteDenom) => ({ hl: NOTE_MM[d].w / 2 / PLATE_MM * SCALE, hw: NOTE_MM[d].h / 2 / PLATE_MM * SCALE });
 
-const G = 9;            // gravity
-const NOTE_G = 3.4;     // paper falls slower than metal
+export const G = 9;            // gravity
+export const NOTE_G = 3.4;     // paper falls slower than metal
 const NOTE_SWAY = .55;  // side-to-side flutter while a note flies
 const BOWL = .5;        // flat part of the well; beyond it the plate slopes back to the centre
 const SLOPE = 22;
