@@ -197,9 +197,25 @@ describe('ProposalDesk', () => {
 
   it('ignores proposals that already have a result', () => {
     const { desk, proposal, answer, onAccepted } = setup();
+    desk.receive([]); // the list it starts from
     desk.receive([proposal('a', 40, { result: 'accepted' }), proposal('b', 40, { result: 'rejected' })]);
     expect(onAccepted).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  // The page was reloaded: its bet field is empty, whatever the phone was told before
+  it('takes back what an earlier page accepted, as found in its first list', () => {
+    const { desk, proposal, answer, onAccepted } = setup();
+    const accepted = proposal('a', 40, { result: 'accepted' });
+    const refused = proposal('b', 40, { result: 'rejected' });
+    desk.receive([accepted, refused]);
+    expect(answer.mock.calls).toEqual([['a', accepted.seq, 'rejected']]);
+    expect(onAccepted).not.toHaveBeenCalled();
+    desk.receive([{ ...accepted, result: 'rejected' }, refused]);
+    expect(answer).toHaveBeenCalledOnce();
+    // The phone may propose again, as ever
+    desk.receive([proposal('a', 60, { seq: accepted.seq + 1 })]);
+    expect(onAccepted).toHaveBeenCalledOnce();
   });
 
   it('the newest of two phones wins and the older one is told it was replaced', () => {

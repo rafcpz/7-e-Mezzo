@@ -51,6 +51,7 @@ export class ProposalDesk {
   private applied: { uid: string; judged: Judged; turn: string; from: number } | null = null;
   private readonly retries = new Set<ReturnType<typeof setTimeout>>();
   private disposed = false;
+  private first = true; // the next list is the one the page starts from
 
   constructor(options: ProposalDeskOptions) {
     this.options = options;
@@ -61,8 +62,13 @@ export class ProposalDesk {
    * `at`) is judged once. A failed answer is sent again after a delay; one that nothing is known of
    * is also sent again when the proposal comes back without it. Never while a send is in flight, so
    * that the echoes of the channel's own writes don't use up the attempts. Never throws.
+   *
+   * What the first list shows as accepted was accepted by an earlier page, whose bet field went with
+   * it (a reload): those phones are told it was rejected.
    */
   receive(list: Proposal[]): void {
+    const { first } = this;
+    this.first = false;
     const fresh: Array<[Proposal, Judged]> = [];
     for (const proposal of list) {
       const { uid, seq, at, result } = proposal;
@@ -73,6 +79,10 @@ export class ProposalDesk {
         const judged: Judged = { seq, at };
         this.judged.set(uid, judged);
         fresh.push([proposal, judged]);
+      } else if (first && result === 'accepted') {
+        const judged: Judged = { seq, at };
+        this.judged.set(uid, judged);
+        this.decide(uid, judged, 'rejected');
       }
     }
     for (const [proposal, judged] of fresh.sort((a, b) => a[0].at - b[0].at)) {

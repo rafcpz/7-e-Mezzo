@@ -6,6 +6,7 @@ import { nextSeq, type Proposal, type ProposalDraft } from '../sync/proposal';
 import {
   isMyTurn,
   proposalMessage,
+  rememberSent,
   REJECTED_SHOWN_MS,
   SILENT_AFTER_MS,
   viewerTurn,
@@ -54,6 +55,11 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send 
     setShownTurn(turn);
     setBet('');
     setAttempt(a => a && { ...a, failed: false, sent: { ...a.sent, turn: '' } });
+  }
+  if (attempt) {
+    const kept = rememberSent(attempt.sent, own, turn);
+    if (kept === null) setAttempt(null);
+    else if (kept !== attempt.sent) setAttempt(a => a && { ...a, sent: { ...a.sent, accepted: true } });
   }
 
   const seq = attempt?.sent.seq;

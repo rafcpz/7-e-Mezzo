@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   isMyTurn,
   proposalMessage,
+  rememberSent,
   REJECTED_SHOWN_MS,
   SILENT_AFTER_MS,
   viewerTurn,
@@ -93,6 +94,33 @@ describe('proposalMessage', () => {
   it('an answer to an older proposal is not shown', () => {
     expect(message({ own: own('rejected', sent.seq - 1), resultAt: 1000 })?.kind).toBe('waiting');
     expect(message({ own: own('accepted', sent.seq - 1), resultAt: 1000 })?.kind).toBe('waiting');
+  });
+});
+
+describe('rememberSent', () => {
+  it('notes that the dealer accepted', () => {
+    expect(rememberSent(sent, own('accepted'), 'T')).toEqual({ ...sent, accepted: true });
+    expect(rememberSent(sent, own(), 'T')).toBe(sent);
+    expect(rememberSent(sent, own('rejected'), 'T')).toBe(sent);
+    expect(rememberSent(sent, null, 'T')).toBe(sent);
+    expect(rememberSent(sent, own('accepted', sent.seq - 1), 'T')).toBe(sent); // an older proposal's answer
+  });
+
+  it('forgets an accepted bet once its turn has passed', () => {
+    const accepted = rememberSent(sent, own('accepted'), 'T')!;
+    expect(rememberSent(accepted, own('accepted'), 'T')).toBe(accepted);
+    // Also when the dealer's page, reloaded, takes the acceptance back in the meantime
+    expect(rememberSent(accepted, own('rejected'), 'U')).toBeNull();
+    // The turn marked as gone for good (it may have come back with an undo)
+    expect(rememberSent({ ...accepted, turn: '' }, own('rejected'), 'T')).toBeNull();
+    // Accepted and passed, both at once (the phone was away)
+    expect(rememberSent({ ...sent, turn: '' }, own('accepted'), 'T')).toBeNull();
+  });
+
+  it('keeps a bet that was never accepted, so a late refusal is still told', () => {
+    const passed = { ...sent, turn: '' };
+    expect(rememberSent(passed, own(), 'U')).toBe(passed);
+    expect(rememberSent(passed, own('rejected'), 'U')).toBe(passed);
   });
 });
 
