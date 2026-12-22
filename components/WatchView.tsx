@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
-import { loadIdentity, saveIdentity } from '../sync/room';
+import { loadIdentity, loadTurnSound, saveIdentity, saveTurnSound } from '../sync/room';
+import { unlockChime } from '../sync/turnChime';
 import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
@@ -12,7 +14,7 @@ import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
 
 // The page of someone watching a shared game: it can only propose its own bet. It must not import the
-// game store, the sounds or the coin plate: it draws the snapshot it receives.
+// game store, the coin sounds or the coin plate: it draws the snapshot it receives.
 
 const noop = () => {};
 const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -28,7 +30,21 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   const watch = useWatch(roomId);
   const [identity, setIdentity] = useState<string | null>(() => loadIdentity(roomId));
   const [choosing, setChoosing] = useState(false);
+  const [sound, setSound] = useState(() => loadTurnSound());
   useWakeLock(true);
+
+  // Browsers only start audio from a tap: any tap on the page readies the chime
+  useEffect(() => {
+    if (!sound) return;
+    const events = ['pointerup', 'click'] as const;
+    events.forEach(e => document.addEventListener(e, unlockChime, true));
+    return () => events.forEach(e => document.removeEventListener(e, unlockChime, true));
+  }, [sound]);
+  const toggleSound = () => {
+    saveTurnSound(!sound);
+    setSound(!sound);
+    if (!sound) unlockChime(); // this tap is the gesture
+  };
 
   const snapshot = watch.snapshot;
   // The phone takes part (it is counted, and may propose) also while "Chi sei?" is up, and offline
@@ -68,7 +84,17 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     );
   }
 
-  return <Table snapshot={snapshot} meId={me.id} watch={watch} link={link} onChange={() => setChoosing(true)} />;
+  return (
+    <Table
+      snapshot={snapshot}
+      meId={me.id}
+      watch={watch}
+      link={link}
+      onChange={() => setChoosing(true)}
+      sound={sound}
+      onSound={toggleSound}
+    />
+  );
 };
 
 const NewerMessage: React.FC = () => (
@@ -93,7 +119,9 @@ const Table: React.FC<{
   watch: ReturnType<typeof useWatch>;
   link: ReturnType<typeof useViewerLink>;
   onChange: () => void;
-}> = ({ snapshot, meId, watch, link, onChange }) => {
+  sound: boolean;
+  onSound: () => void;
+}> = ({ snapshot, meId, watch, link, onChange, sound, onSound }) => {
   const me = snapshot.players.find(p => p.id === meId)!;
   const stale = staleSeconds(watch, watch.now);
   const seated: Player[] = snapshot.players
@@ -125,13 +153,20 @@ const Table: React.FC<{
         >
           {formatBalance(me.balance)}
         </p>
-        <button
-          type="button"
-          className="mt-1 min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer"
-          onClick={onChange}
-        >
-          Non sei tu?
-        </button>
+        <div className="mt-1 flex items-center justify-center">
+          <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
+            Non sei tu?
+          </button>
+          <button
+            type="button"
+            aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
+            aria-pressed={sound}
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-felt-text cursor-pointer"
+            onClick={onSound}
+          >
+            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          </button>
+        </div>
       </section>
 
       <p data-testid="watch-status" className="text-center text-sm text-felt-text">
@@ -158,7 +193,15 @@ const Table: React.FC<{
         {challenger && !isMyTurn(snapshot, me.id) && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
       </section>
 
-      <ProposalPanel key={me.id} snapshot={snapshot} me={me} phase={watch.phase} own={link.own} send={link.send} />
+      <ProposalPanel
+        key={me.id}
+        snapshot={snapshot}
+        me={me}
+        phase={watch.phase}
+        own={link.own}
+        send={link.send}
+        chime={sound}
+      />
 
       <section>
         <PlayerStrip players={seated} dealerId={snapshot.dealerId} balances={balances} played={played} cardRef={noop} />

@@ -11,6 +11,8 @@ Nessuna idea in sospeso.
   avviso delle animazioni ridotte con il menu aperto, piatto pieno con il totale leggibile sul bordo senza coprire
   monete e banconote, scroll della pagina su schermo basso con le monete che restano nel piatto, layout in
   orizzontale, pannello "Chi entra, chi esce?" e sezione "Impostazioni della partita".
+- **Suono "tocca a te" sul telefono di chi punta,** su iPhone e Android: serve un tocco sulla pagina dopo averla
+  aperta o ricaricata, e con l'interruttore silenzioso dell'iPhone può restare muto.
 - **Puntata proposta, con due o tre telefoni veri e il Firebase vero** (i test usano solo il canale finto e
   l'emulatore): proporre da iPhone (Safari) e Android (Chrome) e vedere l'avviso e la vibrazione sul telefono del
   banco; "Tocca a te" e "Proponi" raggiungibili senza fatica su uno schermo basso, anche con la tastiera di

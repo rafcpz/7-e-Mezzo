@@ -1,6 +1,6 @@
 // Phase 2 in the browser: the challenger proposes the bet from their own phone, and the dealer sees how
 // many phones are connected. The dealer's phone only fills its bet field: it never plays a hand.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import {
   APP,
   balance,
@@ -615,5 +615,56 @@ test('without network the player cannot propose', async ({ browser }) => {
   await proposeButton(viewer).click();
   await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
   await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await context.close();
+});
+
+// The turn chime is the only sound of the watch page: each one starts two notes
+const countNotes = (context: BrowserContext) =>
+  context.addInitScript(() => {
+    const w = window as unknown as { notes: number };
+    w.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      w.notes++;
+      start.call(this, when);
+    };
+  });
+const notes = (page: Page) => page.evaluate(() => (window as unknown as { notes: number }).notes);
+
+test('a chime says your turn has started, unless you turn it off', async ({ browser }) => {
+  const context = await newContext(browser);
+  await countNotes(context);
+  const host = await context.newPage();
+  const link = await startShared(host); // "Giocatore 2" is up
+  const anna = await watchAs(context, link, 'Anna');
+  const panel = anna.getByRole('heading', { name: 'Tocca a te' });
+  const pick = (name: string) =>
+    host.getByRole('group', { name: 'Chi gioca' }).getByRole('button', { name, exact: true }).click();
+
+  await expect(panel).toBeHidden();
+  expect(await notes(anna)).toBe(0);
+
+  await pick('Anna');
+  await expect(panel).toBeVisible();
+  await expect.poll(() => notes(anna)).toBe(2);
+
+  // Once per turn: nothing more while it lasts, and again when the turn comes back
+  await anna.waitForTimeout(500);
+  expect(await notes(anna)).toBe(2);
+  await pick('Bruno');
+  await expect(panel).toBeHidden();
+  await pick('Anna');
+  await expect.poll(() => notes(anna)).toBe(4);
+
+  // Turned off, and remembered after a reload
+  await anna.getByRole('button', { name: 'Spegni il suono' }).click();
+  await pick('Bruno');
+  await expect(panel).toBeHidden();
+  await pick('Anna');
+  await expect(panel).toBeVisible();
+  await anna.waitForTimeout(500);
+  expect(await notes(anna)).toBe(4);
+  await anna.reload();
+  await expect(anna.getByRole('button', { name: 'Accendi il suono' })).toBeVisible();
   await context.close();
 });
