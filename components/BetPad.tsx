@@ -1,0 +1,151 @@
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { formatAmountInput, formatEuro, toCurrency } from '../balances';
+import { haptic } from '../haptics';
+import { coinImage, coinsPainted, noteImage, paintCoins } from '../tavolo/coinArt';
+import { addToBet, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
+
+// The keys that build a bet: the dealer's screen (HandControls) and the challenger's own phone
+// (ProposalPanel) use the same ones. It holds no amount: `bet` is the text of the bet field.
+
+// Coins from 5c to 2 €, then the 5 € and 10 € banknotes. 5c and 10c stay locked
+// until the bet reaches the minimum (the ante): you can then refine it to 25c, 30c...
+const BET_COINS = [5, 10, 20, 50, 100, 200] as const;
+const BET_NOTES = [500, 1000] as const;
+const SMALL_COINS: readonly number[] = [5, 10];
+
+// Tighter on 360px phones, where the four would not fit on one row
+const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
+
+function buttonFaces(): Record<number, string> {
+  const faces: Record<number, string> = {};
+  for (const d of BET_COINS) faces[d] = coinImage(d, 104);
+  for (const d of BET_NOTES) faces[d] = noteImage(d, 148);
+  return faces;
+}
+
+interface Props {
+  bet: string;
+  onBet: (value: string) => void;
+  error: string | null;
+  ante: number;
+  pot: number;
+  allInDisabled: boolean;
+  sound: boolean;             // haptic feedback follows the sound setting
+  label?: React.ReactNode;    // takes the place of "Puntata" and its pieces
+  // Whether "Altro" is open, when the caller must keep it while this component is not on screen
+  field?: [boolean, React.Dispatch<React.SetStateAction<boolean>>];
+}
+
+export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDisabled, sound, label, field }) => {
+  const ownField = useState(false);
+  const [showField, setShowField] = field ?? ownField;
+  // Already painted (the plate paints them too): no blank buttons for a frame
+  const [faces, setFaces] = useState<Record<number, string>>(() => (coinsPainted() ? buttonFaces() : {}));
+  const tap = (ms: number) => haptic(ms, sound);
+
+  // The coin faces are painted once the fonts are in
+  useEffect(() => {
+    let alive = true;
+    paintCoins().then(() => {
+      if (alive) setFaces(buttonFaces());
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const hasError = !!error;
+  const current = betValue(bet);
+  const tooLittle = pot < ante;
+  const pieceOfPot = Math.max(0, toCurrency(pot - ante));
+  const minBet = minimumBet(ante, pot);
+  const smallUnlocked = isAtLeastMinimum(current, ante, pot);
+  const canAdd = (euros: number) => !hasError && toCurrency(current + euros) <= pot + 0.001;
+  const pieces = current > 0 && Number.isFinite(current) ? piecesFor(current * 100).map(pieceLabel).join(' + ') : '';
+
+  return (
+    <div>
+      <div className="flex justify-between items-baseline gap-2 text-sm text-felt-text mb-1">
+        {label ?? (
+          <span className="min-w-0 truncate">
+            Puntata
+            {pieces && <span className="ml-1.5 text-xs text-felt-text tabular-nums">{pieces}</span>}
+          </span>
+        )}
+        <button
+          onClick={() => onBet('')}
+          aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
+          className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
+        >
+          {formatEuro(current)}
+        </button>
+      </div>
+      <span aria-live="polite" aria-atomic="true" className="sr-only">Puntata {formatEuro(current)}</span>
+      <div className="flex gap-1.5 items-center flex-wrap">
+        {BET_COINS.map(d => {
+          const locked = SMALL_COINS.includes(d) && !smallUnlocked;
+          return (
+            <button
+              key={d}
+              aria-label={`Aggiungi ${formatEuro(d / 100)}`}
+              title={locked ? `Si sblocca dalla puntata minima di ${formatEuro(minBet)}` : undefined}
+              disabled={locked || !canAdd(d / 100)}
+              onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
+              className="w-[44px] h-[44px] shrink-0 rounded-full grid place-items-center disabled:opacity-35"
+            >
+              {faces[d] && <img alt="" src={faces[d]} width={44} height={44} className="drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
+            </button>
+          );
+        })}
+        {BET_NOTES.map(d => (
+          <button
+            key={d}
+            aria-label={`Aggiungi ${formatEuro(d / 100)}`}
+            disabled={!canAdd(d / 100)}
+            onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
+            className="h-[44px] shrink-0 grid place-items-center disabled:opacity-35"
+          >
+            {faces[d] && <img alt="" src={faces[d]} className="h-[32px] w-auto drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1.5 flex-wrap mt-1.5">
+        <button className={quick} disabled={tooLittle || hasError} onClick={() => { tap(6); onBet(formatAmountInput(ante)); }}>
+          Imposta
+        </button>
+        <button className={quick} disabled={pieceOfPot <= 0 || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
+          Banco − imposta
+        </button>
+        <button
+          className={quick}
+          disabled={allInDisabled || hasError}
+          title={allInDisabled ? 'Non disponibile al primo giro del mazziere' : 'Punta tutto il piatto'}
+          onClick={() => { tap(6); onBet(formatAmountInput(pot)); }}
+        >
+          Tutto
+        </button>
+        <button className={quick} aria-expanded={showField} onClick={() => setShowField(s => !s)}>
+          Altro
+        </button>
+      </div>
+      {tooLittle && !hasError && (
+        <p className="text-xs text-felt-text mt-1">Il piatto è meno dell'imposta: si può puntare solo il piatto.</p>
+      )}
+      {showField && (
+        <input
+          type="text"
+          inputMode="decimal"
+          value={bet}
+          onChange={e => onBet(e.target.value)}
+          placeholder="0,00"
+          aria-label="Puntata in euro"
+          className={`mt-1.5 w-full min-h-[44px] rounded-xl bg-black/30 px-3 text-lg text-white tabular-nums outline-none ${hasError ? 'ring-2 ring-loss' : 'focus:ring-2 focus:ring-gold'}`}
+        />
+      )}
+      {error && (
+        <p role="alert" className="text-loss text-sm mt-1 font-medium flex items-center gap-1">
+          <AlertTriangle size={14} /> {error}
+        </p>
+      )}
+    </div>
+  );
+};

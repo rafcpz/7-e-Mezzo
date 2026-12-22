@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
+import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
 import { loadIdentity, saveIdentity } from '../sync/room';
 import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
+import { useViewerLink } from '../sync/useViewerLink';
+import { isMyTurn } from '../sync/proposalMessage';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
 
-// The read-only page of someone watching a shared game. It must not import the game store,
-// the sounds or the coin plate: it only draws the snapshot it receives.
+// The page of someone watching a shared game: it can only propose its own bet. It must not import the
+// game store, the sounds or the coin plate: it draws the snapshot it receives.
 
 const noop = () => {};
 const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -28,6 +31,8 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   useWakeLock(true);
 
   const snapshot = watch.snapshot;
+  // The phone takes part (it is counted, and may propose) also while "Chi sei?" is up, and offline
+  const link = useViewerLink(roomId, snapshot !== null && watch.phase !== 'ended');
   if (!snapshot) {
     if (watch.phase === 'ended') return <Message>La partita non esiste o è finita.</Message>;
     if (watch.phase === 'invalid') return <Message>Questo link non è valido.</Message>;
@@ -39,7 +44,8 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   if (!me || choosing) {
     return (
       <main className="min-h-screen px-4 py-8 font-sans text-felt-text max-w-md mx-auto">
-        <h1 className="font-display text-3xl text-white mb-4">Chi sei?</h1>
+        <h1 className="font-display text-3xl text-white mb-1">Chi sei?</h1>
+        <p className="mb-4 text-sm text-felt-text">Chi tiene il banco vede quanti telefoni sono collegati.</p>
         <ul className="flex flex-col gap-2">
           {snapshot.players.map(p => (
             <li key={p.id}>
@@ -62,7 +68,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     );
   }
 
-  return <Table snapshot={snapshot} meId={me.id} watch={watch} onChange={() => setChoosing(true)} />;
+  return <Table snapshot={snapshot} meId={me.id} watch={watch} link={link} onChange={() => setChoosing(true)} />;
 };
 
 const NewerMessage: React.FC = () => (
@@ -85,8 +91,9 @@ const Table: React.FC<{
   snapshot: ViewSnapshot;
   meId: string;
   watch: ReturnType<typeof useWatch>;
+  link: ReturnType<typeof useViewerLink>;
   onChange: () => void;
-}> = ({ snapshot, meId, watch, onChange }) => {
+}> = ({ snapshot, meId, watch, link, onChange }) => {
   const me = snapshot.players.find(p => p.id === meId)!;
   const stale = staleSeconds(watch, watch.now);
   const seated: Player[] = snapshot.players
@@ -147,8 +154,11 @@ const Table: React.FC<{
           Giro {snapshot.giro}
           {snapshot.giriPerDealer ? ` di ${snapshot.giriPerDealer}` : ''}
         </p>
-        {challenger && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
+        {/* My own turn is said by the panel below */}
+        {challenger && !isMyTurn(snapshot, me.id) && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
       </section>
+
+      <ProposalPanel key={me.id} snapshot={snapshot} me={me} phase={watch.phase} own={link.own} send={link.send} />
 
       <section>
         <PlayerStrip players={seated} dealerId={snapshot.dealerId} balances={balances} played={played} cardRef={noop} />

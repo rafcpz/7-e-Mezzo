@@ -1,10 +1,22 @@
-import { formatAmountInput, parseAmount, toCurrency } from '../balances';
+import { formatAmountInput, isApproximatelyZero, parseAmount, toCurrency, validateAmount } from '../balances';
 import { toCoins, type Denom } from './coinPhysics';
 
+/** What the bet field's text is worth: 0 while it is empty or not a number. */
+export function betValue(bet: string): number {
+  const value = parseAmount(bet);
+  return Number.isNaN(value) ? 0 : value;
+}
+
 /** The bet field's text plus a coin, written with the Italian comma. An empty or invalid field counts as 0. */
-export function addToBet(bet: string, euros: number): string {
-  const current = parseAmount(bet);
-  return formatAmountInput((Number.isNaN(current) ? 0 : current) + euros);
+export const addToBet = (bet: string, euros: number): string => formatAmountInput(betValue(bet) + euros);
+
+/** Why this text can't be the bet, as shown under the field; null when it can, or nothing is typed yet. */
+export function betError(bet: string, pot: number): string | null {
+  const invalid = validateAmount(bet);
+  if (invalid) return invalid;
+  const amount = betValue(bet);
+  // A small tolerance for a typed "all in"
+  return amount > pot && !isApproximatelyZero(amount - pot) ? 'La puntata non può superare il piatto!' : null;
 }
 
 /** The smallest bet allowed: the ante, or the whole pot when the pot is lower than the ante. */
