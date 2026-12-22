@@ -11,6 +11,7 @@ export interface SentProposal {
   amountCents: number;
   turn: string; // viewerTurn when it was sent; emptied for good once that turn has passed
   sentAt: number; // this phone's clock
+  accepted?: boolean; // the dealer has answered 'accepted'
 }
 
 export const SILENT_AFTER_MS = 8000;
@@ -32,6 +33,18 @@ export const viewerTurn = (s: ViewSnapshot): string =>
 export function isMyTurn(s: ViewSnapshot, playerId: string): boolean {
   const me = s.players.find((p) => p.id === playerId);
   return !!me && s.roundActive && s.challengerId === me.id && !me.played && !me.away && !me.isDealer;
+}
+
+/**
+ * What to remember of the last proposal sent, as its answer and the turn change. `null`: forget it. An
+ * accepted bet whose turn has passed is done with: a dealer's page that was reloaded takes its
+ * acceptance back, and that must not be shown as a refusal of a hand already played.
+ */
+export function rememberSent(sent: SentProposal, own: Proposal | null, turn: string): SentProposal | null {
+  const accepted = sent.accepted || (own?.seq === sent.seq && own.result === 'accepted');
+  if (!accepted) return sent;
+  if (turn !== sent.turn) return null;
+  return sent.accepted ? sent : { ...sent, accepted };
 }
 
 export function proposalMessage(a: {

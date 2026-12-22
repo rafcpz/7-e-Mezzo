@@ -45,6 +45,16 @@ const roomSnapshot = (page: Page, roomId: string) =>
     return JSON.parse(room.json) as { seq: number; players: Array<{ id: string; name: string }> };
   }, CHANNEL + roomId);
 
+// The answers written on the proposals of a room, one per phone that has proposed
+const answersIn = (page: Page, roomId: string) =>
+  page.evaluate(
+    prefix =>
+      Object.keys(localStorage)
+        .filter(key => key.startsWith(prefix))
+        .map(key => (JSON.parse(localStorage.getItem(key)!) as { result?: string }).result),
+    `${CHANNEL}proposte:${roomId}:`,
+  );
+
 const channelKeys = (page: Page, roomId: string) =>
   page.evaluate(
     ([prefix, id]) => Object.keys(localStorage).filter(key => key.startsWith(prefix) && key.includes(id)),
@@ -272,13 +282,38 @@ test('a proposal still works after the dealer reloads', async ({ browser }) => {
   await host.getByRole('button', { name: 'Riprendi' }).click();
   await expect(viewer.locator('body')).toHaveAttribute('data-republished', 'yes');
 
-  // The answered proposal is still in the room: it is not applied a second time
+  // The answered proposal is still in the room: it is not applied a second time. The new page's field
+  // is empty, so the player is no longer told that the bank has the bet
   await expect(fieldAmount(host, '0,00 €')).toBeVisible();
   await expect(notice(host)).toHaveCount(0);
+  await expect(outcome(viewer)).toHaveText('Proposta di 0,20 € rifiutata: riprova.');
 
   await proposeTyped(viewer, '0,40');
   await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
   await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await context.close();
+});
+
+test('after a reload, a bet already played is not said to be refused', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+
+  await proposeTyped(viewer, '0,20');
+  await expect(outcome(viewer)).toHaveText(accepted('0,20 €'));
+  await dealerWins(host).click();
+  await expect(potOf(viewer)).toHaveText('1,00 €');
+
+  await host.goto(APP);
+  await host.getByRole('button', { name: 'Riprendi' }).click();
+  await expect.poll(() => answersIn(viewer, roomId)).toEqual(['rejected']);
+  // The next hand reaches the viewer after that answer did: nothing is said about the old bet
+  await addCoin(host, '0,20 €');
+  await dealerWins(host).click();
+  await expect(potOf(viewer)).toHaveText('1,20 €');
+  await expect(outcome(viewer)).toHaveText('');
   await context.close();
 });
 
