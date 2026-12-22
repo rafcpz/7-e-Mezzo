@@ -86,13 +86,13 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
       <span aria-live="polite" aria-atomic="true" className="sr-only">Puntata {formatEuro(current)}</span>
       <div className="flex gap-1.5 items-center flex-wrap">
         {BET_COINS.map(d => {
-          const locked = SMALL_COINS.includes(d) && !smallUnlocked;
+          const coinLocked = SMALL_COINS.includes(d) && !smallUnlocked;
           return (
             <button
               key={d}
               aria-label={`Aggiungi ${formatEuro(d / 100)}`}
-              title={locked ? `Si sblocca dalla puntata minima di ${formatEuro(minBet)}` : undefined}
-              disabled={locked || !canAdd(d / 100)}
+              title={coinLocked ? `Si sblocca dalla puntata minima di ${formatEuro(minBet)}` : undefined}
+              disabled={coinLocked || !canAdd(d / 100)}
               onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
               className="w-[44px] h-[44px] shrink-0 rounded-full grid place-items-center disabled:opacity-35"
             >
