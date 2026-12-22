@@ -250,6 +250,15 @@ describe('firebase channel (emulator)', () => {
     expect(t.claim.states).toEqual(['held']);
   });
 
+  // The server has dropped the claim: the new one must reach it before the proposal does
+  it('a proposal sent as the line comes back does not overtake the claim', async () => {
+    const t = await claimed();
+    goOffline(t.line);
+    await until(async () => expect(await t.holder()).toBeNull());
+    goOnline(t.line);
+    await expect(t.viewer.channel.sendProposal(t.id, draft)).resolves.toBeUndefined();
+  });
+
   it('a phone whose player was taken while its line was down is told', async () => {
     const t = await claimed();
     goOffline(t.line);
