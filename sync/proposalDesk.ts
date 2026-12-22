@@ -29,42 +29,46 @@ export interface ProposalDeskOptions {
 // Answers sent per proposal before giving up: a write that is refused for good must not loop
 const MAX_ANSWERS = 3;
 
+// One proposal of one phone. `at` is part of which one it is: a phone that reloads can reuse a seq.
 interface Judged {
   seq: number;
-  result?: ProposalResult; // unset until decided (and for good if judging failed)
+  at: number;
+  result?: ProposalResult; // unset while undecided (and for good if left alone, or judging failed)
   sent: number; // answers sent so far
 }
 
 export class ProposalDesk {
   private readonly options: ProposalDeskOptions;
   private readonly judged = new Map<string, Judged>(); // the newest proposal of each phone
-  private applied: { uid: string; seq: number; at: number; turn: string; from: number } | null = null;
+  private applied: { uid: string; judged: Judged; turn: string; from: number } | null = null;
 
   constructor(options: ProposalDeskOptions) {
     this.options = options;
   }
 
   /**
-   * The channel's whole list, delivered again on every change. Each proposal (same phone, same seq)
-   * is judged once; while it comes back without the answer given, the same answer is sent again, for
+   * The channel's whole list, delivered again on every change. Each proposal (same phone, seq and
+   * `at`) is judged once; while it comes back without the answer given, the same answer is sent again, for
    * a write can be lost when the line drops. Never throws.
    */
   receive(list: Proposal[]): void {
-    const fresh: Proposal[] = [];
+    const fresh: Array<[Proposal, Judged]> = [];
     for (const proposal of list) {
-      const known = this.judged.get(proposal.uid);
-      if (known && proposal.seq <= known.seq) {
-        if (proposal.seq === known.seq && proposal.result !== known.result && known.sent < MAX_ANSWERS) {
-          this.send(proposal.uid, known);
+      const { uid, seq, at, result } = proposal;
+      const known = this.judged.get(uid);
+      if (known && seq <= known.seq && at <= known.at) {
+        if (seq === known.seq && at === known.at && result !== known.result && known.sent < MAX_ANSWERS) {
+          this.send(uid, known);
         }
-      } else if (proposal.result === undefined) {
-        this.judged.set(proposal.uid, { seq: proposal.seq, sent: 0 });
-        fresh.push(proposal);
+      } else if (result === undefined) {
+        const judged = { seq, at, sent: 0 };
+        this.judged.set(uid, judged);
+        fresh.push([proposal, judged]);
       }
     }
-    for (const proposal of fresh.sort((a, b) => a.at - b.at)) {
+    for (const [proposal, judged] of fresh.sort((a, b) => a[0].at - b[0].at)) {
       try {
-        this.judge(proposal);
+        this.judge(proposal, judged);
       } catch {
         // one failing callback must not stop the other proposals, nor reach the channel
       }
@@ -72,9 +76,8 @@ export class ProposalDesk {
   }
 
   // Nothing to say to a phone that has proposed something else since
-  private decide(uid: string, seq: number, result: ProposalResult): void {
-    const judged = this.judged.get(uid);
-    if (judged?.seq !== seq) return;
+  private decide(uid: string, judged: Judged, result: ProposalResult): void {
+    if (this.judged.get(uid) !== judged) return;
     judged.result = result;
     this.send(uid, judged);
   }
@@ -89,30 +92,32 @@ export class ProposalDesk {
     }
   }
 
-  private judge({ uid, playerId, amountCents, seq, at }: Proposal): void {
+  private judge({ uid, playerId, amountCents, seq, at }: Proposal, judged: Judged): void {
     const now = this.options.current();
     const { from, next } = this.options.turnRange(now);
     const snapshot = snapshotSeqOf(seq);
+    // A snapshot this page has not published: another tab of the dealer may have, and answering would
+    // undo what that tab says
+    if (snapshot >= next) return;
     const player = now.state.players.find((p) => p.id === playerId);
     const good =
-      at > (this.applied?.at ?? -Infinity) &&
+      at > (this.applied?.judged.at ?? -Infinity) &&
       snapshot >= from &&
-      snapshot < next &&
       player !== undefined &&
       isValidBet(playerId, amountCents, now.state, now.challengerId);
     if (!good) {
-      this.decide(uid, seq, 'rejected');
+      this.decide(uid, judged, 'rejected');
       return;
     }
     const turn = turnKey(now.state, now.challengerId);
     this.options.onAccepted({ playerId, name: player.name, amountCents, turn });
     const replaced = this.applied;
-    this.applied = { uid, seq, at, turn, from };
-    this.decide(uid, seq, 'accepted');
+    this.applied = { uid, judged, turn, from };
+    this.decide(uid, judged, 'accepted');
     // Another phone's bet was in the field for this very turn, and no longer is. This is news to that
     // phone, so it is sent even if the earlier answer has used up its repeats.
     if (replaced && replaced.uid !== uid && replaced.turn === turn && replaced.from === from) {
-      this.decide(replaced.uid, replaced.seq, 'rejected');
+      this.decide(replaced.uid, replaced.judged, 'rejected');
     }
   }
 }

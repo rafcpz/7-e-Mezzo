@@ -59,11 +59,13 @@ describe('ProposalDesk', () => {
     expect(onAccepted).not.toHaveBeenCalled();
   });
 
-  it('refuses a proposal whose snapshot was never published, however large its seq', () => {
+  // Another tab of the dealer may have published that snapshot: refusing would undo its answer
+  it('leaves unanswered a proposal whose snapshot it has not published, however large its seq', () => {
     const { desk, proposal, answer, onAccepted } = setup();
     desk.receive([proposal('forger', 40, { on: 8 })]); // the snapshot the next publication will get
     desk.receive([proposal('other', 40, { seq: Number.MAX_SAFE_INTEGER })]);
-    expect(answer.mock.calls.map((c) => c[2])).toEqual(['rejected', 'rejected']);
+    desk.receive([proposal('third', 40, { on: 8, playerId: 'p3' })]); // nor when it is wrong besides
+    expect(answer).not.toHaveBeenCalled();
     expect(onAccepted).not.toHaveBeenCalled();
     desk.receive([proposal('phone', 40, { seq: 8 * SEQ_SPAN - 1 })]); // the last value of snapshot 7
     expect(onAccepted).toHaveBeenCalledOnce();
@@ -126,6 +128,25 @@ describe('ProposalDesk', () => {
       ['phone', first.seq, 'accepted'], // said again for the delivery without it
       ['phone', second.seq, 'accepted'],
     ]);
+  });
+
+  it('judges anew a reloaded phone that reuses a seq', () => {
+    const { desk, proposal, answer, onAccepted } = setup();
+    const first = proposal('phone', 40);
+    desk.receive([first]);
+    const again = proposal('phone', 60, { seq: first.seq }); // written later
+    desk.receive([again]);
+    expect(onAccepted.mock.calls.map((c) => c[0].amountCents)).toEqual([40, 60]);
+    expect(answer.mock.calls.map((c) => c[2])).toEqual(['accepted', 'accepted']);
+    desk.receive([first]); // the older one coming back is neither judged nor answered
+    expect(answer).toHaveBeenCalledTimes(2);
+  });
+
+  it('judges anew a later proposal even with a lower seq', () => {
+    const { desk, proposal, onAccepted } = setup();
+    desk.receive([proposal('phone', 40, { seq: 5 * SEQ_SPAN + 1 })]);
+    desk.receive([proposal('phone', 60, { seq: 5 * SEQ_SPAN })]);
+    expect(onAccepted.mock.calls.map((c) => c[0].amountCents)).toEqual([40, 60]);
   });
 
   it('gives the same answer again while the proposal comes back without it, 3 times at most', () => {
