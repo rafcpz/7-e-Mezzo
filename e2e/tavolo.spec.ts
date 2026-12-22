@@ -117,7 +117,11 @@ test('a lost device brings the 2D table back, is tried once more, then left alon
     const ask = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (...a) { const d = await ask.apply(this, a); devices.push(d); return d; };
   });
-  const lose = () => page.evaluate(() => { (window as unknown as { devices: GPUDevice[] }).devices.pop()!.destroy(); });
+  // All of them: in development React mounts twice, and the first mount's device may arrive last
+  const lose = () => page.evaluate(() => {
+    const devices = (window as unknown as { devices: GPUDevice[] }).devices.splice(0);
+    for (const d of devices) d.destroy();
+  });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await start(page, 'prova');
   await expect(root(page)).toHaveAttribute('data-light', 'alogena', { timeout: 40_000 });
