@@ -30,7 +30,7 @@ const myTurn = (viewer: Page) => viewer.getByRole('heading', { name: 'Tocca a te
 const proposeButton = (viewer: Page) => viewer.getByRole('button', { name: /^Proponi/ });
 const outcome = (viewer: Page) => viewer.getByTestId('proposal-outcome');
 const addCoin = (page: Page, amount: string) => page.getByRole('button', { name: `Aggiungi ${amount}` }).click();
-const accepted = (amount: string) => `Il banco ha la tua puntata di ${amount}.`;
+const accepted = (amount: string) => `Il banco ha ricevuto la tua proposta di ${amount}.`;
 
 async function proposeTyped(viewer: Page, text: string) {
   const field = viewer.getByLabel('Puntata in euro');

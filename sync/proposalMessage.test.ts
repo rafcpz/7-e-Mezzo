@@ -62,8 +62,8 @@ describe('proposalMessage', () => {
     expect(message({ turn: 'U', now: sent.sentAt + SILENT_AFTER_MS })).toBeNull();
   });
 
-  it('accepted: the dealer has the bet, while the turn lasts', () => {
-    const accepted = { kind: 'accepted', text: 'Il banco ha la tua puntata di 0,40 €.' };
+  it('accepted: the dealer has received it, while the turn lasts', () => {
+    const accepted = { kind: 'accepted', text: 'Il banco ha ricevuto la tua proposta di 0,40 €.' };
     expect(message({ own: own('accepted'), resultAt: 1200, now: 1200 })).toEqual(accepted);
     // For as long as the turn lasts, however long that is
     expect(message({ own: own('accepted'), resultAt: 1200, now: 600_000 })).toEqual(accepted);

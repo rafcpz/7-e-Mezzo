@@ -35,5 +35,5 @@ Nessuna idea in sospeso.
   - se serve proteggersi di più: App Check.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
   chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano.
-- **"Il banco ha la tua puntata di …"** resta sul telefono di chi ha proposto finché dura il turno, anche se poi
+- **"Il banco ha ricevuto la tua proposta di …"** resta sul telefono di chi ha proposto finché dura il turno, anche se poi
   il banco cambia o azzera l'importo.
