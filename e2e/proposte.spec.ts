@@ -21,6 +21,7 @@ const hostPot = (host: Page) => host.getByTestId('pot-total');
 const fieldAmount = (host: Page, amount: string) =>
   host.getByRole('button', { name: `Puntata ${amount}, tocca per azzerare` });
 const dealerWins = (host: Page) => host.getByRole('button', { name: /Vince il banco/ });
+const useIt = (host: Page) => host.getByRole('button', { name: 'Usa', exact: true });
 const chooseChallenger = (host: Page, name: string) =>
   host.getByRole('group', { name: 'Chi gioca' }).getByRole('button', { name }).click();
 
@@ -126,6 +127,8 @@ test("a proposal fills the dealer's field and only the dealer plays the hand", a
       if (!document.querySelector('[data-testid="proposal-notice"]')) return;
       const buttons = [...document.querySelectorAll<HTMLButtonElement>('button.outcome-btn')];
       document.body.dataset.atNotice = buttons.map(b => (b.disabled ? 'locked' : 'free')).join(' ');
+      const close = [...document.querySelectorAll('button')].find(b => b.textContent!.startsWith('Chiudi banco'))!;
+      document.body.dataset.closeAtNotice = close.disabled ? 'locked' : 'free';
       observer.disconnect();
     }).observe(document.body, { subtree: true, childList: true, attributes: true });
   });
@@ -139,6 +142,7 @@ test("a proposal fills the dealer's field and only the dealer plays the hand", a
   await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
   // The amount changed by itself under the dealer's finger: for a moment no hand can be played
   await expect(host.locator('body')).toHaveAttribute('data-at-notice', 'locked locked');
+  await expect(host.locator('body')).toHaveAttribute('data-close-at-notice', 'free');
   await expect(dealerWins(host)).toBeEnabled();
 
   // Nothing has been played: the proposal moved no money
@@ -189,6 +193,84 @@ test('the proposal notice is announced, readable and on the same row', async ({ 
   expect(await amount.evaluate(cut)).toBe(false);
   await expect(amount).toBeInViewport({ ratio: 1 });
   await expect(pill).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
+test("the dealer's own amount is kept, and the proposed one is a tap away", async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+  const row = host.getByRole('button', { name: /tocca per azzerare/ }).locator('..');
+  const height = (await row.boundingBox())!.height;
+
+  // Said aloud and typed by the dealer before the proposal arrives
+  await addCoin(host, '0,20 €');
+  await proposeTyped(viewer, '0,40');
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(outcome(viewer)).toHaveText(accepted('0,40 €'));
+  await expect(fieldAmount(host, '0,20 €')).toBeVisible();
+  await expect(dealerWins(host)).toBeEnabled();
+  const target = (await useIt(host).boundingBox())!;
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect((await row.boundingBox())!.height).toBe(height);
+
+  // The dealer's own tap: the amount is written and no button is locked for it
+  await host.evaluate(() => {
+    document.body.dataset.everLocked = 'no';
+    new MutationObserver(() => {
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('button.outcome-btn')];
+      if (buttons.some(b => b.disabled)) document.body.dataset.everLocked = 'yes';
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+  await useIt(host).click();
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await expect(useIt(host)).toHaveCount(0);
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(host.locator('body')).toHaveAttribute('data-ever-locked', 'no');
+
+  // Changed again by the dealer: the notice stays, and so does the way back
+  await addCoin(host, '0,20 €');
+  await expect(fieldAmount(host, '0,60 €')).toBeVisible();
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await useIt(host).click();
+  await expect(fieldAmount(host, '0,40 €')).toBeVisible();
+  await context.close();
+});
+
+test('a phone that keeps sending does not keep the buttons locked', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const roomId = roomIdOf(link);
+  const viewer = await watchAs(context, link, 'Giocatore 2');
+  const send = (amountCents: number) =>
+    writeProposal(viewer, roomId, { uid: 'insistente', player: 'Giocatore 2', amountCents });
+
+  await send(20);
+  await expect(fieldAmount(host, '0,20 €')).toBeVisible();
+  await expect(dealerWins(host)).toBeEnabled();
+  // At once another amount: offered, not written
+  await send(40);
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(fieldAmount(host, '0,20 €')).toBeVisible();
+  await expect(useIt(host)).toBeVisible();
+  await expect(dealerWins(host)).toBeEnabled();
+
+  // After a while the next one is written again
+  await host.waitForTimeout(3100);
+  await send(60);
+  await expect(fieldAmount(host, '0,60 €')).toBeVisible();
+  await expect(useIt(host)).toHaveCount(0);
+  await send(40);
+  await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
+  await expect(fieldAmount(host, '0,60 €')).toBeVisible();
+
+  // What a proposal wrote does not stay for another player, although a newer one is on the notice
+  await chooseChallenger(host, 'Anna');
+  await expect(fieldAmount(host, '0,00 €')).toBeVisible();
+  await expect(notice(host)).toHaveCount(0);
   await context.close();
 });
 
@@ -323,6 +405,7 @@ test('two phones with the same name: the newest wins', async ({ browser }) => {
   await expect(notice(host)).toHaveText('Giocatore 2 propone 0,20 €');
   await expect(outcome(first)).toHaveText(accepted('0,20 €'));
 
+  await host.waitForTimeout(3100); // sooner than this, the second amount would only be offered
   await proposeTyped(second, '0,40');
   await expect(notice(host)).toHaveText('Giocatore 2 propone 0,40 €');
   await expect(fieldAmount(host, '0,40 €')).toBeVisible();

@@ -22,6 +22,7 @@ import { SharePanelBoundary } from './SharePanelBoundary';
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 import { useSharing } from '../sync/useSharing';
 import { turnKey } from '../sync/proposal';
+import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
 import type { AcceptedBet } from '../sync/proposalDesk';
 import { viewersText } from '../sync/viewersText';
 
@@ -32,6 +33,12 @@ interface ActiveGameProps {
 
 // After a proposal changes the amount by itself, no hand can be played for this long
 const OUTCOME_LOCK_MS = 700;
+
+// The turn's latest accepted proposal, and what a proposal last wrote in the bet field
+interface Proposed {
+  bet: AcceptedBet;
+  filled: Fill | null;
+}
 
 // Who should play next in this giro (none when no round is active)
 const proposeChallenger = (state: GameState) =>
@@ -83,29 +90,42 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
   const [showShare, setShowShare] = useState(false);
-  // The proposal that filled the bet field, for as long as its turn lasts
-  const [proposed, setProposed, proposedRef] = useLiveState<AcceptedBet | null>(null);
+  // The accepted proposal, for as long as its turn lasts
+  const [proposed, setProposed, proposedRef] = useLiveState<Proposed | null>(null);
   // Each proposal that changes the amount takes the next number, and the outcome buttons wait until the
   // newest one is released. Numbers only grow, so a late timer can't free the buttons of a newer one.
   const [lock, setLock] = useState(0);
   const [released, setReleased] = useState(0);
   const locked = lock > released;
 
+  const writeProposed = (bet: AcceptedBet, at: number): Fill => {
+    setBetAmount(formatAmountInput(bet.amountCents / 100));
+    setErrorMsg(null);
+    return { turn: bet.turn, amountCents: bet.amountCents, at };
+  };
   // The proposals are judged between renders, against the challenger last chosen
   const sharing = useSharing(gameState, selectedChallengerId, {
     current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
-    // A proposal only fills the bet field: the hand is played by the dealer
-    onAccepted: accepted => {
-      if (Math.round(parseAmount(betRef.current) * 100) !== accepted.amountCents) setLock(n => n + 1);
-      setBetAmount(formatAmountInput(accepted.amountCents / 100));
-      setErrorMsg(null);
-      setProposed(accepted);
+    // A proposal only fills the bet field (or offers to): the hand is played by the dealer
+    onAccepted: bet => {
+      const at = Date.now();
+      let filled = proposedRef.current?.filled ?? null;
+      if (proposalFill(betRef.current, bet, filled, at) === 'fill') {
+        filled = writeProposed(bet, at);
+        setLock(n => n + 1);
+      }
+      setProposed({ bet, filled });
       haptic(20, settings.sound);
     },
   });
+  // "Usa": the dealer's own tap, so nothing is locked. It writes the amount that was on screen.
+  const takeProposed = (shown: AcceptedBet) => {
+    const latest = proposedRef.current;
+    if (latest) setProposed({ bet: latest.bet, filled: writeProposed(shown, Date.now()) });
+  };
   // Dropped, not just hidden, at the first change of turn: an undo brings the same turn key back, and
   // the old notice must not come back with it
-  if (proposed && proposed.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
+  if (proposed && proposed.bet.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
 
   useWakeLock(true);
 
@@ -175,8 +195,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   const chooseChallenger = (id: string) => {
     // An amount proposed by one player doesn't stay in the field for another
-    const proposal = proposedRef.current;
-    if (proposal && id !== challengerRef.current && Math.round(parseAmount(betRef.current) * 100) === proposal.amountCents) {
+    const current = proposedRef.current;
+    const fromProposal = [current?.bet, current?.filled].some(p => p && holdsAmount(betRef.current, p.amountCents));
+    if (fromProposal && id !== challengerRef.current) {
       setBetAmount('');
       setErrorMsg(null);
     }
@@ -343,7 +364,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           challengerId={selectedChallengerId}
           bet={betAmount}
           error={errorMsg}
-          proposal={proposed && `${proposed.name} propone ${formatEuro(proposed.amountCents / 100)}`}
+          proposal={proposed && `${proposed.bet.name} propone ${formatEuro(proposed.bet.amountCents / 100)}`}
+          onUseProposal={
+            proposed && !holdsAmount(betAmount, proposed.bet.amountCents) ? () => takeProposed(proposed.bet) : null
+          }
           locked={locked}
           sound={settings.sound}
           onChallenger={chooseChallenger}
