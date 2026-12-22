@@ -4,7 +4,7 @@ import { TABLE_TILT, tableLayout, type TableLayout } from './tableLayout';
 type Box = { left: number; right: number; top: number; bottom: number };
 const boxes = (t: TableLayout): Box[] =>
   t.seats.map(s => {
-    const w = t.seatW * s.scale, h = t.seatH * s.scale;
+    const w = s.w * s.scale, h = t.seatH * s.scale;
     return { left: s.x - w / 2, right: s.x + w / 2, top: s.y - h / 2, bottom: s.y + h / 2 };
   });
 const overlap = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -16,7 +16,7 @@ const plateBox = (t: TableLayout): Box => ({
 });
 
 // Phones with the keypad hidden and shown, a small phone, a tablet column
-const SIZES = [[361, 430], [361, 250], [328, 220], [440, 320]] as const;
+const SIZES = [[374, 430], [374, 355], [359, 250], [328, 220], [440, 320]] as const;
 
 describe.each(SIZES)('a table of %i x %i', (width, height) => {
   it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])('%i players: every seat inside, none over another or over the plate', n => {
@@ -33,7 +33,7 @@ describe.each(SIZES)('a table of %i x %i', (width, height) => {
     for (const b of seats) expect(overlap(b, plateBox(t))).toBe(false);
     expect(t.plate.d).toBeGreaterThanOrEqual(100);
     // Still a target for a finger, and a name that can be read
-    expect(t.seatW).toBeGreaterThanOrEqual(56);
+    for (const s of t.seats) expect(s.w).toBeGreaterThanOrEqual(56);
   });
 });
 
@@ -54,9 +54,16 @@ describe('where the players sit', () => {
     expect(tableLayout(361, 430, 6).compact).toBe(false);
   });
 
-  it('a very tall box does not stretch the table into a tube', () => {
+  it('the seats at the far and near ends take the room the side ones cannot', () => {
+    const t = tableLayout(374, 355, 6);
+    expect(t.seats[0].w).toBeGreaterThanOrEqual(110); // "Giocatore 1" on one line
+    expect(t.seats[2].w).toBeLessThan(90);
+    expect(t.plate.d).toBeGreaterThanOrEqual(190);
+  });
+
+  it('a tall box does not stretch the table: it stays wider than tall, seen from a seat', () => {
     const t = tableLayout(361, 900, 4);
-    expect(t.top.height).toBeLessThanOrEqual(361 * 1.2);
+    expect(t.top.height).toBeLessThan(t.top.width);
     // ...and it sits in the middle of the box
     expect(t.plate.cy).toBeGreaterThan(400);
     expect(t.plate.cy).toBeLessThan(500);

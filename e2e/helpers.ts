@@ -25,7 +25,7 @@ export async function startGame(page: Page, opts: { ante?: string; players?: str
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
-  await expect(page.getByText('Chi gioca', { exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Chi gioca' })).toBeVisible();
 }
 
 /**
