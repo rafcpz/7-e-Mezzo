@@ -15,7 +15,7 @@ import {
 } from '../sync/proposalMessage';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
 import type { WatchPhase } from '../sync/watchState';
-import { betError, betValue, isAtLeastMinimum } from '../tavolo/bet';
+import { betError, betValue, isAtLeastMinimum, minimumHint } from '../tavolo/bet';
 
 // The watch page's "Tocca a te": the challenger builds the bet on their own phone and proposes it.
 // Proposing moves no money: the dealer's phone only fills its bet field, and the dealer plays the hand.
@@ -114,6 +114,8 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send 
     cents > 0 &&
     isAtLeastMinimum(current, snapshot.ante, snapshot.pot) &&
     cents <= Math.round(snapshot.pot * 100);
+  // Why "Proponi" is off while the bet is too small, as on the dealer's screen (an error says it itself)
+  const hint = error ? null : minimumHint(current, snapshot.ante, snapshot.pot);
 
   const propose = () => {
     haptic(14, true);
@@ -164,6 +166,7 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send 
             allInDisabled={!snapshot.allInAllowed}
             sound
           />
+          {hint && <p className="text-center text-xs text-felt-text">{hint}</p>}
           <button
             type="button"
             onClick={propose}

@@ -1,4 +1,4 @@
-import { formatAmountInput, isApproximatelyZero, parseAmount, toCurrency, validateAmount } from '../balances';
+import { formatAmountInput, formatEuro, isApproximatelyZero, parseAmount, toCurrency, validateAmount } from '../balances';
 import { toCoins, type Denom } from './coinPhysics';
 
 /** What the bet field's text is worth: 0 while it is empty or not a number. */
@@ -24,6 +24,14 @@ export const minimumBet = (ante: number, pot: number): number => toCurrency(Math
 
 /** Whether a bet has reached the minimum (with float tolerance): from here 5 and 10 cent coins unlock. */
 export const isAtLeastMinimum = (bet: number, ante: number, pot: number): boolean => bet + 0.001 >= minimumBet(ante, pot);
+
+/** What to say while the bet is below the minimum (`bet` is its value, 0 while empty); null once it is not. */
+export function minimumHint(bet: number, ante: number, pot: number): string | null {
+  const reached = isAtLeastMinimum(bet, ante, pot);
+  if (bet > 0 && reached) return null;
+  const hint = `Punta almeno ${formatEuro(minimumBet(ante, pot))}`;
+  return bet <= 0 && !reached ? `${hint}: poi si sbloccano anche 5c e 10c` : hint;
+}
 
 /** The coins and banknotes a bet is made of, e.g. 25c → [20, 5]. */
 export const piecesFor = (cents: number): Denom[] => toCoins(Math.round(cents), Infinity);

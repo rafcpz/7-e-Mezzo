@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addToBet, betError, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from './bet';
+import { addToBet, betError, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor, minimumHint } from './bet';
 
 describe('addToBet', () => {
   it('starts from an empty bet', () => expect(addToBet('', 0.2)).toBe('0,20'));
@@ -64,5 +64,25 @@ describe('betError', () => {
     expect(betError('-1', 0.8)).toBe("L'importo non può essere negativo");
     expect(betError('abc', 0.8)).toBe('Importo non valido');
     expect(betError('0,005', 0.8)).toBe('Massimo due decimali (centesimi)');
+  });
+});
+
+describe('minimumHint', () => {
+  it('says what to reach, and that the small coins unlock there, while nothing is bet', () => {
+    expect(minimumHint(0, 0.2, 0.8)).toBe('Punta almeno 0,20 €: poi si sbloccano anche 5c e 10c');
+  });
+
+  it('says only the minimum once something is bet', () => {
+    expect(minimumHint(0.1, 0.2, 0.8)).toBe('Punta almeno 0,20 €');
+  });
+
+  it('is silent once the bet has reached the minimum', () => {
+    expect(minimumHint(0.2, 0.2, 0.8)).toBeNull();
+    expect(minimumHint(0.5, 0.2, 0.8)).toBeNull();
+  });
+
+  it('asks for the whole pot when it is below the ante', () => {
+    expect(minimumHint(0.05, 0.2, 0.1)).toBe('Punta almeno 0,10 €');
+    expect(minimumHint(0.1, 0.2, 0.1)).toBeNull();
   });
 });

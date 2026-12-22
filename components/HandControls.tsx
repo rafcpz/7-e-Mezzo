@@ -3,7 +3,7 @@ import { GameState } from '../types';
 import { formatEuro, toCurrency } from '../balances';
 import { canChangeSeats, giroLimitReached, isAllInAllowed, seatedPlayers } from '../gameState';
 import { haptic } from '../haptics';
-import { betValue, isAtLeastMinimum, minimumBet } from '../tavolo/bet';
+import { betValue, isAtLeastMinimum, minimumHint } from '../tavolo/bet';
 import { BetPad } from './BetPad';
 
 const chip = 'shrink-0 min-h-[44px] rounded-full px-3 py-2 text-sm font-semibold bg-porcelain text-ink aria-pressed:bg-gold';
@@ -80,7 +80,6 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   const hasError = !!error;
   const current = betValue(bet);
   const limitReached = giroLimitReached(game);
-  const minBet = minimumBet(game.ante, game.pot);
   const smallUnlocked = isAtLeastMinimum(current, game.ante, game.pot);
   // A challenger who already played in this giro can't play again, and the bet must reach the minimum
   const alreadyPlayed = !!challengerId && game.playersPlayedThisRound.includes(challengerId);
@@ -95,9 +94,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       ? 'Scegli chi gioca'
       : alreadyPlayed
         ? 'Questo giocatore ha già giocato in questo giro'
-        : current <= 0 && !smallUnlocked
-          ? `Punta almeno ${formatEuro(minBet)}: poi si sbloccano anche 5c e 10c`
-          : `Punta almeno ${formatEuro(minBet)}`;
+        : minimumHint(current, game.ante, game.pot);
 
   // Always mounted, so that screen readers announce the proposal when it arrives; empty, the pill
   // takes no room
