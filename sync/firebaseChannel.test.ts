@@ -6,7 +6,13 @@ import { createFirebaseChannel } from './firebaseChannel';
 const { signInAnonymously, onValue } = vi.hoisted(() => ({ signInAnonymously: vi.fn(), onValue: vi.fn() }));
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
 vi.mock('firebase/auth', () => ({ getAuth: () => ({}), signInAnonymously }));
-vi.mock('firebase/database', () => ({ getDatabase: () => ({}), ref: () => ({}), onValue }));
+vi.mock('firebase/database', () => ({
+  getDatabase: () => ({}),
+  ref: () => ({}),
+  onValue,
+  set: async () => {},
+  serverTimestamp: () => 0,
+}));
 
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -50,6 +56,32 @@ describe('firebase channel retries', () => {
     refuse();
     await pass(3000);
     expect(onValue).toHaveBeenCalledTimes(4);
+    stop();
+  });
+
+  it('runs the waiting retries at once when another call signs in, and waits 3 s again after that', async () => {
+    signInAnonymously.mockRejectedValue(new Error('offline'));
+    let refuse: () => void = () => {};
+    onValue.mockImplementation((_ref, _next, cancel) => {
+      refuse = cancel;
+      return () => {};
+    });
+    const channel = createFirebaseChannel({});
+    const stop = channel.watchViewers('room', () => {});
+    const stopped = channel.watchViewers('room', () => {});
+    await pass(3000 + 6000 + 12_000); // the next try is 24 s away
+    stopped();
+    expect(onValue).not.toHaveBeenCalled();
+
+    signInAnonymously.mockResolvedValue({ user: { uid: 'u1' } });
+    await channel.sendProposal('room', { playerId: 'p', amountCents: 20, seq: 1 });
+    await pass(0);
+    expect(onValue).toHaveBeenCalledTimes(1); // not the stopped one
+    expect(vi.getTimerCount()).toBe(0); // nothing left to attach it a second time
+
+    refuse();
+    await pass(3000);
+    expect(onValue).toHaveBeenCalledTimes(2);
     stop();
   });
 });
