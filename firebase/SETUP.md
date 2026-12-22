@@ -8,6 +8,17 @@ La configurazione web di Firebase (chiave API, ecc.) è **pubblica per progettaz
 pacchetto che tutti scaricano. La sicurezza non sta nel nasconderla ma nelle **regole del database**
 (`firebase/database.rules.json`), che al passo 3 vanno incollate e provate.
 
+## Se il progetto è già configurato: le regole sono cambiate, **PUBBLICALE DI NUOVO**
+
+È stato aggiunto il nodo `claims` (un solo telefono per ogni giocatore) e una proposta di puntata ora è accettata
+solo dal telefono che tiene quel giocatore. Ripeti il **passo 3** (incolla tutto il file e "Pubblica"), poi i casi
+del **passo 8**. Il resto della configurazione non cambia.
+
+L'ordine tra pubblicare le regole e mettere online l'app non conta:
+
+- app nuova con le regole di prima: tutto funziona come prima, ma nessuno blocca il secondo telefono;
+- regole nuove con l'app della fase 1 (guardare e basta): legge solo le stanze, per lei non cambia nulla.
+
 ## 1. Creare il progetto
 
 1. Vai su <https://console.firebase.google.com> e accedi con il tuo account Google.
@@ -25,16 +36,49 @@ pacchetto che tutti scaricano. La sicurezza non sta nel nasconderla ma nelle **r
 1. Nella scheda "Regole" del Realtime Database cancella il contenuto.
 2. Incolla il contenuto di `firebase/database.rules.json` e premi "Pubblica".
 
-Le regole fanno questo: le stanze non si possono elencare; chi conosce il codice (un GUID) di una
-stanza può leggerla; solo un utente autenticato (anche in modo anonimo) può scrivere, e solo se la
-stanza è nuova o è sua; l'istantanea non può superare 20000 caratteri.
+Le regole fanno questo:
+
+- **stanze** (`rooms/<codice>`): non si possono elencare; chi conosce il codice (un GUID) di una stanza può
+  leggerla; solo un utente autenticato (anche in modo anonimo) può scrivere, e solo se la stanza è nuova o è sua;
+  l'istantanea non può superare 20000 caratteri;
+- **posti** (`claims/<codice>/<giocatore>`): dice quale telefono è quel giocatore (vi è scritto il suo utente
+  anonimo). Un telefono autenticato scrive solo un posto libero, in una stanza che esiste, o il proprio, e solo col
+  proprio utente; il posto di un altro non lo può né cambiare né cancellare. Chi ha la stanza può liberare
+  qualsiasi posto. Ogni telefono autenticato che conosce il codice legge l'elenco (serve a "Chi sei?"). A liberare
+  il posto quando il telefono si scollega è l'app, non il database;
+- **proposte** (`proposals/<codice>/<utente>`): ogni telefono autenticato scrive solo la propria, solo se la
+  stanza esiste e **solo per il giocatore di cui tiene il posto**; campi ammessi `playerId` (al massimo 64
+  caratteri), `amountCents` (intero da 1 a 10000000), `seq`, `at` (non nel futuro); l'esito (`result`) lo scrive
+  solo chi ha la stanza; chi ha la stanza legge tutta la lista, ogni telefono solo la sua;
+- **telefoni collegati** (`viewers/<codice>/<utente>`): ogni telefono scrive solo la propria presenza (un orario,
+  non nel futuro), e solo chi ha la stanza legge l'elenco;
+- **chiusura**: chi ha la stanza cancella stanza, proposte, presenze e posti con un solo aggiornamento; ciò che
+  resta di una stanza che non c'è più lo può solo cancellare chi è autenticato e ne conosce il codice;
+- nessun nodo accetta "priorità" (un valore nascosto che sfuggirebbe ai limiti di grandezza).
+
+**Cosa le regole non possono impedire:**
+
+- chi ha il link può riempire la stanza di proposte e presenze, una per ogni account anonimo che si crea;
+- per i **posti** basta un account solo: ne scrive quanti vuole, sotto identificativi di giocatori inventati, e
+  ogni telefono che guarda se li scarica tutti. Sul piano gratuito non costa denaro, ma consuma la quota di dati
+  scaricati e lo spazio. I posti presi da un'app ostile **restano anche dopo che se n'è andata**, finché la stanza
+  non viene chiusa (o li cancelli a mano);
+- chi ha il link può anche tenere occupati tutti i nomi (rimedio, per questo e per i posti inventati: "Smetti di
+  condividere" e condividi di nuovo, con un link nuovo);
+- chiunque abbia la configurazione pubblica può creare stanze proprie.
+
+Le regole limitano la grandezza di ogni voce, non quante sono né quanto in fretta arrivano. Per questo servono
+l'avviso di budget (passo 7) e un'occhiata ogni tanto al database.
 
 ## 4. Abilitare l'accesso anonimo
 
 1. Menu "Build" → "Authentication" → "Inizia".
 2. Scheda "Metodo di accesso" → "Anonimo" → abilita e salva.
 
-Solo chi tiene la partita accede (in modo anonimo); chi guarda non fa nessun accesso.
+Accedono in modo anonimo il telefono che tiene la partita e, dalla fase 2, **anche quelli che guardano** (per
+tenere il proprio posto, proporre la puntata ed essere contati): nessuno vede schermate di accesso, e per la sola lettura della stanza
+l'accesso non serve. Ogni nuovo browser crea un utente anonimo in Authentication → "Utenti"; si possono
+cancellare a mano quando si vuole.
 
 ## 5. Domini autorizzati
 
@@ -82,12 +126,44 @@ Nella scheda "Regole" del Realtime Database apri il "Rules Playground" e verific
    un altro: **negata**.
 5. **Scrittura con `snapshot` più lungo di 20000 caratteri**: **negata**.
 
-Se anche uno solo di questi casi dà un risultato diverso, **non** pubblicare la configurazione in
-`sync/syncConfig.ts`.
+Per posti, proposte e presenze il Playground usa i dati veri del database (e una scrittura simulata non salva
+nulla), quindi prima prepara una stanza di prova nella scheda "Dati": `rooms/<GUID>` con `owner` = `banco`,
+`snapshot` = `{}`, `updatedAt` = `1`; e `claims/<GUID>/p1` = `telefono1` (il posto del giocatore `p1`). Poi simula,
+con l'accesso anonimo e l'UID indicato (la proposta di prova è
+`{"playerId":"p1","amountCents":40,"seq":1000,"at":1}`):
+
+6. **Scrittura della proposta** su `/proposals/<GUID>/telefono1` come `telefono1`: **consentita**.
+7. La stessa scrittura come `telefono2`: **negata** (ognuno scrive solo la sua).
+8. La stessa con `amountCents` `0` oppure `0.5`: **negata**.
+9. La stessa con in più `"result":"accepted"`, come `telefono1`: **negata** (l'esito lo scrive solo il banco).
+10. La stessa con `"playerId":"p2"`, su `/proposals/<GUID>/telefono1` come `telefono1`: **negata** (quel posto
+    non è suo); `{"playerId":"p1",…}` su `/proposals/<GUID>/telefono2` come `telefono2`: **negata** (`p1` è di
+    `telefono1`).
+11. **Lettura di** `/proposals/<GUID>` come `banco`: **consentita**; come `telefono1`: **negata**.
+12. **Scrittura** su `/proposals/<GUID>/telefono1` **senza accesso**: **negata**.
+13. La proposta su un **altro** `<GUID>`, senza stanza: **negata**.
+14. **Scrittura di** `1` su `/viewers/<GUID>/telefono1` come `telefono1`: **consentita**; **lettura** di
+    `/viewers/<GUID>` come `telefono1`: **negata**, come `banco`: **consentita**.
+15. **Lettura di** `/claims/<GUID>` come `telefono2`: **consentita**; **senza accesso**: **negata**.
+16. **Scrittura di** `"telefono2"` su `/claims/<GUID>/p2` (libero) come `telefono2`: **consentita**; **di**
+    `"telefono1"` sullo stesso posto, come `telefono2`: **negata** (ognuno scrive il proprio utente).
+17. **Scrittura di** `"telefono2"` su `/claims/<GUID>/p1` come `telefono2`: **negata** (è occupato);
+    **cancellazione** di `/claims/<GUID>/p1` come `telefono2`: **negata**, come `telefono1` o come `banco`:
+    **consentita**.
+18. **Scrittura di** `"telefono2"` sul posto di un **altro** `<GUID>`, senza stanza: **negata**.
+
+Alla fine cancella la stanza di prova dalla scheda "Dati" (`rooms` e `claims`).
+
+Se anche uno solo di questi casi dà un risultato diverso, **non** unire in `main` (né, alla prima configurazione,
+pubblicare la configurazione in `sync/syncConfig.ts`). Gli stessi casi, e altri, si provano in automatico con
+l'emulatore: `npm run test:rules` (serve Java 25 o più recente).
 
 ## Manutenzione: stanze abbandonate
 
 Le stanze **non si cancellano da sole**. L'app le cancella quando si esce, si inizia una nuova partita
 o si smette di condividere, e all'avvio se non c'è più una partita salvata; ma se il telefono si
-spegne o si chiude il browser prima, la stanza resta nel database. Ogni tanto apri la console
-("Realtime Database" → dati → `rooms`) ed elimina le stanze vecchie a mano.
+spegne o si chiude il browser prima, la stanza resta nel database, con le sue proposte. Ogni tanto apri la
+console ("Realtime Database" → "Dati") ed elimina a mano le stanze vecchie: per ogni codice cancella la voce in
+`rooms`, in `proposals` e, se ci sono, in `viewers` e `claims` (presenze e posti di solito spariscono da soli
+quando il telefono si scollega). Le voci di `proposals`, `viewers` o `claims` il cui codice non compare in `rooms`
+si possono cancellare sempre.

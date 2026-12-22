@@ -8,10 +8,12 @@ import {
   isRoomId,
   loadHostedRoom,
   loadIdentity,
+  loadTurnSound,
   newRoomId,
   parseWatchHash,
   saveHostedRoom,
   saveIdentity,
+  saveTurnSound,
   watchUrl,
   type KeyValueStorage,
 } from './room';
@@ -40,9 +42,18 @@ const throwingStorage: KeyValueStorage = {
 const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 
 const fakeChannel = (closeRoom: SyncChannel['closeRoom'] = async () => {}): SyncChannel => ({
+  watchConnection: () => () => {},
   publish: vi.fn(async () => {}),
   closeRoom: vi.fn(closeRoom),
   watch: vi.fn(() => () => {}),
+  watchProposals: () => () => {},
+  answerProposal: async () => {},
+  watchViewers: () => () => {},
+  sendProposal: async () => {},
+  watchOwnProposal: () => () => {},
+  announceViewer: () => () => {},
+  claimPlayer: () => () => {},
+  watchClaims: () => () => {},
 });
 
 describe('room ids', () => {
@@ -159,5 +170,21 @@ describe('endHosting', () => {
     saveHostedRoom(ID, s);
     await endHosting(null, s);
     expect(loadHostedRoom(s)).toBeNull();
+  });
+});
+
+describe('turn sound', () => {
+  it('is on until turned off, and stays off', () => {
+    const storage = memoryStorage();
+    expect(loadTurnSound(storage)).toBe(true);
+    saveTurnSound(false, storage);
+    expect(loadTurnSound(storage)).toBe(false);
+    saveTurnSound(true, storage);
+    expect(loadTurnSound(storage)).toBe(true);
+  });
+
+  it('is on where storage is refused', () => {
+    expect(() => saveTurnSound(false, throwingStorage)).not.toThrow();
+    expect(loadTurnSound(throwingStorage)).toBe(true);
   });
 });
