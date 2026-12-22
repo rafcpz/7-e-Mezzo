@@ -32,7 +32,16 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setHash(location.hash);
+    const onHashChange = () => {
+      setHash(location.hash);
+      // The watch page takes the game screen down. Coming back, that screen must not restart from
+      // the `game` it was first given (its store would save it over the real one): offer the save.
+      if (parseWatchHash(location.hash).kind !== 'none') {
+        setGame(null);
+        setCurrentView(GameView.SETUP);
+        setSaved(loadGame());
+      }
+    };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
   }, []);

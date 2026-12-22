@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { HostStatus } from '../sync/hostSync';
 import { watchUrl } from '../sync/room';
+import { viewersText } from '../sync/viewersText';
 import { QrCode } from './QrCode';
 
 interface Props {
   roomId: string | null;
   status: 'off' | HostStatus;
+  viewers: number | null; // connected phones; null when not known
   onStart: () => void;
   onStop: () => void;
   onClose: () => void;
@@ -15,12 +17,13 @@ interface Props {
 const STATUS_TEXT: Record<HostStatus, string> = {
   live: 'In diretta',
   starting: 'Collegamento in corso…',
+  offline: 'Sei senza rete: chi guarda non si aggiorna. La partita continua lo stesso',
   error: 'Non riesco a pubblicare: la partita continua lo stesso',
 };
 
 const btn = 'min-h-[44px] px-4 rounded-xl font-semibold';
 
-export const SharePanel: React.FC<Props> = ({ roomId, status, onStart, onStop, onClose }) => {
+export const SharePanel: React.FC<Props> = ({ roomId, status, viewers, onStart, onStop, onClose }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -64,7 +67,7 @@ export const SharePanel: React.FC<Props> = ({ roomId, status, onStart, onStop, o
           {!on ? (
             <>
               <p className="text-sm text-felt-soft">
-                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati.
+                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati. Chi ha il link può anche proporre puntate: le confermi sempre tu.
               </p>
               <div className="mt-4 flex gap-3 justify-end">
                 <button onClick={onClose} className={`${btn} text-felt-soft ring-1 ring-white/20`}>Annulla</button>
@@ -88,7 +91,10 @@ export const SharePanel: React.FC<Props> = ({ roomId, status, onStart, onStop, o
               <div className="rounded-xl bg-white p-1">
                 <QrCode text={link} size={200} />
               </div>
-              <p role="status" data-testid="share-status" className="text-sm text-felt-soft text-center">{STATUS_TEXT[status as HostStatus]}</p>
+              <div className="text-sm text-felt-soft text-center">
+                <p role="status" data-testid="share-status">{STATUS_TEXT[status as HostStatus]}</p>
+                {viewers !== null && <p data-testid="viewer-count">{viewersText(viewers)}</p>}
+              </div>
               <button onClick={onStop} className={`${btn} text-loss ring-1 ring-white/20`}>Smetti di condividere</button>
             </div>
           )}

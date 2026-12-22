@@ -77,6 +77,25 @@ export const saveIdentity = (roomId: string, playerId: string, storage: KeyValue
   }
 };
 
+// Whether the watch page rings when your turn starts: on unless turned off on this device
+export const TURN_SOUND_KEY = '7-e-mezzo:suono-turno';
+
+export const loadTurnSound = (storage: KeyValueStorage | undefined = defaultStorage()): boolean => {
+  try {
+    return storage?.getItem(TURN_SOUND_KEY) !== 'spento';
+  } catch {
+    return true;
+  }
+};
+
+export const saveTurnSound = (on: boolean, storage: KeyValueStorage | undefined = defaultStorage()): void => {
+  try {
+    storage?.setItem(TURN_SOUND_KEY, on ? 'acceso' : 'spento');
+  } catch {
+    // ignore
+  }
+};
+
 /** Forgets the room this device hosts (if any) first, then asks the channel to close it. Channel errors are ignored. */
 export const endHosting = async (
   channel: SyncChannel | null,

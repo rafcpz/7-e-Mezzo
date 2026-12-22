@@ -2,14 +2,15 @@ import type { SyncChannel } from './channel';
 import { FIREBASE_CONFIG, chooseBackend, devLocalEnabled } from './syncConfig';
 
 const DEVICE_KEY = '7-e-mezzo:canale-locale:dispositivo';
+const TAB_KEY = '7-e-mezzo:canale-locale:scheda';
 
-/** Stable id of this browser, so a reloaded host page still owns its room. */
-function localDeviceId(): string {
+/** The id kept under `key`, created the first time; a throwaway one when storage is not usable. */
+function storedId(storage: () => Storage, key: string): string {
   try {
-    const stored = window.localStorage.getItem(DEVICE_KEY);
+    const stored = storage().getItem(key);
     if (stored) return stored;
     const fresh = crypto.randomUUID();
-    window.localStorage.setItem(DEVICE_KEY, fresh);
+    storage().setItem(key, fresh);
     return fresh;
   } catch {
     return crypto.randomUUID();
@@ -38,7 +39,13 @@ async function pickChannel(): Promise<SyncChannel | null> {
   if (choice === 'local') {
     if (import.meta.env.DEV) {
       const { createLocalChannel, browserBackend } = await import('./localChannel');
-      return createLocalChannel({ backend: browserBackend(), deviceId: localDeviceId() });
+      return createLocalChannel({
+        backend: browserBackend(),
+        // Stable id of this browser, so a reloaded host page still owns its room
+        deviceId: storedId(() => window.localStorage, DEVICE_KEY),
+        // One per tab, so that two tabs of one browser are two phones
+        viewerId: storedId(() => window.sessionStorage, TAB_KEY),
+      });
     }
     return null;
   }

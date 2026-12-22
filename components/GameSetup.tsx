@@ -3,6 +3,7 @@ import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../b
 import type { GameRules } from '../types';
 import { loadSettings } from '../settings';
 import { SETUP_DEFAULT_RULES } from '../gameState';
+import { isNameTaken } from '../names';
 import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface GameSetupProps {
@@ -11,6 +12,7 @@ interface GameSetupProps {
 
 const ANTE_PRESETS = [0.2, 0.5, 1] as const;
 const GIRI_OPTIONS: (number | null)[] = [1, 2, 3, 4, null];
+const NAME_TAKEN = "C'è già un giocatore con questo nome.";
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
@@ -24,6 +26,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
     validateAmount(anteInput) ??
     (isNaN(ante) || ante <= 0 ? "L'imposta deve essere maggiore di zero" : null);
   const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   
   // State for editing
@@ -32,10 +35,14 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
   const addPlayer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (newName.trim()) {
-      setNames([...names, newName.trim()]);
-      setNewName('');
+    if (!newName.trim()) return;
+    if (isNameTaken(names, newName)) {
+      setNameError(NAME_TAKEN);
+      return;
     }
+    setNames([...names, newName.trim()]);
+    setNewName('');
+    setNameError(null);
   };
 
   const removePlayer = (index: number) => {
@@ -60,6 +67,12 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
   const saveEdit = () => {
     if (editingIndex !== null && editValue.trim()) {
+      // The edit stays open, so the name can be put right
+      if (isNameTaken(names, editValue, editingIndex)) {
+        setNameError(NAME_TAKEN);
+        return;
+      }
+      setNameError(null);
       const updatedNames = [...names];
       updatedNames[editingIndex] = editValue.trim();
       setNames(updatedNames);
@@ -70,6 +83,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   };
 
   const cancelEdit = () => {
+    setNameError(null);
     setEditingIndex(null);
     setEditValue('');
   };
@@ -135,7 +149,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             <input
               type="text"
               value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              onChange={(e) => { setNewName(e.target.value); setNameError(null); }}
               placeholder="Nome nuovo giocatore..."
               className="flex-1 px-4 min-h-[48px] bg-black/30 rounded-xl text-white placeholder:text-felt-faint outline-none focus:ring-2 focus:ring-gold min-w-0"
             />
@@ -148,6 +162,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <Plus size={24} />
             </button>
           </form>
+          {nameError && <p role="alert" className="-mt-4 mb-4 text-sm text-loss">{nameError}</p>}
 
           <div className="space-y-2 max-h-[min(300px,38vh)] overflow-y-auto pr-2">
             {names.map((name, idx) => (
@@ -175,7 +190,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       <input
                         type="text"
                         value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
+                        onChange={(e) => { setEditValue(e.target.value); setNameError(null); }}
                         className="w-full px-2 min-h-[36px] bg-black/30 text-white rounded-md outline-none focus:ring-2 focus:ring-gold font-display"
                         autoFocus
                         onKeyDown={(e) => {
