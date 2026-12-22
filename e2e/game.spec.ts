@@ -476,3 +476,31 @@ test('two players cannot have the same name', async ({ page }) => {
   await expect(taken).toBeHidden();
   await expect(page.getByText('GIOCATORE 2', { exact: true })).toBeVisible();
 });
+
+test('the gold frame of the name being edited is not cut off by the list', async ({ page }) => {
+  await page.goto(APP);
+  for (const name of ['Giocatore 1', 'Giocatore 2']) {
+    await page.getByText(name, { exact: true }).click();
+    const cut = await page.locator('.setup-players input[type="text"]').nth(1).evaluate((input) => {
+      // The row is the list's child; the list scrolls, so it cuts whatever is painted outside it
+      let row = input as HTMLElement;
+      while (getComputedStyle(row.parentElement!).overflowY !== 'auto') row = row.parentElement!;
+      // The frame fades in: measure it once it is all there
+      row.getAnimations().forEach((animation) => animation.finish());
+      const list = row.parentElement!.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      // How far the frame reaches outside the row: a shadow that is not inset adds its blur and spread
+      const layers = getComputedStyle(row).boxShadow.split(/,(?![^(]*\))/);
+      const reach = Math.max(0, ...layers
+        .filter((layer) => !layer.includes('inset') && !/rgba\([^)]*, 0\)/.test(layer))
+        .map((layer) => {
+          const [, , blur = 0, spread = 0] = (layer.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+          return blur + spread;
+        }));
+      const room = Math.min(box.left - list.left, box.top - list.top, list.right - box.right, list.bottom - box.bottom);
+      return Math.max(0, reach - room);
+    });
+    expect(cut, `frame of ${name} cut off by ${cut}px`).toBe(0);
+    await page.getByTitle('Salva').click();
+  }
+});
