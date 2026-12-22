@@ -68,7 +68,7 @@ export function proposalMessage(a: {
   }
   // Waiting or accepted only mean something while the turn they were sent in lasts
   if (turn !== sent.turn) return null;
-  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha la tua puntata di ${amount}.` };
+  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha ricevuto la tua proposta di ${amount}.` };
   return now - sent.sentAt >= SILENT_AFTER_MS
     ? { kind: 'silent', text: 'Il banco non risponde: dillo a voce.' }
     : { kind: 'waiting', text: `Inviata ${amount}: aspetto il banco…` };
