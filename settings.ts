@@ -3,14 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
 
+export type TableLight = 'alogena' | 'diffusa';
+
 export interface Settings {
   sound: boolean;
   motion: 'auto' | 'full'; // 'auto' follows prefers-reduced-motion
   motionNoticeDismissed: boolean; // the user chose "Va bene così" on the reduced-motion notice
+  light: TableLight; // the lamp over the table, in the WebGPU drawing only
   lastGame: { ante: number; rules: GameRules } | null; // the setup proposes these next time
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, lastGame: null };
+export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', lastGame: null };
 
 // Some browsers (private mode, blocked storage) throw just for touching localStorage.
 const defaultStorage = (): Storage | undefined => {
@@ -47,7 +50,8 @@ export const loadSettings = (storage: Pick<Storage, 'getItem'> | undefined = def
     ) {
       const { sound, motion, motionNoticeDismissed } = data as Partial<Settings> & Pick<Settings, 'sound' | 'motion'>;
       // Settings saved before the notice existed simply have not dismissed it
-      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
+      const light = (data as { light?: unknown }).light === 'diffusa' ? 'diffusa' : 'alogena';
+      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, light, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
     }
   } catch {
     // fall through: use the defaults

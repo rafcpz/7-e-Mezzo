@@ -10,6 +10,8 @@ export const isNote = (d: Denom): d is NoteDenom => d >= 500;
 
 // Real diameters in mm
 export const COIN_MM: Record<CoinDenom, number> = { 200: 25.75, 100: 23.25, 50: 24.25, 20: 22.25, 10: 19.75, 5: 21.25, 2: 18.75, 1: 16.25 };
+// Real weights in grams. They count only when coins knock into one another: a fall does not depend on them
+export const COIN_GRAMS: Record<CoinDenom, number> = { 200: 8.5, 100: 7.5, 50: 7.8, 20: 5.74, 10: 4.1, 5: 3.92, 2: 3.06, 1: 2.3 };
 // Real banknote sizes in mm (Europa series 5 € and 10 €)
 export const NOTE_MM: Record<NoteDenom, { w: number; h: number }> = { 1000: { w: 127, h: 67 }, 500: { w: 120, h: 62 } };
 
@@ -19,8 +21,8 @@ export const coinRadius = (d: CoinDenom) => COIN_MM[d] / PLATE_MM * SCALE;
 /** Half-length and half-width of a banknote, in plate units. */
 export const noteHalf = (d: NoteDenom) => ({ hl: NOTE_MM[d].w / 2 / PLATE_MM * SCALE, hw: NOTE_MM[d].h / 2 / PLATE_MM * SCALE });
 
-const G = 9;            // gravity
-const NOTE_G = 3.4;     // paper falls slower than metal
+export const G = 9;            // gravity
+export const NOTE_G = 3.4;     // paper falls slower than metal
 const NOTE_SWAY = .55;  // side-to-side flutter while a note flies
 const BOWL = .5;        // flat part of the well; beyond it the plate slopes back to the centre
 const SLOPE = 22;
@@ -123,7 +125,9 @@ export class CoinWorld {
    */
   takeFromPile(cents: number): Coin[] {
     let need = Math.round(cents); const taken: Coin[] = [];
-    const pile = this.pile().sort((a, b) => b.d - a.d);
+    // Among equal pieces, one already at rest and then the one on top: nobody slides a note out from under others
+    const flying = (c: Coin) => (c.state === 'rest' ? 0 : 1);
+    const pile = this.pile().sort((a, b) => b.d - a.d || flying(a) - flying(b) || b.layer - a.layer);
     for (const c of pile) { if (!need) break; if (c.d <= need) { need -= c.d; taken.push(c); } }
     if (need > 0) {
       const big = pile.filter(c => !taken.includes(c) && c.d > need).sort((a, b) => a.d - b.d)[0];
@@ -138,9 +142,9 @@ export class CoinWorld {
     return taken;
   }
 
-  /** Lift coins and banknotes out of the plate towards a target that may move (a player's card). */
+  /** Lift coins and banknotes out of the plate, the top ones first, towards a target that may move (a player's card). */
   sendOut(coins: Coin[], target: () => Point, stagger = .07) {
-    coins.forEach((c, i) => {
+    [...coins].sort((a, b) => b.layer - a.layer).forEach((c, i) => {
       const note = isNote(c.d);
       Object.assign(c, {
         state: 'out', delay: i * stagger, wob: 0, z: 0,
@@ -313,8 +317,10 @@ export class CoinWorld {
       if (-rel > WAKE) { a.still = 0; b.still = 0; }  // a real knock wakes both
       const sa = a.still > STILL, sb = b.still > STILL;
       if (sa && sb) continue;                        // two sleeping coins stay as they lie
-      // a sleeping coin is held by friction: only the moving one gives way
-      const push = (min - dist) * .4, wa = sa ? 0 : sb ? 2 : 1, wb = sb ? 0 : sa ? 2 : 1;
+      // The lighter coin gives way more, by the real weights (the two shares always add up to 2).
+      // A sleeping coin is held by friction: only the moving one gives way
+      const ma = COIN_GRAMS[a.d as CoinDenom], mb = COIN_GRAMS[b.d as CoinDenom];
+      const push = (min - dist) * .4, wa = sa ? 0 : sb ? 2 : 2 * mb / (ma + mb), wb = sb ? 0 : sa ? 2 : 2 * ma / (ma + mb);
       a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * wb; b.y += ny * push * wb;
       if (rel < 0) {
         const imp = -1.35 * rel / 2;

@@ -11,6 +11,10 @@ Nessuna idea in sospeso.
   avviso delle animazioni ridotte con il menu aperto, piatto pieno con il totale leggibile sul bordo senza coprire
   monete e banconote, scroll della pagina su schermo basso con le monete che restano nel piatto, layout in
   orizzontale, pannello "Chi entra, chi esce?" e sezione "Impostazioni della partita".
+- **Tavolo fotorealistico su telefoni veri** (qui è provato solo con una GPU simulata): S25, un iPhone e un Android
+  meno recente; fluidità con molte monete e banconote in volo, consumo e calore in una serata, le due luci del menu,
+  schermo bloccato e ritorno, scroll su uno schermo basso, passaggio in orizzontale. Dove WebGPU manca deve restare
+  il tavolo di prima, senza la voce "Luce del tavolo" nel menu.
 - **Suono "tocca a te" sul telefono di chi punta,** su iPhone e Android: serve un tocco sulla pagina dopo averla
   aperta o ricaricata, e con l'interruttore silenzioso dell'iPhone può restare muto.
 - **Puntata proposta, con due o tre telefoni veri e il Firebase vero** (i test usano solo il canale finto e
