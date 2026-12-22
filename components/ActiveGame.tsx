@@ -190,6 +190,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   // The plate and the players' cards, for the coin flights
   const plateRef = useRef<CoinPlateHandle>(null);
+  // The WebGPU table is on screen: only then is there a light to choose
+  const [lit, setLit] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const cards = useRef(new Map<string, HTMLElement>()).current;
   const motionRef = useRef(settings.motion);
@@ -293,7 +295,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
 
   return (
-    <div className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
+    <div data-light={lit ? settings.light : undefined} className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
       {/* The bar sits above the coins' canvas (z 5) and above the motion notice (z 10), so its menu is never covered */}
       <div className="relative z-30 flex items-center justify-between text-[15px]">
         <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
@@ -317,7 +319,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
               <Menu size={22} />
             </button>
             {showMenu && (
-              <div role="menu" className="absolute right-0 top-full mt-1 w-56 rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
+              <div role="menu" className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
                 <button
                   role="menuitem"
                   className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
@@ -355,6 +357,23 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                     {settings.motion === value && <span className="text-gold">✓</span>}
                   </button>
                 ))}
+                {lit && (
+                  <>
+                    <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Luce del tavolo</div>
+                    {([['alogena', 'Lampada alogena'], ['diffusa', 'Luce diffusa']] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        role="menuitemradio"
+                        aria-checked={settings.light === value}
+                        className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
+                        onClick={() => { updateSettings({ light: value }); setShowMenu(false); }}
+                      >
+                        {label}
+                        {settings.light === value && <span className="text-gold">✓</span>}
+                      </button>
+                    ))}
+                  </>
+                )}
                 <div className="mt-1 border-t border-white/10 px-3 pt-2 pb-1 text-xs">
                   <div className="text-felt-faint">Regole della partita</div>
                   <p className="mt-1 text-felt-soft">Imposta {formatEuro(gameState.ante)}</p>
@@ -402,6 +421,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             plate={plateRef}
             sound={settings.sound}
             motion={settings.motion}
+            light={settings.light}
+            onGraphics={setLit}
             pot={gameState.pot}
           />
         </div>
