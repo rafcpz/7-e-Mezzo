@@ -356,7 +356,7 @@ for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dar
         expect(m.bottom, `${when}, ${width}x${height}`).toBeLessThanOrEqual(m.h);
         expect(m.scrollW, `${when}, ${width}x${height} horizontal overflow`).toBeLessThanOrEqual(m.w);
         // The proposed challenger is in view, and no seat covers another
-        await expect(seats.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 0.99 });
+        await expect(seats.locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
         await expect.poll(() => coveredSeats(page), { message: `${when}, ${width}x${height} seats` }).toBe(0);
       }
       await page.setViewportSize({ width: 375, height: 812 });

@@ -1,11 +1,11 @@
-// The dealer's screen: the table seen from a seat, the plate in the middle and the players around it,
-// each in a fixed place in table order. A tap on a seat chooses who plays.
+// The dealer's screen: the table seen from above and in relief, the plate in the middle and the players
+// around it, each in a fixed place in table order. A tap on a seat chooses who plays.
 import React, { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Check } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro } from '../balances';
 import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
-import { TABLE_TILT, tableLayout } from '../tavolo/tableLayout';
+import { tableLayout } from '../tavolo/tableLayout';
 import { balanceTone } from './PlayerStrip';
 
 interface Props {
@@ -60,15 +60,15 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
         <div style={{ ...oval, left: top.left + FRAME, top: top.top + FRAME - 1, width: top.width - FRAME * 2, height: top.height - FRAME * 2, background: 'radial-gradient(ellipse at 50% 38%, #2C8A57, #1B6540 55%, #0F4129)', boxShadow: 'inset 0 14px 22px rgba(0,0,0,.55), 0 0 0 1.5px #C9A445' }} />
       </div>
 
-      <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - (t.plate.d * TABLE_TILT) / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
-        <CoinPlate ref={plate} sound={sound} motion={motion} tilt={TABLE_TILT} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy}`}>
+      <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
+        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy}`}>
           <div
             data-testid="pot-total"
             aria-live="polite"
             aria-atomic="true"
             className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full font-display font-bold leading-none text-ink tracking-tight tabular-nums"
             style={{
-              bottom: 'calc(var(--plate-size) * -0.12)',
+              bottom: 'calc(var(--plate-size) * -0.07)',
               fontSize: 'clamp(18px, calc(var(--plate-size) * 0.13), 29px)',
               padding: 'calc(var(--plate-size) * 0.018) calc(var(--plate-size) * 0.08)',
               // Ivory plaque with a fine gold rim, echoing the porcelain plate
@@ -120,8 +120,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, ba
                     ? 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_0_0_1.5px_var(--color-gold)]'
                     : 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.22)]'
               }`}
-              // Scaled about its centre: the far seats are smaller
-              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH, transform: `scale(${spot.scale})` }}
+              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH }}
             >
               <span className="flex max-w-full items-center gap-0.5">
                 <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>
