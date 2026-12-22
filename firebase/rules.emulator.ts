@@ -61,15 +61,19 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
 const roomRef = (db: Database, path = '') => ref(db, `rooms/${ROOM}${path}`);
 const proposalsRef = (db: Database, path = '') => ref(db, `proposals/${ROOM}${path}`);
 const viewersRef = (db: Database, path = '') => ref(db, `viewers/${ROOM}${path}`);
+const claimsRef = (db: Database, path = '') => ref(db, `claims/${ROOM}${path}`);
 
 const openRoom = () => set(roomRef(owner), room());
 const propose = (db: Database, uid: string, extra: Record<string, unknown> = {}) =>
   set(proposalsRef(db, `/${uid}`), proposal(extra));
 const announce = (db: Database, uid: string) => set(viewersRef(db, `/${uid}`), serverTimestamp());
+/** The phone says it is that player. */
+const claim = (db: Database, uid: string, player = 'p1') => set(claimsRef(db, `/${player}`), uid);
 
-/** A room with one proposal and one connected phone. */
+/** A room with one claimed player, one proposal and one connected phone. */
 async function busyRoom() {
   await openRoom();
+  await claim(viewer, 'viewer');
   await propose(viewer, 'viewer');
   await announce(viewer, 'viewer');
 }
@@ -370,14 +374,121 @@ describe('viewers', () => {
   });
 });
 
-describe('closing a room', () => {
-  const closeAll = (db: Database) =>
-    update(ref(db), { [`rooms/${ROOM}`]: null, [`proposals/${ROOM}`]: null, [`viewers/${ROOM}`]: null });
+describe('claims', () => {
+  it('any signed-in phone reads them, nobody else', async () => {
+    await openRoom();
+    await claim(viewer, 'viewer');
+    for (const db of [owner, viewer, other]) {
+      expect((await assertSucceeds(get(claimsRef(db)))).val()).toEqual({ p1: 'viewer' });
+      await assertSucceeds(get(claimsRef(db, '/p1')));
+    }
+    await assertFails(get(claimsRef(anon)));
+    await assertFails(get(claimsRef(anon, '/p1')));
+    await assertFails(get(ref(viewer, 'claims'))); // rooms cannot be found through them
+  });
 
-  it('the owner deletes the room, proposals and presence with a single update', async () => {
+  it('a free player is claimed by a signed-in phone, only while the room exists', async () => {
+    await assertFails(claim(viewer, 'viewer'));
+    await openRoom();
+    await assertFails(claim(anon, 'viewer'));
+    await assertSucceeds(claim(viewer, 'viewer'));
+    await assertSucceeds(claim(other, 'other', 'p2'));
+  });
+
+  it('a taken player can be neither overwritten nor freed by another phone', async () => {
+    await openRoom();
+    await claim(viewer, 'viewer');
+    await assertFails(claim(other, 'other'));
+    await assertFails(remove(claimsRef(other, '/p1')));
+    await assertFails(set(claimsRef(other, '/p1'), null));
+    await assertFails(remove(claimsRef(anon, '/p1')));
+    await assertFails(remove(claimsRef(other))); // nor the whole list while the room is there
+    await assertFails(set(claimsRef(other), { p1: 'other' }));
+    await assertFails(update(claimsRef(other), { p1: 'other', p2: 'other' }));
+    expect(await stored(`claims/${ROOM}`)).toEqual({ p1: 'viewer' });
+  });
+
+  it('a phone writes its own again, and frees it', async () => {
+    await openRoom();
+    await claim(viewer, 'viewer');
+    await assertSucceeds(claim(viewer, 'viewer'));
+    await assertSucceeds(remove(claimsRef(viewer, '/p1')));
+    await assertSucceeds(claim(other, 'other'));
+    await assertSucceeds(remove(claimsRef(viewer, '/p2'))); // nothing there: nothing happens
+  });
+
+  it('holds only the uid of who writes it', async () => {
+    await openRoom();
+    await assertFails(claim(viewer, 'other'));
+    await assertFails(set(claimsRef(viewer, '/p1'), 1));
+    await assertFails(set(claimsRef(viewer, '/p1'), true));
+    await assertFails(set(claimsRef(viewer, '/p1'), { uid: 'viewer' }));
+    await assertFails(set(claimsRef(viewer, '/p1/note'), 'viewer'));
+    await claim(viewer, 'viewer');
+    await assertFails(set(claimsRef(viewer, '/p1'), 'other')); // nor is it handed over
+    await assertFails(claim(owner, 'viewer', 'p2')); // the owner neither
+  });
+
+  it('refuses a player id over 64 characters, and a code that is not a GUID v4', async () => {
+    await openRoom();
+    await assertSucceeds(claim(viewer, 'viewer', 'x'.repeat(64)));
+    await assertFails(claim(viewer, 'viewer', 'x'.repeat(65)));
+    for (const code of ['stanza', ROOM.toUpperCase()]) {
+      await env.withSecurityRulesDisabled(async (ctx) => {
+        await set(ref(ctx.database() as unknown as Database, `rooms/${code}`), room());
+      });
+      await assertFails(set(ref(viewer, `claims/${code}/p1`), 'viewer'));
+    }
+  });
+
+  it('the owner frees any claim, one or all', async () => {
+    await openRoom();
+    await claim(viewer, 'viewer');
+    await claim(other, 'other', 'p2');
+    await assertSucceeds(remove(claimsRef(owner, '/p1')));
+    await assertSucceeds(remove(claimsRef(owner)));
+    expect(await stored(`claims/${ROOM}`)).toBeNull();
+  });
+
+  it('the owner cannot put a bare value in place of the list', async () => {
+    await openRoom();
+    await assertFails(set(claimsRef(owner), 'x'.repeat(100_000)));
+    await assertFails(set(claimsRef(owner), 1));
+  });
+
+  it('current behaviour: one phone can hold every player', async () => {
+    await openRoom();
+    for (const player of ['p1', 'p2', 'p3']) await assertSucceeds(claim(other, 'other', player));
+  });
+
+  it('onDisconnect can be set before claiming, and frees the player when the line drops', async () => {
+    await openRoom();
+    await assertSucceeds(onDisconnect(claimsRef(viewer, '/p1')).remove());
+    await claim(viewer, 'viewer');
+    goOffline(viewer);
+    try {
+      await vi.waitFor(async () => expect(await stored(`claims/${ROOM}`)).toBeNull(), 5000);
+    } finally {
+      goOnline(viewer);
+    }
+  });
+
+  it('onDisconnect cannot be set on a player another phone holds', async () => {
+    await openRoom();
+    await claim(viewer, 'viewer');
+    await assertFails(onDisconnect(claimsRef(other, '/p1')).remove());
+  });
+});
+
+describe('closing a room', () => {
+  const trees = ['rooms', 'proposals', 'viewers', 'claims'];
+  const closeAll = (db: Database) =>
+    update(ref(db), Object.fromEntries(trees.map((tree) => [`${tree}/${ROOM}`, null])));
+
+  it('the owner deletes the room, proposals, presence and claims with a single update', async () => {
     await busyRoom();
     await assertSucceeds(closeAll(owner));
-    for (const tree of ['rooms', 'proposals', 'viewers']) expect(await stored(`${tree}/${ROOM}`)).toBeNull();
+    for (const tree of trees) expect(await stored(`${tree}/${ROOM}`)).toBeNull();
   });
 
   it('works for a room that was never written', async () => {
@@ -388,7 +499,7 @@ describe('closing a room', () => {
     await busyRoom();
     await assertFails(closeAll(other));
     await assertFails(closeAll(anon));
-    for (const tree of ['rooms', 'proposals', 'viewers']) expect(await stored(`${tree}/${ROOM}`)).not.toBeNull();
+    for (const tree of trees) expect(await stored(`${tree}/${ROOM}`)).not.toBeNull();
   });
 
   it('deleting the room first loses the right to read what is left', async () => {
@@ -411,10 +522,15 @@ describe('closing a room', () => {
     await assertFails(set(proposalsRef(other, '/viewer'), proposal()));
     await assertFails(remove(proposalsRef(anon)));
     await assertFails(remove(viewersRef(anon)));
+    await assertFails(claim(viewer, 'viewer', 'p2'));
+    await assertFails(claim(other, 'other'));
+    await assertFails(remove(claimsRef(anon)));
     await assertSucceeds(remove(proposalsRef(other)));
     await assertSucceeds(remove(viewersRef(other)));
+    await assertSucceeds(remove(claimsRef(other)));
     expect(await stored(`proposals/${ROOM}`)).toBeNull();
     expect(await stored(`viewers/${ROOM}`)).toBeNull();
+    expect(await stored(`claims/${ROOM}`)).toBeNull();
   });
 });
 
@@ -426,6 +542,7 @@ describe('what the size limits do not stop', () => {
       await assertSucceeds(set(ref(other, `rooms/${code}`), room('other', 'x'.repeat(20_000))));
       await assertSucceeds(set(ref(other, `proposals/${code}/invented-${n}`), proposal()));
       await assertSucceeds(set(ref(other, `viewers/${code}/invented-${n}`), serverTimestamp()));
+      await assertSucceeds(set(ref(other, `claims/${code}/invented-${n}`), 'other'));
     }
   });
 });
@@ -450,6 +567,8 @@ describe('priorities', () => {
     ['the result', () => setWithPriority(proposalsRef(owner, '/viewer/result'), 'accepted', big)],
     ['the list of phones', () => setPriority(viewersRef(owner), big)],
     ['a connected phone', () => setWithPriority(viewersRef(viewer, '/viewer'), serverTimestamp(), big)],
+    ['the list of claims', () => setPriority(claimsRef(owner), big)],
+    ['a claim', () => setWithPriority(claimsRef(viewer, '/p1'), 'viewer', big)],
   ] as const)('cannot be hidden on %s', async (node, write) => {
     if (node !== 'a new room') await busyRoom();
     await assertFails(write());
