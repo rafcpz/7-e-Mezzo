@@ -14,6 +14,8 @@ import { createGameStore, GameStore } from '../gameStore';
 import { createGameState, DEFAULT_RULES, isAllInAllowed } from '../gameState';
 import { isApproximatelyZero } from '../balances';
 import { minimumBet } from '../tavolo/bet';
+import { newCards } from '../carte/hand';
+import { buildTable } from './tableView';
 import { GameLog, GameState, SavedGame } from '../types';
 
 const NAMES = ['Anna', 'Bruno', 'Carla'];
@@ -213,8 +215,8 @@ describe('parseSnapshot', () => {
   });
 
   it('parse flags a newer format', () => {
-    expect(parseSnapshot(JSON.stringify({ v: 2, anything: true }))).toEqual({ ok: false, reason: 'newer' });
-    expect(parseSnapshot(JSON.stringify({ ...JSON.parse(serializeSnapshot(sample())), v: 2 }))).toEqual({ ok: false, reason: 'newer' });
+    expect(parseSnapshot(JSON.stringify({ v: 3, anything: true }))).toEqual({ ok: false, reason: 'newer' });
+    expect(parseSnapshot(JSON.stringify({ ...JSON.parse(serializeSnapshot(sample())), v: 3 }))).toEqual({ ok: false, reason: 'newer' });
     expect(parseSnapshot(JSON.stringify({ v: 0 }))).toEqual({ ok: false, reason: 'invalid' });
   });
 });
@@ -266,6 +268,30 @@ describe("the dealer's change of a proposed bet", () => {
       const parsed = parseSnapshot(JSON.stringify({ ...buildSnapshot(state, challenger, 1, 1), betChange }));
       expect(parsed.ok, JSON.stringify(betChange)).toBe(true);
       expect(parsed.ok && parsed.snapshot).not.toHaveProperty('betChange');
+    }
+  });
+});
+
+describe('the table of a game with the app\'s cards', () => {
+  const table = () => buildTable(newCards(() => 0), 'p1', 'p2', []);
+
+  it('makes it version 2 and survives the round trip', () => {
+    const snap = buildSnapshot(baseState(), 'p2', 1, 1, null, table());
+    expect(snap.v).toBe(2);
+    expect(parseSnapshot(serializeSnapshot(snap))).toEqual({ ok: true, snapshot: snap });
+  });
+
+  it('with a real deck nothing changes', () => {
+    const json = serializeSnapshot(buildSnapshot(baseState(), 'p2', 1, 1));
+    expect(json.startsWith('{"v":1,"seq":1,')).toBe(true);
+    expect(json).not.toContain('table');
+    expect(serializeSnapshot(buildSnapshot(baseState(), 'p2', 1, 1, null, null))).toBe(json);
+  });
+
+  it('version 2 without a valid table is invalid', () => {
+    const snap = JSON.parse(serializeSnapshot(buildSnapshot(baseState(), 'p2', 1, 1, null, table())));
+    for (const bad of [undefined, null, {}, { ...snap.table, left: 'x' }]) {
+      expect(parseSnapshot(JSON.stringify({ ...snap, table: bad }))).toEqual({ ok: false, reason: 'invalid' });
     }
   });
 });

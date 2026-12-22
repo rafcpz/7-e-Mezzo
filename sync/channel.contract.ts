@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ChannelStatus, ClaimState, SyncChannel } from './channel';
 import type { Proposal, ProposalDraft } from './proposal';
+import type { CardMove, PrivateCard, ReceivedMove } from './cardMove';
 
 const STATUSES: ChannelStatus[] = ['connecting', 'live', 'offline'];
 
@@ -679,6 +680,149 @@ export function runChannelContract(name: string, make: () => ContractChannels | 
       await viewer.sendProposal(id, draft()); // not waiting to hear 'held', as a quick finger
       expect(await proposalsNow(host, id)).toHaveLength(1);
       await until(() => expect(c.all()).toEqual(['held']));
+    });
+
+    // The app's own cards: covered cards, moves, and whether the phone that deals is there
+
+    const card = (extra: Partial<PrivateCard> = {}): PrivateCard => ({ handId: 'h1', playerId: 'p1', card: 'denari-7', ...extra });
+    const move = (extra: Partial<CardMove> = {}): CardMove => ({ playerId: 'p1', step: 4, kind: 'card', ...extra });
+
+    function handOf(channel: SyncChannel, roomId: string) {
+      const own = spy<PrivateCard | null>();
+      return { ...own, stop: tracked(channel.watchOwnHand(roomId, own.fn)) };
+    }
+
+    function movesOf(channel: SyncChannel, roomId: string) {
+      const list = spy<ReceivedMove[]>();
+      return { ...list, stop: tracked(channel.watchMoves(roomId, list.fn)) };
+    }
+
+    function hostOf(channel: SyncChannel, roomId: string) {
+      const present = spy<boolean | null>();
+      return { ...present, stop: tracked(channel.watchHost(roomId, present.fn)) };
+    }
+
+    /** A room where `viewer` holds p1 and `other` p2, and their uids as the host learns them. */
+    async function seated() {
+      const channels = await make();
+      const id = room();
+      await channels.host.publish(id, '{"v":2}');
+      const mine = await sit(channels.viewer, id, 'p1');
+      await sit(channels.other, id, 'p2');
+      const holders = spy<Record<string, string>>();
+      tracked(channels.host.watchHolders(id, holders.fn));
+      await until(() => expect(Object.keys(holders.last() ?? {}).sort()).toEqual(['p1', 'p2']));
+      return { ...channels, id, mine, holders, uid: (player: string) => holders.last()![player] };
+    }
+
+    it('the host learns which phone holds each player, its own too', async () => {
+      const t = await seated();
+      expect(t.uid('p1')).not.toBe(t.uid('p2'));
+      await sit(t.host, t.id, 'p3');
+      await until(() => expect(Object.keys(t.holders.last()!).sort()).toEqual(['p1', 'p2', 'p3']));
+      t.mine.stop();
+      await until(() => expect(Object.keys(t.holders.last()!).sort()).toEqual(['p2', 'p3']));
+    });
+
+    it('a covered card reaches its phone and no other', async () => {
+      const t = await seated();
+      const mine = handOf(t.viewer, t.id);
+      const theirs = handOf(t.other, t.id);
+      await until(() => expect(mine.last()).toBeNull());
+      await until(() => expect(theirs.last()).toBeNull());
+      await t.host.sendHand(t.id, t.uid('p1'), card());
+      await until(() => expect(mine.last()).toEqual(card()));
+      await settle();
+      expect(theirs.last()).toBeNull();
+      await t.host.clearHand(t.id, t.uid('p1'));
+      await until(() => expect(mine.last()).toBeNull());
+    });
+
+    it('only the host deals', async () => {
+      const t = await seated();
+      const mine = handOf(t.viewer, t.id);
+      await expect(t.other.sendHand(t.id, t.uid('p1'), card())).rejects.toBeDefined();
+      await expect(t.viewer.sendHand(t.id, t.uid('p1'), card())).rejects.toBeDefined();
+      await settle();
+      expect(mine.last()).toBeNull();
+    });
+
+    it('a move reaches the host once, and again when it changes', async () => {
+      const t = await seated();
+      const seen = movesOf(t.host, t.id);
+      await until(() => expect(seen.last()).toEqual([]));
+      await t.viewer.sendMove(t.id, move());
+      await until(() => expect(seen.last()).toMatchObject([{ ...move(), uid: t.uid('p1') }]));
+      await t.viewer.sendMove(t.id, move({ step: 5, kind: 'bet', amountCents: 40 }));
+      await until(() => expect(seen.last()).toMatchObject([{ step: 5, kind: 'bet', amountCents: 40 }]));
+      await settle();
+      expect(seen.last()).toHaveLength(1);
+      expect(typeof seen.last()![0].at).toBe('number');
+    });
+
+    it('a move is taken only from the phone that holds its player', async () => {
+      const t = await seated();
+      await expect(t.other.sendMove(t.id, move())).rejects.toBeDefined();
+      await expect(t.viewer.sendMove(t.id, move({ playerId: 'p9' }))).rejects.toBeDefined();
+      const seen = movesOf(t.host, t.id);
+      await until(() => expect(seen.last()).toEqual([]));
+    });
+
+    it('another device reads neither the moves nor is told of them', async () => {
+      const t = await seated();
+      await t.viewer.sendMove(t.id, move());
+      const seen = movesOf(t.other, t.id);
+      await settle();
+      expect(seen.last() ?? []).toEqual([]);
+    });
+
+    it('the phones know whether the one that deals is there', async () => {
+      const t = await seated();
+      const present = hostOf(t.viewer, t.id);
+      await until(() => expect(present.last()).toBe(false));
+      const stop = tracked(t.host.announceHost(t.id));
+      await until(() => expect(present.last()).toBe(true));
+      stop();
+      await until(() => expect(present.last()).toBe(false));
+      present.stop();
+      const calls = present.fn.mock.calls.length;
+      tracked(t.host.announceHost(t.id));
+      const witness = hostOf(t.other, t.id);
+      await until(() => expect(witness.last()).toBe(true));
+      expect(present.fn.mock.calls.length).toBe(calls);
+    });
+
+    it('closing the room leaves no card, move or dealing phone', async () => {
+      const t = await seated();
+      const mine = handOf(t.viewer, t.id);
+      const present = hostOf(t.viewer, t.id);
+      const stop = tracked(t.host.announceHost(t.id));
+      await t.host.sendHand(t.id, t.uid('p1'), card());
+      await t.viewer.sendMove(t.id, move());
+      await until(() => expect(mine.last()).toEqual(card()));
+      await until(() => expect(present.last()).toBe(true));
+      stop();
+      await t.host.closeRoom(t.id);
+      await until(() => expect(mine.last()).toBeNull());
+      await until(() => expect(present.last()).toBe(false));
+      await t.host.publish(t.id, '{"v":2}');
+      const seen = movesOf(t.host, t.id);
+      await until(() => expect(seen.last()).toEqual([]));
+    });
+
+    it('the card listeners can be stopped before anything has happened, and nothing throws', async () => {
+      const { host, viewer } = await make();
+      for (const id of [room(), 'not/a.room#']) {
+        const said = vi.fn();
+        for (const stop of [host.watchHolders(id, said), host.watchMoves(id, said), viewer.watchOwnHand(id, said), viewer.watchHost(id, said), host.announceHost(id)]) {
+          stop();
+          stop();
+        }
+        const calls = said.mock.calls.length;
+        await settle();
+        expect(said.mock.calls.length).toBe(calls);
+        await expect(viewer.sendMove(id, move())).rejects.toBeDefined();
+      }
     });
   });
 }

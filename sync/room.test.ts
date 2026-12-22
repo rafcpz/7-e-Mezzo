@@ -56,6 +56,14 @@ const fakeChannel = (closeRoom: SyncChannel['closeRoom'] = async () => {}): Sync
   announceViewer: () => () => {},
   claimPlayer: () => () => {},
   watchClaims: () => () => {},
+  watchHolders: () => () => {},
+  sendHand: async () => {},
+  clearHand: async () => {},
+  watchOwnHand: () => () => {},
+  sendMove: async () => {},
+  watchMoves: () => () => {},
+  announceHost: () => () => {},
+  watchHost: () => () => {},
 });
 
 describe('room ids', () => {
