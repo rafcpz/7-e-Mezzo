@@ -8,7 +8,7 @@ import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../
 import { computeStats } from '../stats';
 import { useSettings } from '../settings';
 import { haptic } from '../haptics';
-import { systemReducesMotion, type CoinPlateHandle } from '../tavolo/CoinPlate';
+import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import { betError } from '../tavolo/bet';
@@ -203,7 +203,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   useEffect(() => {
     const plate = plateRef.current;
     if (!plate) return;
-    const reduced = () => motionRef.current === 'auto' && systemReducesMotion();
+    const reduced = () => isMotionReduced(motionRef.current);
     const director = new PlateDirector(plate, {
       cardFor: id => cards.get(id) ?? null,
       reveal: id => revealCard(cards.get(id), reduced()),
@@ -291,6 +291,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     [gameState.players, gameState.logs],
   );
   const stats = useMemo(() => computeStats(gameState), [gameState]);
+  const animated = settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
   const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
 
@@ -344,19 +345,18 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                     {!!sharing.viewers && <span className="block text-xs text-felt-faint">{viewersText(sharing.viewers)}</span>}
                   </button>
                 )}
-                <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Animazioni</div>
-                {([['auto', 'Come il sistema'], ['full', 'Sempre']] as const).map(([value, label]) => (
-                  <button
-                    key={value}
-                    role="menuitemradio"
-                    aria-checked={settings.motion === value}
-                    className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
-                    onClick={() => { updateSettings({ motion: value }); setShowMenu(false); }}
-                  >
-                    {label}
-                    {settings.motion === value && <span className="text-gold">✓</span>}
-                  </button>
-                ))}
+                {/* The menu stays open, so the switch is seen to move */}
+                <button
+                  role="menuitemcheckbox"
+                  aria-checked={animated}
+                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
+                  onClick={() => updateSettings({ motion: animated ? 'none' : 'full' })}
+                >
+                  Animazioni
+                  <span className={`relative inline-block w-11 h-6 rounded-full transition-colors ${animated ? 'bg-gold' : 'bg-black/40'}`}>
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-porcelain transition-transform ${animated ? 'translate-x-5' : ''}`} />
+                  </span>
+                </button>
                 {lit && (
                   <>
                     <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Luce del tavolo</div>

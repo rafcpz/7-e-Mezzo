@@ -10,7 +10,7 @@ import { drawCoin, paintCoins, type PlateGeom } from './coinArt';
 import { CoinSound } from './coinSound';
 import { graphicsMode, graphicsPlan, whenVisible } from './graphics';
 import type { TableRenderer, View } from './gpu/renderer';
-import type { TableLight } from '../settings';
+import type { Motion, TableLight } from '../settings';
 
 export interface CoinPlateHandle {
   /** Throw an amount into the plate from an element (a player's card), in real coins. */
@@ -26,8 +26,7 @@ export interface CoinPlateHandle {
 interface Props {
   ref?: Ref<CoinPlateHandle>;
   sound?: boolean;
-  /** 'auto' follows the system's reduced-motion setting; 'full' animates anyway. */
-  motion?: 'auto' | 'full';
+  motion?: Motion;
   size?: string;            // CSS width of the plate
   place?: string;           // where the plate sits: a change paints the coins again, though its size is the same
   table?: View['table'];    // the tabletop around the plate, for the WebGPU drawing
@@ -36,7 +35,9 @@ interface Props {
   children?: ReactNode;     // drawn above the coins, e.g. the pot amount
 }
 
-export const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const systemReducesMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Whether coins and cards must appear in place instead of moving. */
+export const isMotionReduced = (motion: Motion) => motion === 'none' || (motion === 'auto' && systemReducesMotion());
 
 const FADE_MS = 500; // as .flat-table in index.css
 const NO_TABLE: View['table'] = { x: 0, y: 0, a: 1.6, b: 1.6 };
@@ -60,7 +61,7 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
   const motionRef = useRef(motion); motionRef.current = motion;
   const sceneRef = useRef({ table, light }); sceneRef.current = { table, light };
   const onGraphicsRef = useRef(onGraphics); onGraphicsRef.current = onGraphics;
-  const reducedMotion = () => motionRef.current === 'auto' && systemReducesMotion();
+  const reducedMotion = () => isMotionReduced(motionRef.current);
 
   useEffect(() => {
     const canvas = canvasRef.current!, g = canvas.getContext('2d')!;
