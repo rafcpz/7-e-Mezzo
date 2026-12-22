@@ -1,0 +1,74 @@
+// Shared by the browser tests of the sharing feature. The local channel (localStorage + the `storage`
+// event between pages of one context) stands in for Firebase: each page is one phone.
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+export const APP = '/7-e-Mezzo/';
+
+export async function newContext(browser: Browser): Promise<BrowserContext> {
+  const context = await browser.newContext();
+  await context.addInitScript(() => localStorage.setItem('7-e-mezzo:canale', 'locale'));
+  return context;
+}
+
+export async function openSetup(page: Page) {
+  await page.goto(APP);
+  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+}
+
+export async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {
+  await openSetup(page);
+  for (const name of opts.players ?? []) {
+    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
+    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  }
+  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
+  await page.getByRole('button', { name: 'Inizia Partita' }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByText('Chi gioca', { exact: true })).toBeVisible();
+}
+
+/**
+ * A shared game of four: "Giocatore 1" (the dealer), "Giocatore 2" (the first challenger), Anna and
+ * Bruno, ante 0,20, so the pot is 0,80. Returns the link to watch it.
+ */
+export async function startShared(host: Page): Promise<string> {
+  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
+  await openSharePanel(host);
+  await host.getByRole('button', { name: 'Condividi', exact: true }).click();
+  const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();
+  await closeSharePanel(host);
+  return link;
+}
+
+export async function openSharePanel(host: Page) {
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await host.getByRole('menuitem', { name: 'Condividi partita' }).click();
+  await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeVisible();
+}
+
+export async function closeSharePanel(host: Page) {
+  const dialog = host.getByRole('dialog', { name: 'Condividi partita' });
+  await dialog.getByRole('button', { name: 'Chiudi' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+export const balance = (viewer: Page) => viewer.getByTestId('my-balance');
+export const potOf = (viewer: Page) => viewer.getByTestId('pot-amount');
+
+export const roomIdOf = (link: string): string => link.split('#/guarda/')[1];
+
+/**
+ * Another phone that opens the link and says it is `name`. The pages of one context share their
+ * storage, where that choice is remembered: a later page may find it already made.
+ */
+export async function watchAs(context: BrowserContext, link: string, name: string): Promise<Page> {
+  const viewer = await context.newPage();
+  await viewer.goto(link);
+  const choice = viewer.getByRole('button', { name, exact: true });
+  await expect(choice.or(balance(viewer))).toBeVisible();
+  if (!(await choice.isVisible())) await viewer.getByRole('button', { name: 'Non sei tu?' }).click();
+  await choice.click();
+  await expect(balance(viewer)).toBeVisible();
+  return viewer;
+}

@@ -1,52 +1,5 @@
-import { test, expect, type BrowserContext, type Page } from '@playwright/test';
-
-const APP = '/7-e-Mezzo/';
-
-// The local channel (localStorage + the `storage` event between pages of one context) stands in for Firebase.
-async function newContext(browser: import('@playwright/test').Browser): Promise<BrowserContext> {
-  const context = await browser.newContext();
-  await context.addInitScript(() => localStorage.setItem('7-e-mezzo:canale', 'locale'));
-  return context;
-}
-
-async function openSetup(page: Page) {
-  await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
-}
-
-async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {
-  await openSetup(page);
-  for (const name of opts.players ?? []) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-  }
-  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
-  await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
-  await expect(page.getByText('Chi gioca', { exact: true })).toBeVisible();
-}
-
-// Two players: the setup always starts with "Giocatore 1" and "Giocatore 2", so rename by removing is not needed:
-// Anna and Bruno are added to them. Anna is the third seat; names below are looked up in the viewer's "Chi sei?".
-async function startShared(host: Page) {
-  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
-  await openSharePanel(host);
-  await host.getByRole('button', { name: 'Condividi', exact: true }).click();
-  const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();
-  await host.getByRole('dialog', { name: 'Condividi partita' }).getByRole('button', { name: 'Chiudi' }).click();
-  await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeHidden();
-  return link;
-}
-
-async function openSharePanel(host: Page) {
-  await host.getByRole('button', { name: 'Menu' }).click();
-  await host.getByRole('menuitem', { name: 'Condividi partita' }).click();
-  await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeVisible();
-}
-
-const balance = (viewer: Page) => viewer.getByTestId('my-balance');
-const potOf = (viewer: Page) => viewer.getByTestId('pot-amount');
+import { test, expect } from '@playwright/test';
+import { APP, balance, newContext, openSharePanel, potOf, startGame, startShared } from './helpers';
 
 test('a player watches the table live', async ({ browser }) => {
   const context = await newContext(browser);
