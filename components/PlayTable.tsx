@@ -125,7 +125,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH }}
             >
               {me && (
-                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-2 -left-1 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink shadow-[0_1px_3px_rgba(0,0,0,.5)]">tu</span>
+                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink shadow-[0_1px_3px_rgba(0,0,0,.5)]">tu</span>
               )}
               <span className="flex max-w-full items-center gap-0.5">
                 <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>

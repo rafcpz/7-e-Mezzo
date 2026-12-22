@@ -179,7 +179,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   const me = seatedPlayers(gameState.players).find(p => p.id === meId) ?? null;
   const mine = !!me && gameState.roundActive && selectedChallengerId === me.id;
-  useChimeUnlock(settings.sound);
+  useChimeUnlock(settings.sound && meId !== null);
   useTurnChime(mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
 
   useEffect(() => {
