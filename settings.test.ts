@@ -21,7 +21,7 @@ describe('settings', () => {
 
   it('a stored object without lastGame loads it as null', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true }));
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
   });
 
   it('a malformed lastGame loads as null and leaves the other settings intact', () => {
@@ -35,8 +35,21 @@ describe('settings', () => {
     ];
     for (const lg of bad) {
       const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: lg }));
-      expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
+      expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
     }
+  });
+
+  it('the light starts as the halogen lamp, also for settings saved before it existed', () => {
+    expect(DEFAULT_SETTINGS.light).toBe('alogena');
+    const old = { sound: false, motion: 'full', motionNoticeDismissed: true, lastGame };
+    expect(loadSettings(fakeStorage(JSON.stringify(old)))).toEqual({ ...old, light: 'alogena' });
+    expect(loadSettings(fakeStorage(JSON.stringify({ ...old, light: 'x' })))).toEqual({ ...old, light: 'alogena' });
+  });
+
+  it('round-trips the chosen light', () => {
+    const storage = fakeStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, light: 'diffusa' }, storage);
+    expect(loadSettings(storage).light).toBe('diffusa');
   });
 
   it('uses the dedicated key', () => {
@@ -49,13 +62,13 @@ describe('settings', () => {
 
   it('round-trips saved settings', () => {
     const storage = fakeStorage();
-    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null }, storage);
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: null });
+    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null }, storage);
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
   });
 
   it('a save from before the reduced-motion notice counts as not dismissed', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'auto' }));
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, lastGame: null });
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', lastGame: null });
   });
 
   it('falls back to the defaults for invalid JSON', () => {
