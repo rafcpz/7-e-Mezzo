@@ -1,9 +1,12 @@
 // Thin interface between the game and whatever carries the snapshot to the viewers, and their bet
-// proposals and presence back to the dealer's phone.
+// proposals and presence back to the dealer's phone. It also keeps each player to one phone.
 // Implementations: Firebase Realtime Database (production) and a local channel (tests, development).
 import type { Proposal, ProposalDraft, ProposalResult } from './proposal';
 
 export type ChannelStatus = 'connecting' | 'live' | 'offline';
+
+/** What a phone is told about the player it claims. */
+export type ClaimState = 'held' | 'taken';
 
 export interface RoomHandlers {
   /** The room's JSON, or `null` when the room does not exist or was deleted. */
@@ -18,8 +21,8 @@ export interface SyncChannel {
    */
   publish(roomId: string, json: string): Promise<void>;
   /**
-   * Deletes the room with its proposals and presence (does nothing if it is not the caller's or does
-   * not exist); viewers get `null`.
+   * Deletes the room with its proposals, presence and claims (does nothing if it is not the caller's
+   * or does not exist); viewers get `null`.
    */
   closeRoom(roomId: string): Promise<void>;
   /**
@@ -48,4 +51,16 @@ export interface SyncChannel {
   watchOwnProposal(roomId: string, onProposal: (proposal: Proposal | null) => void): () => void;
   /** Viewer: counts as connected until the returned function is called or the line drops. */
   announceViewer(roomId: string): () => void;
+
+  // One phone for each player. The same promises: nothing throws, a stop may come at any moment.
+
+  /**
+   * Viewer: this phone says it is `playerId`, for as long as it is connected and until the returned
+   * function is called. `held`: the player is this phone's (emptied, it is taken again). `taken`:
+   * another phone has it, and this claim is over. Nothing is said while claims cannot be read or
+   * written (database rules published before claims), and then nobody is kept out.
+   */
+  claimPlayer(roomId: string, playerId: string, onState: (state: ClaimState) => void): () => void;
+  /** The players OTHER phones hold, at once and on every change; none while that cannot be read. */
+  watchClaims(roomId: string, onTaken: (playerIds: string[]) => void): () => void;
 }

@@ -7,6 +7,7 @@ import { getDatabase, goOffline, goOnline } from 'firebase/database';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runChannelContract, until } from '../sync/channel.contract';
 import { createFirebaseChannel } from '../sync/firebaseChannel';
+import type { ClaimState } from '../sync/channel';
 import type { Proposal } from '../sync/proposal';
 
 const NAMESPACE = 'demo-7emezzo-default-rtdb'; // the emulator has rules only for this one
@@ -41,6 +42,34 @@ runChannelContract('firebase (emulator)', () => ({
 
 const draft = { playerId: 'p1', amountCents: 50, seq: 1000 };
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const RULES = readFileSync(new URL('./database.rules.json', import.meta.url), 'utf8');
+const ADMIN = { Authorization: 'Bearer owner' }; // the emulator's admin token, meaningless elsewhere
+const restUrl = (path: string) => `http://127.0.0.1:9000/${path}.json?ns=${NAMESPACE}`;
+
+/** What is stored at `path`, whatever the rules say. */
+const stored = async (path: string): Promise<unknown> => (await fetch(restUrl(path), { headers: ADMIN })).json();
+
+async function publishRules(body: string): Promise<void> {
+  const response = await fetch(restUrl('.settings/rules'), { method: 'PUT', headers: ADMIN, body });
+  expect(response.ok).toBe(true);
+}
+
+type Rules = { rules: Record<string, any> };
+
+/** Rules published before the ones of this file: the app may be online before they are published again. */
+function olderRules(change: (rules: Rules['rules']) => void): string {
+  const old = JSON.parse(RULES) as Rules;
+  change(old.rules);
+  return JSON.stringify(old);
+}
+
+/** As published until claims existed: proposals need no claim, and there is no `claims` node. */
+const beforeClaims = (rules: Rules['rules']) => {
+  delete rules.claims;
+  rules.proposals.$room.$uid['.write'] =
+    "auth != null && auth.uid === $uid && (!newData.exists() || root.child('rooms').child($room).exists())";
+};
 
 describe('firebase channel (emulator)', () => {
   const stops: Array<() => void> = [];
@@ -184,21 +213,124 @@ describe('firebase channel (emulator)', () => {
     expect([list.mock.calls.length, count.mock.calls.length]).toEqual(calls);
   });
 
+  function claim(channel: ReturnType<typeof phone>['channel'], id: string, playerId = 'p1') {
+    const states: ClaimState[] = [];
+    const stop = channel.claimPlayer(id, playerId, (s) => states.push(s));
+    stops.push(stop);
+    return { states, stop };
+  }
+
+  /** A room whose player `p1` is claimed by the viewer. */
+  async function claimed() {
+    const t = hostRoom();
+    await t.host.channel.publish(t.id, '{"v":1}');
+    const c = claim(t.viewer.channel, t.id);
+    await until(() => expect(c.states).toEqual(['held']));
+    return {
+      ...t,
+      claim: c,
+      uid: getAuth(getApp(t.viewer.appName)).currentUser!.uid,
+      holder: () => stored(`claims/${t.id}/p1`),
+      line: getDatabase(getApp(t.viewer.appName)),
+    };
+  }
+
+  it('a claim goes when the line drops and is back with it', async () => {
+    const t = await claimed();
+    for (let round = 0; round < 2; round++) {
+      goOffline(t.line);
+      await until(async () => expect(await t.holder()).toBeNull());
+      goOnline(t.line);
+      await until(async () => expect(await t.holder()).toBe(t.uid));
+    }
+    expect(t.claim.states).toEqual(['held']);
+  });
+
+  it('a phone whose player was taken while its line was down is told', async () => {
+    const t = await claimed();
+    goOffline(t.line);
+    await until(async () => expect(await t.holder()).toBeNull());
+    const other = claim(phone('other').channel, t.id);
+    await until(() => expect(other.states).toEqual(['held']));
+    goOnline(t.line);
+    await until(() => expect(t.claim.states).toEqual(['held', 'taken']));
+    await pause(300);
+    expect(other.states).toEqual(['held']);
+    expect(await t.holder()).not.toBe(t.uid);
+  });
+
+  // As when another tab of the same browser, with the same user, lets it go
+  it('a claim emptied under its holder is taken again', async () => {
+    const t = await claimed();
+    await fetch(restUrl(`claims/${t.id}/p1`), { method: 'DELETE', headers: ADMIN });
+    await until(async () => expect(await t.holder()).toBe(t.uid));
+    // ...and its removal on a dropped line is arranged again
+    goOffline(t.line);
+    await until(async () => expect(await t.holder()).toBeNull());
+    goOnline(t.line);
+  });
+
+  it('a claim stopped while its line is down does not come back', async () => {
+    const t = await claimed();
+    goOffline(t.line);
+    await until(async () => expect(await t.holder()).toBeNull());
+    t.claim.stop();
+    goOnline(t.line);
+    await t.viewer.channel.publish(crypto.randomUUID(), '{}'); // a round trip on the restored line
+    await pause(300);
+    expect(await t.holder()).toBeNull();
+  });
+
+  it('a claim stopped in the middle of being made is not left behind', async () => {
+    const t = hostRoom();
+    await t.host.channel.publish(t.id, '{"v":1}');
+    await t.viewer.channel.publish(crypto.randomUUID(), '{}'); // signed in already: the claim starts at once
+    for (let ticks = 0; ticks < 4; ticks++) {
+      const c = claim(t.viewer.channel, t.id);
+      for (let i = 0; i < ticks; i++) await pause(1);
+      c.stop();
+    }
+    await pause(500);
+    expect(await stored(`claims/${t.id}`)).toBeNull();
+  });
+
+  it("with today's published rules, which know no claims, nothing is blocked and the room closes whole", async () => {
+    await publishRules(olderRules(beforeClaims));
+    try {
+      const t = hostRoom();
+      await t.host.channel.publish(t.id, '{"v":1}');
+      const last = watched(t.viewer.channel, t.id);
+      await until(() => expect(last()).toBe('{"v":1}'));
+      t.listen();
+      const taken: string[][] = [];
+      stops.push(t.viewer.channel.watchClaims(t.id, (ids) => taken.push(ids)));
+      const c = claim(t.viewer.channel, t.id);
+      stops.push(t.viewer.channel.announceViewer(t.id));
+      await t.viewer.channel.sendProposal(t.id, draft);
+      await until(() => expect(t.lastList()).toHaveLength(1));
+      await until(() => expect(t.lastCount()).toBe(1));
+      await pause(300);
+      expect(c.states).toEqual([]); // neither held nor taken: the page keeps its choice
+      expect(taken.every((ids) => ids.length === 0)).toBe(true);
+      await t.host.channel.closeRoom(t.id);
+      await until(() => expect(last()).toBeNull());
+      // All three in one update: once the room is gone, the right to delete the rest goes with it
+      for (const tree of ['rooms', 'proposals', 'viewers']) expect(await stored(`${tree}/${t.id}`)).toBeNull();
+    } finally {
+      for (const stop of stops.splice(0)) stop();
+      await publishRules(RULES);
+    }
+  });
+
   // The app may be online before the new rules are published
   it('with rules that know nothing of proposals, the game is shared and the room still closes', async () => {
-    const full = readFileSync(new URL('./database.rules.json', import.meta.url), 'utf8');
-    const old = JSON.parse(full) as { rules: Record<string, unknown> };
-    delete old.rules.proposals;
-    delete old.rules.viewers;
-    const publishRules = async (body: string) => {
-      const response = await fetch(`http://127.0.0.1:9000/.settings/rules.json?ns=${NAMESPACE}`, {
-        method: 'PUT',
-        headers: { Authorization: 'Bearer owner' }, // the emulator's admin token, meaningless elsewhere
-        body,
-      });
-      expect(response.ok).toBe(true);
-    };
-    await publishRules(JSON.stringify(old));
+    await publishRules(
+      olderRules((rules) => {
+        delete rules.claims;
+        delete rules.proposals;
+        delete rules.viewers;
+      }),
+    );
     try {
       const t = hostRoom();
       await t.host.channel.publish(t.id, '{"v":1}');
@@ -207,13 +339,16 @@ describe('firebase channel (emulator)', () => {
       t.listen();
       stops.push(t.viewer.channel.announceViewer(t.id));
       stops.push(t.viewer.channel.watchOwnProposal(t.id, () => {}));
+      stops.push(t.viewer.channel.watchClaims(t.id, () => {}));
+      const c = claim(t.viewer.channel, t.id);
       await expect(t.viewer.channel.sendProposal(t.id, draft)).rejects.toBeDefined();
+      expect(c.states).toEqual([]);
       await until(() => expect(t.lastCount()).toBeNull());
       await expect(t.host.channel.closeRoom(t.id)).resolves.toBeUndefined();
       await until(() => expect(last()).toBeNull());
     } finally {
       for (const stop of stops.splice(0)) stop();
-      await publishRules(full);
+      await publishRules(RULES);
     }
   });
 });

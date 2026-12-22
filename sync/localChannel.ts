@@ -1,4 +1,4 @@
-import type { ChannelStatus, SyncChannel } from './channel';
+import type { ChannelStatus, ClaimState, SyncChannel } from './channel';
 import { parseProposal, type Proposal } from './proposal';
 
 export interface LocalBackend {
@@ -13,6 +13,7 @@ export interface LocalBackend {
 const KEY_PREFIX = '7-e-mezzo:canale-locale:';
 const proposalPrefix = (roomId: string): string => `${KEY_PREFIX}proposte:${roomId}:`;
 const viewerPrefix = (roomId: string): string => `${KEY_PREFIX}telefoni:${roomId}:`;
+const claimPrefix = (roomId: string): string => `${KEY_PREFIX}posti:${roomId}:`;
 
 /** In-memory backend; channels sharing one instance see each other synchronously. */
 export function memoryBackend(): LocalBackend {
@@ -119,9 +120,26 @@ function watchNetwork(onStatus: (status: ChannelStatus) => void): () => void {
   };
 }
 
+/** The page's own events, where there is a page; the returned function stops listening. */
+function listenToPage(listeners: Array<[string, () => void]>, onVisible: () => void): () => void {
+  const visible = () => {
+    if (document.visibilityState === 'visible') onVisible();
+  };
+  if (typeof window !== 'undefined') {
+    for (const [type, listener] of listeners) window.addEventListener(type, listener);
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visible);
+  return () => {
+    if (typeof window !== 'undefined') {
+      for (const [type, listener] of listeners) window.removeEventListener(type, listener);
+    }
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visible);
+  };
+}
+
 /**
- * `deviceId` is who owns the rooms; `viewerId` is who sends proposals and counts as a connected
- * phone (one per tab in the browser; the device id when not given).
+ * `deviceId` is who owns the rooms; `viewerId` is who sends proposals, claims a player and counts as a
+ * connected phone (one per tab in the browser; the device id when not given).
  */
 export function createLocalChannel(opts: {
   backend: LocalBackend;
@@ -193,6 +211,8 @@ export function createLocalChannel(opts: {
         backend.remove(key);
       }
       backend.remove(KEY_PREFIX + roomId);
+      // After the room: a claim removed while the room is there would be taken again
+      for (const key of backend.keys(claimPrefix(roomId))) backend.remove(key);
     },
     watchConnection: watchNetwork,
     watch(roomId, handlers) {
@@ -264,29 +284,112 @@ export function createLocalChannel(opts: {
           if (active && !offline() && roomExists(roomId)) backend.set(key, String(now()));
         });
       const hide = () => quietly(() => backend.remove(key));
-      const onVisible = () => {
-        if (document.visibilityState === 'visible') show();
-      };
-      const listeners: Array<[string, () => void]> = [
-        ['pagehide', hide],
-        ['offline', hide],
-        ['pageshow', show],
-        ['online', show],
-      ];
-      if (typeof window !== 'undefined') {
-        for (const [type, listener] of listeners) window.addEventListener(type, listener);
-      }
-      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
+      const stopListening = listenToPage(
+        [
+          ['pagehide', hide],
+          ['offline', hide],
+          ['pageshow', show],
+          ['online', show],
+        ],
+        show,
+      );
       show();
       return () => {
         if (!active) return; // a second call must not remove a newer announcement
         active = false;
-        if (typeof window !== 'undefined') {
-          for (const [type, listener] of listeners) window.removeEventListener(type, listener);
-        }
-        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+        stopListening();
         hide();
       };
+    },
+
+    claimPlayer(roomId, playerId, onState) {
+      const room = KEY_PREFIX + roomId;
+      const key = claimPrefix(roomId) + playerId;
+      let over = false; // stopped, or lost to another phone
+      let stopped = false;
+      let away = false; // the page has been left and not shown again
+      let held = false; // said once
+      let stopListening = () => {};
+      let unsubscribe = () => {};
+      // As with a real service, the caller hears nothing before this call has returned
+      const say = (state: ClaimState) =>
+        void Promise.resolve().then(() => {
+          if (!stopped) quietly(() => onState(state));
+        });
+      const end = () => {
+        over = true;
+        stopListening();
+        unsubscribe();
+      };
+      // The write itself is immediate, so that a proposal sent right after finds it
+      const take = () =>
+        quietly(() => {
+          if (over || away || offline() || !roomExists(roomId)) return;
+          const holder = backend.get(key);
+          if (holder !== null && holder !== viewerId) {
+            end();
+            say('taken');
+            return;
+          }
+          if (holder === null) backend.set(key, viewerId);
+          if (held) return;
+          held = true;
+          say('held');
+        });
+      const release = () =>
+        quietly(() => {
+          if (backend.get(key) === viewerId) backend.remove(key);
+        });
+      quietly(() => {
+        unsubscribe = backend.subscribe((changed) => {
+          if (changed === key || changed === room) take();
+        });
+      });
+      stopListening = listenToPage(
+        [
+          [
+            'pagehide',
+            () => {
+              away = true;
+              release();
+            },
+          ],
+          ['offline', release],
+          [
+            'pageshow',
+            () => {
+              away = false;
+              take();
+            },
+          ],
+          ['online', take],
+        ],
+        () => {
+          away = false;
+          take();
+        },
+      );
+      take();
+      return () => {
+        if (stopped) return;
+        stopped = true;
+        if (over) return; // lost: the player is another phone's
+        end();
+        release();
+      };
+    },
+    watchClaims(roomId, onTaken) {
+      const prefix = claimPrefix(roomId);
+      return observe(
+        (key) => key.startsWith(prefix),
+        () =>
+          backend
+            .keys(prefix)
+            .filter((key) => backend.get(key) !== viewerId)
+            .map((key) => key.slice(prefix.length))
+            .sort(),
+        onTaken,
+      );
     },
   };
 }

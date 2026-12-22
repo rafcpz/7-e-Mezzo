@@ -59,6 +59,8 @@ const fakeChannel = (): FakeChannel => {
     sendProposal: () => Promise.resolve(),
     watchOwnProposal: () => () => {},
     announceViewer: () => () => {},
+    claimPlayer: () => () => {},
+    watchClaims: () => () => {},
   };
   return ch;
 };

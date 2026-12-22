@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runChannelContract } from './channel.contract';
-import type { ChannelStatus } from './channel';
+import type { ChannelStatus, ClaimState } from './channel';
 import type { Proposal } from './proposal';
 import { createLocalChannel, memoryBackend } from './localChannel';
 
@@ -112,6 +112,55 @@ describe('local channel: keys and identities', () => {
     expect(results).toEqual([undefined, 'accepted']);
   });
 
+  const claimKey = (player: string) => `${PREFIX}posti:${ROOM}:${player}`;
+  /** The verdict on a claim comes after the call has returned, as with a real service. */
+  const told = () => Promise.resolve();
+
+  it('files a claim under the viewer id: two tabs of one browser are two phones', async () => {
+    const backend = memoryBackend();
+    await createLocalChannel({ backend, deviceId: 'browser', viewerId: 'tab-host' }).publish(ROOM, '{}');
+    const states: Record<string, ClaimState[]> = { one: [], two: [] };
+    createLocalChannel({ backend, deviceId: 'browser', viewerId: 'tab-1' }).claimPlayer(ROOM, 'p1', (s) => states.one.push(s));
+    createLocalChannel({ backend, deviceId: 'browser', viewerId: 'tab-2' }).claimPlayer(ROOM, 'p1', (s) => states.two.push(s));
+    expect(backend.get(claimKey('p1'))).toBe('tab-1');
+    expect(states).toEqual({ one: [], two: [] });
+    await told();
+    expect(states).toEqual({ one: ['held'], two: ['taken'] });
+  });
+
+  it('a claim emptied under its holder is taken again', async () => {
+    const backend = memoryBackend();
+    await createLocalChannel({ backend, deviceId: 'host' }).publish(ROOM, '{}');
+    const states: ClaimState[] = [];
+    createLocalChannel({ backend, deviceId: 'phone' }).claimPlayer(ROOM, 'p1', (s) => states.push(s));
+    backend.remove(claimKey('p1')); // another tab with the same id let it go
+    expect(backend.get(claimKey('p1'))).toBe('phone');
+    await told();
+    expect(states).toEqual(['held']);
+  });
+
+  it('closing a room leaves no claim, whoever hears of the removals first', async () => {
+    const backend = memoryBackend();
+    const host = createLocalChannel({ backend, deviceId: 'host' });
+    await host.publish(ROOM, '{}');
+    createLocalChannel({ backend, deviceId: 'phone' }).claimPlayer(ROOM, 'p1', () => {});
+    await host.closeRoom(ROOM);
+    expect(backend.keys(PREFIX)).toEqual([]);
+  });
+
+  it('a claim listener that throws does not break the other side', async () => {
+    const backend = memoryBackend();
+    const host = createLocalChannel({ backend, deviceId: 'host' });
+    await host.publish(ROOM, '{}');
+    const boom = () => {
+      throw new Error('boom');
+    };
+    expect(() => host.watchClaims(ROOM, boom)).not.toThrow();
+    const phone = createLocalChannel({ backend, deviceId: 'phone' });
+    expect(() => phone.claimPlayer(ROOM, 'p1', boom)()).not.toThrow();
+    expect(backend.get(claimKey('p1'))).toBeNull();
+  });
+
   it('a listener that throws does not break the other side', async () => {
     const backend = memoryBackend();
     const host = createLocalChannel({ backend, deviceId: 'host' });
@@ -211,6 +260,81 @@ describe('local channel: the browser going offline and away', () => {
     page.dispatchEvent(new Event('pageshow'));
     tab.dispatchEvent(new Event('visibilitychange'));
     expect(present()).toBe(0);
+  });
+
+  const holder = (backend: ReturnType<typeof memoryBackend>) => backend.get(`${PREFIX}posti:${ROOM}:p1`);
+  /** The verdict on a claim comes after the call has returned. */
+  const told = () => Promise.resolve();
+
+  function claimOn(channel: ReturnType<typeof createLocalChannel>) {
+    const states: ClaimState[] = [];
+    const stop = channel.claimPlayer(ROOM, 'p1', (s) => states.push(s));
+    return { states, stop };
+  }
+
+  it('a claim goes with the network and comes back with it', async () => {
+    const { backend, phone } = await room();
+    const c = claimOn(phone);
+    expect(holder(backend)).toBe('phone');
+    goOffline();
+    expect(holder(backend)).toBeNull();
+    goOnline();
+    expect(holder(backend)).toBe('phone');
+    await told();
+    expect(c.states).toEqual(['held']);
+  });
+
+  it('a claim goes when the page is left and comes back when it is shown again', async () => {
+    const { backend, phone } = await room();
+    claimOn(phone);
+    page.dispatchEvent(new Event('pagehide'));
+    expect(holder(backend)).toBeNull();
+    // Nothing that happens to a page that is gone brings it back
+    tab.visibilityState = 'hidden';
+    tab.dispatchEvent(new Event('visibilitychange'));
+    expect(holder(backend)).toBeNull();
+    page.dispatchEvent(new Event('pageshow'));
+    expect(holder(backend)).toBe('phone');
+    page.dispatchEvent(new Event('pagehide'));
+    tab.visibilityState = 'visible';
+    tab.dispatchEvent(new Event('visibilitychange'));
+    expect(holder(backend)).toBe('phone');
+  });
+
+  it('a player taken while a phone was away is told on its return', async () => {
+    const { backend, phone } = await room();
+    const c = claimOn(phone);
+    await told();
+    page.dispatchEvent(new Event('pagehide'));
+    backend.set(`${PREFIX}posti:${ROOM}:p1`, 'someone-else');
+    page.dispatchEvent(new Event('pageshow'));
+    await told();
+    expect(c.states).toEqual(['held', 'taken']);
+    expect(holder(backend)).toBe('someone-else');
+    c.stop();
+    expect(holder(backend)).toBe('someone-else');
+  });
+
+  it('an offline phone claims once the network is back', async () => {
+    const { backend, phone } = await room();
+    goOffline();
+    const c = claimOn(phone);
+    expect(holder(backend)).toBeNull();
+    goOnline();
+    expect(holder(backend)).toBe('phone');
+    await told();
+    expect(c.states).toEqual(['held']);
+  });
+
+  it('a stopped claim never comes back', async () => {
+    const { backend, phone } = await room();
+    claimOn(phone).stop();
+    expect(holder(backend)).toBeNull();
+    goOffline();
+    goOnline();
+    page.dispatchEvent(new Event('pageshow'));
+    tab.dispatchEvent(new Event('visibilitychange'));
+    expect(holder(backend)).toBeNull();
   });
 
   it('the watch of a room reports the network, also when it is already down', async () => {

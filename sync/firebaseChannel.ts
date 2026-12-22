@@ -162,20 +162,23 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     },
     async closeRoom(roomId) {
       await signIn();
+      const deleting = (trees: string[]) =>
+        update(ref(db()), Object.fromEntries(trees.map((tree) => [`${tree}/${roomId}`, null])));
       try {
         // One update: once the room is gone, the right to delete the rest goes with it
-        await update(ref(db()), {
-          [`rooms/${roomId}`]: null,
-          [`proposals/${roomId}`]: null,
-          [`viewers/${roomId}`]: null,
-        });
+        await deleting(['rooms', 'proposals', 'viewers', 'claims']);
       } catch {
-        // Rules published before proposals existed refuse the whole update: the room must still go
+        // Rules published before claims existed refuse the whole update...
         try {
-          await remove(ref(db(), `rooms/${roomId}`));
-        } catch (error) {
-          // Refused: the room is someone else's, and closing it does nothing
-          if ((error as { code?: unknown }).code !== 'PERMISSION_DENIED') throw error;
+          await deleting(['rooms', 'proposals', 'viewers']);
+        } catch {
+          // ...and those from before proposals refuse this one too: the room must still go
+          try {
+            await remove(ref(db(), `rooms/${roomId}`));
+          } catch (error) {
+            // Refused: the room is someone else's, and closing it does nothing
+            if ((error as { code?: unknown }).code !== 'PERMISSION_DENIED') throw error;
+          }
         }
       }
     },
@@ -304,6 +307,107 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
           onDisconnect(node).cancel().catch(ignore);
         };
       });
+    },
+
+    claimPlayer(roomId, playerId, onState) {
+      let held = false; // said once
+      return whenSignedIn((uid, retry, recovered) => {
+        const node = ref(db(), `claims/${roomId}/${playerId}`);
+        let active = true;
+        let connected = false;
+        let holder: unknown; // undefined until the database has said
+        let writing = false;
+        let written = false; // on this line, with its removal arranged
+        let line = 0; // counts the drops of the line: what was started before one is forgotten
+        const offs: Array<() => void> = [];
+        const keep = (off: () => void) => {
+          if (active) offs.push(off);
+          else off();
+        };
+        const detach = () => {
+          active = false;
+          for (const off of offs.splice(0)) off();
+        };
+        // The room is not there, or the database has no claims: try again later, saying nothing
+        const refused = () => {
+          if (!active) return;
+          detach();
+          retry();
+        };
+        // The rules let a phone write only a free player or its own: they decide between two phones
+        const take = () => {
+          if (!active || !connected || writing || written || (holder !== null && holder !== uid)) return;
+          writing = true;
+          const started = line;
+          const current = () => active && started === line;
+          onDisconnect(node)
+            .remove()
+            .then(() => (current() ? set(node, uid) : undefined))
+            .then(() => {
+              if (!current()) return;
+              writing = false;
+              written = holder === uid;
+              recovered();
+              if (!held) {
+                held = true;
+                quietly(() => onState('held'));
+              }
+              take(); // emptied again in the meantime
+            })
+            .catch(() => {
+              if (current()) refused();
+            });
+        };
+        keep(
+          onValue(ref(db(), '.info/connected'), (snap) => {
+            if (!active) return;
+            connected = snap.val() === true;
+            if (!connected) {
+              line++;
+              writing = false;
+              written = false;
+            }
+            quietly(take);
+          }),
+        );
+        keep(
+          onValue(
+            node,
+            (snap) => {
+              if (!active) return;
+              holder = snap.val();
+              if (holder !== null && holder !== uid) {
+                detach(); // another phone's: this claim is over
+                onDisconnect(node).cancel().catch(ignore);
+                quietly(() => onState('taken'));
+                return;
+              }
+              if (holder === null) written = false;
+              quietly(take);
+            },
+            refused,
+          ),
+        );
+        return () => {
+          const mine = holder === uid;
+          detach();
+          if (mine) remove(node).catch(ignore);
+          onDisconnect(node).cancel().catch(ignore);
+        };
+      });
+    },
+    watchClaims(roomId, onTaken) {
+      return listen(
+        () => `claims/${roomId}`,
+        (snap, uid) => {
+          const taken: string[] = [];
+          snap.forEach((child) => {
+            if (child.val() !== uid && child.key !== null) taken.push(child.key);
+          });
+          onTaken(taken);
+        },
+        () => onTaken([]),
+      );
     },
   };
 }
