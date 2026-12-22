@@ -2,12 +2,15 @@ import { GameLog, GameState } from '../types';
 import { computeBalances, shownAmount } from '../balances';
 import { isAllInAllowed } from '../gameState';
 import { minimumBet } from '../tavolo/bet';
+import { parseTable, type TableView } from './tableView';
 
 // What a viewer sees of a game. Built by a pure function from the game state;
 // nothing here feeds back into the rules, and nothing internal (undo history,
 // movements, the full rules) is ever copied into it.
 
+// A game with a real deck is still version 1, so a page not reloaded yet goes on showing it
 export const SNAPSHOT_VERSION = 1;
+export const TABLE_VERSION = 2;
 export const RECENT_LOGS = 10;
 export const SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 export const SNAPSHOT_MAX_CHARS = 20000;
@@ -37,7 +40,7 @@ export interface ViewBetChange {
 }
 
 export interface ViewSnapshot {
-  v: 1;
+  v: 1 | 2; // 2 with `table`, and only then
   seq: number; // grows with every publication, so a viewer can discard stale ones
   at: number; // when it was built (ms since epoch)
   ante: number;
@@ -52,6 +55,7 @@ export interface ViewSnapshot {
   players: ViewPlayer[]; // table order, everyone, also those who left
   recent: ViewLog[]; // newest first
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
+  table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
 
 export function buildSnapshot(
@@ -60,10 +64,11 @@ export function buildSnapshot(
   seq: number,
   at: number,
   betChange: ViewBetChange | null = null,
+  table: TableView | null = null,
 ): ViewSnapshot {
   const balances = computeBalances(state.players.map((p) => p.id), state.logs);
   return {
-    v: SNAPSHOT_VERSION,
+    v: table ? TABLE_VERSION : SNAPSHOT_VERSION,
     seq,
     at,
     ante: state.ante,
@@ -90,6 +95,7 @@ export function buildSnapshot(
       return log;
     }),
     ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
+    ...(table ? { table } : {}),
   };
 }
 
@@ -151,8 +157,10 @@ export function parseSnapshot(json: string): ParsedSnapshot {
     const raw: unknown = JSON.parse(json);
     if (!isObj(raw)) return INVALID;
     // The version comes first: a newer format must be told apart from garbage.
-    if (isNum(raw.v) && raw.v > SNAPSHOT_VERSION) return { ok: false, reason: 'newer' };
-    if (raw.v !== SNAPSHOT_VERSION) return INVALID;
+    if (isNum(raw.v) && raw.v > TABLE_VERSION) return { ok: false, reason: 'newer' };
+    if (raw.v !== SNAPSHOT_VERSION && raw.v !== TABLE_VERSION) return INVALID;
+    const table = raw.v === TABLE_VERSION ? parseTable(raw.table) : null;
+    if (raw.v === TABLE_VERSION && !table) return INVALID;
     const { seq, at, ante, pot, giro, giriPerDealer, roundActive, dealerId, challengerId, allInAllowed, minBet } = raw;
     if (!isNum(seq) || !isNum(at) || !isNum(ante) || !isNum(pot) || !isNum(giro) || !isNum(minBet)) return INVALID;
     if (giriPerDealer !== null && !isNum(giriPerDealer)) return INVALID;
@@ -165,9 +173,10 @@ export function parseSnapshot(json: string): ParsedSnapshot {
     return {
       ok: true,
       snapshot: {
-        v: SNAPSHOT_VERSION, seq, at, ante, pot, giro, giriPerDealer, roundActive,
+        v: raw.v, seq, at, ante, pot, giro, giriPerDealer, roundActive,
         dealerId, challengerId, allInAllowed, minBet, players, recent,
         ...(betChange ? { betChange } : {}),
+        ...(table ? { table } : {}),
       },
     };
   } catch {

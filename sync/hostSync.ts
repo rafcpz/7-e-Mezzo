@@ -1,11 +1,22 @@
 // Publishes the dealer's snapshots to a SyncChannel and, once the room exists, listens to the phones
-// watching it (bet proposals, how many are connected). It sits outside the game rules: it never
+// watching it (bet proposals or card moves, how many are connected). It sits outside the game rules: it never
 // throws, never waits for the network and never blocks a move.
 import { GameState } from '../types';
+import { seatedPlayers } from '../gameState';
+import type { CardsState } from '../carte/hand';
+import type { CardDesk, CardDeskOptions } from './cardDesk';
+import type { MoveKind } from './cardMove';
 import { ChannelStatus, SyncChannel } from './channel';
 import { turnKey } from './proposal';
 import { AcceptedBet, ProposalDesk, TableNow } from './proposalDesk';
 import { buildSnapshot, serializeSnapshot, type ViewBetChange } from './snapshot';
+import { buildTable } from './tableView';
+
+/** Given only to a game with the app's own cards; the desk is passed in because it loads apart. */
+export interface HostCards extends Pick<CardDeskOptions, 'store' | 'challengerId' | 'ownPlayerId' | 'onRefused'> {
+  CardDesk: typeof CardDesk;
+  onMissing: (playerIds: string[]) => void; // the seated players with no phone
+}
 
 export type HostStatus = 'starting' | 'live' | 'offline' | 'error';
 
@@ -19,10 +30,11 @@ export interface HostSyncOptions {
   current?: () => TableNow;
   onAccepted?: (bet: AcceptedBet) => void;
   onViewers?: (count: number | null) => void;
+  cards?: HostCards; // the bets then come as moves, and proposals are not listened to
 }
 
 // What goes into a publication
-type Published = TableNow & { betChange: ViewBetChange | null };
+type Published = TableNow & { betChange: ViewBetChange | null; cards: CardsState | null };
 
 export class HostSync {
   private readonly channel: SyncChannel;
@@ -32,6 +44,9 @@ export class HostSync {
   private readonly onStatus?: (s: HostStatus) => void;
   private readonly onViewers?: (count: number | null) => void;
   private readonly desk: ProposalDesk | null = null;
+  private readonly cards?: HostCards;
+  private cardDesk: CardDesk | null = null; // once the room is there
+  private latest: Published | null = null;
   // The current turn, and the first seq from which every publication shows it
   private turn: { key: string; from: number } | null = null;
   private listening = false;
@@ -54,8 +69,9 @@ export class HostSync {
     this.throttleMs = opts.throttleMs ?? 300;
     this.onStatus = opts.onStatus;
     this.onViewers = opts.onViewers;
+    this.cards = opts.cards;
     const { current, onAccepted } = opts;
-    if (current && onAccepted) {
+    if (current && onAccepted && !opts.cards) {
       this.desk = new ProposalDesk({
         current,
         turnRange: (now) => ({ from: this.turnFrom(now), next: this.seq }),
@@ -74,15 +90,30 @@ export class HostSync {
     }
   }
 
-  update(state: GameState, challengerId: string, betChange: ViewBetChange | null = null): void {
+  update(state: GameState, challengerId: string, betChange: ViewBetChange | null = null, cards: CardsState | null = null): void {
+    this.offer({ state, challengerId, betChange, cards });
+  }
+
+  /** The central phone's own tap on the cards; false when nothing was done. */
+  play(playerId: string, kind: MoveKind, amountCents?: number): boolean {
+    return this.cardDesk?.play(playerId, kind, amountCents) ?? false;
+  }
+
+  /** The player this phone is has changed. */
+  refreshCards(): void {
+    this.cardDesk?.refresh();
+  }
+
+  private offer(table: Published): void {
     if (this.stopped) return;
+    this.latest = table;
     try {
-      this.turnFrom({ state, challengerId }); // a queued state counts as a turn too
+      this.turnFrom(table); // a queued state counts as a turn too
       if (this.timer === null) {
-        this.publish({ state, challengerId, betChange });
+        this.publish(table);
         this.openWindow();
       } else {
-        this.pending = { state, challengerId, betChange };
+        this.pending = table;
       }
     } catch {
       this.setPublished('error'); // building the snapshot must never reach the game
@@ -95,6 +126,7 @@ export class HostSync {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     this.desk?.dispose();
+    this.cardDesk?.dispose();
     for (const stop of [this.unwatch, ...this.stops]) {
       try {
         stop?.();
@@ -133,10 +165,11 @@ export class HostSync {
   // Publishes are not serialized: a slow or hanging one must not hold up newer states. Only the newest
   // publish to settle sets the status, so a late failure of an old one cannot hide a newer success.
   private publish(table: Published): void {
-    const { state, challengerId, betChange } = table;
+    const { state, challengerId, betChange, cards } = table;
     this.turnFrom(table); // a queued state may be older than the turn the desk has already seen
     const seq = this.seq++;
-    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now(), betChange));
+    const view = cards && buildTable(cards, state.currentDealerId, challengerId, this.missing(state));
+    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now(), betChange, view));
     const settle = (status: HostStatus) => {
       if (this.stopped || seq < this.lastSettledSeq) return;
       this.lastSettledSeq = seq;
@@ -175,6 +208,7 @@ export class HostSync {
         }),
       );
     }
+    if (this.cards) this.startCards(this.cards);
     if (onViewers) {
       this.subscribe(() =>
         this.channel.watchViewers(this.roomId, (count) => {
@@ -187,6 +221,31 @@ export class HostSync {
         }),
       );
     }
+  }
+
+  private startCards({ CardDesk: Desk, onMissing, ...options }: HostCards): void {
+    const say = () => {
+      const desk = this.cardDesk;
+      if (this.stopped || !desk) return;
+      try {
+        onMissing(desk.missing());
+      } catch {
+        // a faulty listener must not stop the publication
+      }
+      if (this.latest) this.offer(this.latest);
+    };
+    try {
+      this.cardDesk = new Desk({ ...options, channel: this.channel, roomId: this.roomId, onChange: say });
+    } catch {
+      return; // publishing goes on without it
+    }
+    say();
+    this.subscribe(() => this.channel.announceHost(this.roomId));
+  }
+
+  // Nobody is known to be there before the desk has started
+  private missing(state: GameState): string[] {
+    return this.cardDesk?.missing() ?? seatedPlayers(state.players).map((p) => p.id);
   }
 
   private subscribe(watch: () => () => void): void {
