@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { Player } from '../types';
 import { formatBalance, formatEuro } from '../balances';
 import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
+import type { TableLight } from '../settings';
 import { tableLayout } from '../tavolo/tableLayout';
 import { balanceTone } from './PlayerStrip';
 
@@ -21,6 +22,8 @@ interface Props {
   plate: Ref<CoinPlateHandle>;
   sound: boolean;
   motion: 'auto' | 'full';
+  light: TableLight;
+  onGraphics: (on: boolean) => void; // the WebGPU drawing covers the flat one, or no longer
   pot: number;
 }
 
@@ -46,7 +49,7 @@ function useBoxSize() {
 const oval: React.CSSProperties = { position: 'absolute', borderRadius: '50%' };
 const FRAME = 13; // width of the wooden rim
 
-export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, onPick, cardRef, plate, sound, motion, pot }) => {
+export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, onPick, cardRef, plate, sound, motion, light, onGraphics, pot }) => {
   const [box, { width, height }] = useBoxSize();
   const t = tableLayout(width, height, Math.max(players.length, 2));
   const id = useId();
@@ -55,14 +58,16 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
   return (
     <div ref={box} className="play-table">
       {/* The table: its side below, the wooden rim, the cloth */}
-      <div aria-hidden="true">
+      <div aria-hidden="true" className="flat-table">
         <div style={{ ...oval, ...top, top: top.top + depth, background: 'linear-gradient(#4A2B16, #24140A)', boxShadow: '0 22px 28px rgba(0,0,0,.5)' }} />
         <div style={{ ...oval, ...top, background: 'linear-gradient(160deg, #A8743F, #6B4226 45%, #8A5A30 70%, #4F2F18)', boxShadow: 'inset 0 3px 2px rgba(255,235,200,.55), inset 0 -3px 3px rgba(0,0,0,.45)' }} />
         <div style={{ ...oval, left: top.left + FRAME, top: top.top + FRAME - 1, width: top.width - FRAME * 2, height: top.height - FRAME * 2, background: 'radial-gradient(ellipse at 50% 38%, #2C8A57, #1B6540 55%, #0F4129)', boxShadow: 'inset 0 14px 22px rgba(0,0,0,.55), 0 0 0 1.5px #C9A445' }} />
       </div>
 
       <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
-        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d}`}>
+        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d}`}
+          table={{ x: top.left + top.width / 2 - t.plate.cx, y: top.top + top.height / 2 - t.plate.cy, a: top.width / 2, b: top.height / 2 }}
+          light={light} onGraphics={onGraphics}>
           <div
             data-testid="pot-total"
             aria-live="polite"
@@ -73,7 +78,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               fontSize: 'clamp(18px, calc(var(--plate-size) * 0.13), 29px)',
               padding: 'calc(var(--plate-size) * 0.018) calc(var(--plate-size) * 0.08)',
               // Ivory plaque with a fine gold rim, echoing the porcelain plate
-              background: 'linear-gradient(180deg, #FFFFFF 0%, #F5F2EA 55%, #E9E3D4 100%)',
+              background: 'linear-gradient(180deg, var(--plaque-top) 0%, var(--plaque-mid) 55%, var(--plaque-low) 100%)',
               boxShadow: '0 0 0 1.5px #C9A445, inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 2px rgba(120,95,40,.2), 0 5px 12px rgba(0,0,0,.42)',
               textShadow: '0 1px 0 rgba(255,255,255,.75)',
             }}

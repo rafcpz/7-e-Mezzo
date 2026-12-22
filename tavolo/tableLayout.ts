@@ -15,6 +15,8 @@ const MIN_SEAT_W = 56, MAX_SEAT_W = 124;
 const COMPACT_UNDER = 290;
 export const POT_HANG = 16; // how far the pot total hangs under the plate
 const CLEAR = 4;            // space kept around the plate
+/** Width of the wooden rim, as a share of the plate's radius (the WebGPU table is built with it). */
+export const RIM_SHARE = .15;
 
 /** The room the pot total takes under a plate of this width (it grows with the plate). */
 export const potSize = (d: number) => ({ w: Math.min(136, 40 + d * 0.4), h: Math.min(36, 20 + d * 0.1) });
@@ -55,7 +57,13 @@ export function tableLayout(width: number, height: number, players: number): Tab
     if (!crowded(seats, seatH)) break;
   }
 
-  // The widest plate, with its pot under it, that leaves every seat free
+  const depth = compact ? 9 : 13;
+  const rim = Math.round(width * 0.08); // the side seats sit across the wooden rim
+  // Seats at the top and at the bottom sit across the rim too; two players are both at the sides
+  const above = players > 2 ? seatH / 2 : 4;
+  const top = { left: rim, top: above, width: width - rim * 2, height: h - above * 2 - depth };
+
+  // The widest plate, with its pot under it, that stays on the cloth and leaves every seat free
   const cx = width / 2, cy = h / 2 - POT_HANG / 3;
   const free = (s: SeatSpot, d: number) => {
     const left = s.x - s.w / 2 - CLEAR, right = s.x + s.w / 2 + CLEAR;
@@ -66,7 +74,9 @@ export function tableLayout(width: number, height: number, players: number): Tab
     const pot = potSize(d), potBottom = cy + d / 2 + POT_HANG;
     return right <= cx - pot.w / 2 || left >= cx + pot.w / 2 || top >= potBottom || bottom <= potBottom - pot.h;
   };
-  let d = Math.floor(Math.min(250, width * 0.62, h - 2 * POT_HANG));
+  const off = Math.abs(cy - top.top - top.height / 2);
+  const cloth = Math.floor((Math.min(top.width, top.height) - 2 * off - 2) / (1 + RIM_SHARE));
+  let d = Math.floor(Math.min(250, width * 0.62, h - 2 * POT_HANG, cloth));
   while (d > 100 && !seats.every(s => free(s, d))) d -= 2;
 
   // Then the seats with room to spare widen, a step each in turn so neighbours share it. At a full
@@ -83,13 +93,11 @@ export function tableLayout(width: number, height: number, players: number): Tab
     }
   }
 
-  const depth = compact ? 9 : 13;
-  const rim = Math.round(width * 0.08); // the side seats sit across the wooden rim
   return {
     seatH,
     compact,
     depth,
-    top: { left: rim, top: seatH * 0.5 + offset, width: width - rim * 2, height: h - seatH - depth },
+    top: { ...top, top: top.top + offset },
     plate: { cx, cy: cy + offset, d },
     seats: seats.map(s => ({ ...s, y: s.y + offset })),
   };
