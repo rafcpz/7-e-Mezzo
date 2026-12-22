@@ -59,7 +59,7 @@ body.panno-biliardo::before { content: ""; position: fixed; inset: 0; z-index: -
 @media (prefers-reduced-motion: reduce) { .table-canvas, .coins-canvas, .flat-table { transition: none; } }
 
 /* Keyboard focus ring on every control (inputs have their own ring classes) */
-button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemradio"]:focus-visible {
+button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemradio"]:focus-visible, [role="menuitemcheckbox"]:focus-visible {
   outline: 2px solid #D5B24F;
   outline-offset: 2px;
 }

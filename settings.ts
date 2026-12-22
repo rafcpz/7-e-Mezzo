@@ -3,11 +3,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
 
+/** 'auto' (until the user touches the switch) follows prefers-reduced-motion; 'full' and 'none' are their choice. */
+export type Motion = 'auto' | 'full' | 'none';
 export type TableLight = 'alogena' | 'diffusa';
 
 export interface Settings {
   sound: boolean;
-  motion: 'auto' | 'full'; // 'auto' follows prefers-reduced-motion
+  motion: Motion;
   motionNoticeDismissed: boolean; // the user chose "Va bene così" on the reduced-motion notice
   light: TableLight; // the lamp over the table, in the WebGPU drawing only
   lastGame: { ante: number; rules: GameRules } | null; // the setup proposes these next time
@@ -45,7 +47,7 @@ export const loadSettings = (storage: Pick<Storage, 'getItem'> | undefined = def
       typeof data === 'object' &&
       data !== null &&
       typeof (data as Settings).sound === 'boolean' &&
-      ((data as Settings).motion === 'auto' || (data as Settings).motion === 'full') &&
+      ['auto', 'full', 'none'].includes((data as Settings).motion) &&
       ((data as Settings).motionNoticeDismissed === undefined || typeof (data as Settings).motionNoticeDismissed === 'boolean')
     ) {
       const { sound, motion, motionNoticeDismissed } = data as Partial<Settings> & Pick<Settings, 'sound' | 'motion'>;
