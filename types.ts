@@ -1,3 +1,5 @@
+import type { CardsState } from './carte/hand';
+
 export interface Player {
   id: string;
   name: string;
@@ -16,7 +18,7 @@ export interface GameLog {
   timestamp: number;
   message: string;
   amount?: number;
-  type: 'ante' | 'win' | 'loss' | 'collect' | 'info' | 'seat';
+  type: 'ante' | 'win' | 'loss' | 'collect' | 'info' | 'seat' | 'skip';
   movements?: Movement[]; // per-player money movements caused by this entry
   dealerId?: string; // the dealer after this entry, when it changes the dealer
 }
@@ -55,4 +57,5 @@ export interface SavedGame {
   version: 1;
   state: GameState;
   history: HistoryEntry[];
+  cards?: CardsState; // the app's own deck and hand; absent when playing with a real deck
 }

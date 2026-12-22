@@ -11,7 +11,7 @@ const fakeStorage = (initial?: string) => {
 };
 
 describe('settings', () => {
-  const lastGame = { ante: 0.5, rules: { allowAllInFirstGiro: true, giriPerDealer: null } };
+  const lastGame = { ante: 0.5, rules: { allowAllInFirstGiro: true, giriPerDealer: null }, deck: 'nostro' as const };
 
   it('round-trips lastGame', () => {
     const storage = fakeStorage();
@@ -21,7 +21,7 @@ describe('settings', () => {
 
   it('a stored object without lastGame loads it as null', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true }));
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', cardSkin: 'gioco', lastGame: null });
   });
 
   it('a malformed lastGame loads as null and leaves the other settings intact', () => {
@@ -35,21 +35,39 @@ describe('settings', () => {
     ];
     for (const lg of bad) {
       const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true, lastGame: lg }));
-      expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
+      expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', cardSkin: 'gioco', lastGame: null });
     }
   });
 
   it('the light starts as the halogen lamp, also for settings saved before it existed', () => {
     expect(DEFAULT_SETTINGS.light).toBe('alogena');
     const old = { sound: false, motion: 'full', motionNoticeDismissed: true, lastGame };
-    expect(loadSettings(fakeStorage(JSON.stringify(old)))).toEqual({ ...old, light: 'alogena' });
-    expect(loadSettings(fakeStorage(JSON.stringify({ ...old, light: 'x' })))).toEqual({ ...old, light: 'alogena' });
+    expect(loadSettings(fakeStorage(JSON.stringify(old)))).toEqual({ ...old, light: 'alogena', cardSkin: 'gioco' });
+    expect(loadSettings(fakeStorage(JSON.stringify({ ...old, light: 'x' })))).toEqual({ ...old, light: 'alogena', cardSkin: 'gioco' });
   });
 
   it('round-trips the chosen light', () => {
     const storage = fakeStorage();
     saveSettings({ ...DEFAULT_SETTINGS, light: 'diffusa' }, storage);
     expect(loadSettings(storage).light).toBe('diffusa');
+  });
+
+  it('remembers the deck of the last game; before the choice existed it was their own', () => {
+    const storage = fakeStorage();
+    saveSettings({ ...DEFAULT_SETTINGS, lastGame: { ...lastGame, deck: 'app' } }, storage);
+    expect(loadSettings(storage).lastGame?.deck).toBe('app');
+    for (const deck of [undefined, 'boh']) {
+      const old = fakeStorage(JSON.stringify({ ...DEFAULT_SETTINGS, lastGame: { ...lastGame, deck } }));
+      expect(loadSettings(old).lastGame).toEqual(lastGame);
+    }
+  });
+
+  it('an unknown or missing skin is the first one, the other settings stay', () => {
+    expect(DEFAULT_SETTINGS.cardSkin).toBe('gioco');
+    for (const cardSkin of [undefined, 'boh', 7]) {
+      const storage = fakeStorage(JSON.stringify({ ...DEFAULT_SETTINGS, sound: false, cardSkin }));
+      expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+    }
   });
 
   it('uses the dedicated key', () => {
@@ -62,13 +80,13 @@ describe('settings', () => {
 
   it('round-trips saved settings', () => {
     const storage = fakeStorage();
-    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null }, storage);
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', lastGame: null });
+    saveSettings({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', cardSkin: 'gioco', lastGame: null }, storage);
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', cardSkin: 'gioco', lastGame: null });
   });
 
   it('a save from before the reduced-motion notice counts as not dismissed', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'auto' }));
-    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', lastGame: null });
+    expect(loadSettings(storage)).toEqual({ sound: false, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: 'gioco', lastGame: null });
   });
 
   it('keeps the animations turned off', () => {

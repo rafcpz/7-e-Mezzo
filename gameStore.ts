@@ -2,6 +2,9 @@ import { createStore, StoreApi } from 'zustand/vanilla';
 import { GameLog, GameState, HistoryEntry, Movement, Player, SavedGame } from './types';
 import { pushHistory, undo as undoMove, describeUndo, nextChallengerId, giroAfterHand, seatedPlayers, canChangeSeats } from './gameState';
 import { saveGame } from './storage';
+import { cryptoInt, type RandomInt } from './carte/deck';
+import { act, bankPassed, clearShown, deal, isHandOpen, voidHand, type CardsState, type HandAction } from './carte/hand';
+import { isValidBet } from './tavolo/bet';
 import {
   toCurrency,
   isApproximatelyZero,
@@ -25,7 +28,16 @@ export interface GameStoreState {
   removePlayer(id: string): string | null;
   rejoinPlayer(id: string): string | null;
   undo(): string | null; // describeUndo message, or null when there is nothing to undo
+  // With the app's own cards only. False = refused, and nothing has changed. While a hand is open none
+  // of the moves above does anything.
+  cards: CardsState | null;
+  dealCards(challengerId: string): boolean;
+  playCard(playerId: string, action: HandAction): boolean; // the last one of a hand also moves the money
+  voidHand(): boolean; // calls the open hand off: no money moves, and undo does not know of it
+  skipPlayer(playerId: string): boolean; // counts as having played in this giro
 }
+
+type Settled = Pick<GameStoreState, 'state' | 'history'>;
 
 export type GameStore = StoreApi<GameStoreState>;
 
@@ -33,12 +45,21 @@ export interface GameStoreOptions {
   save?: (game: SavedGame) => void;
   newId?: () => string;
   now?: () => number;
+  random?: RandomInt; // the shuffles
 }
 
 export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {}): GameStore {
   const save = opts.save ?? saveGame;
   const newId = opts.newId ?? (() => crypto.randomUUID());
   const now = opts.now ?? (() => Date.now());
+  const random = opts.random ?? cryptoInt;
+
+  // A seated player who may still face the bank in this giro
+  const canPlay = (state: GameState, id: string): boolean =>
+    state.roundActive &&
+    id !== state.currentDealerId &&
+    !state.playersPlayedThisRound.includes(id) &&
+    seatedPlayers(state.players).some((p) => p.id === id);
 
   const makeLog = (
     message: string,
@@ -132,9 +153,84 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     };
   };
 
+  // The money of one hand: the only place where a bet is won or lost, whoever dealt the cards
+  const settleHand = (
+    { state, history }: Settled,
+    challengerId: string,
+    rawAmount: number,
+    winner: 'player' | 'dealer',
+  ): (Settled & { nextId: string }) | { error: string | null } => {
+    // Only an active round has a challenger, and the dealer never plays against the bank
+    if (!state.roundActive || challengerId === state.currentDealerId) return { error: null };
+    // Cents only, so the pot and the balance movements use the same value
+    const rounded = Number.isFinite(rawAmount) ? toCurrency(rawAmount) : NaN;
+    if (!Number.isFinite(rounded) || rounded <= 0) return { error: null };
+    if (winner === 'player' && toCurrency(rounded - state.pot) > 0.01) {
+      return { error: 'Impossibile pagare più del piatto disponibile.' };
+    }
+    const challenger = state.players.find((p) => p.id === challengerId);
+    if (!challenger || challenger.away || state.playersPlayedThisRound.includes(challenger.id)) {
+      return { error: null };
+    }
+    // A win within the tolerance above the pot is clamped to the pot
+    const amount = winner === 'player' ? Math.min(rounded, state.pot) : rounded;
+    const nextHistory = pushHistory(history, state);
+    // The giro change and the next proposal come from this one calculation
+    const giro = giroAfterHand(seatedPlayers(state.players), state.currentDealerId, state.playersPlayedThisRound, challenger.id);
+
+    if (winner === 'player') {
+      const remainingPot = toCurrency(state.pot - amount);
+      if (isApproximatelyZero(remainingPot)) {
+        return { history: nextHistory, state: switchDealer(state, 'sbancato', amount, challenger), nextId: '' };
+      }
+      return {
+        history: nextHistory,
+        nextId: giro.nextId,
+        state: updateRoundProgress(
+          {
+            ...state,
+            pot: remainingPot,
+            logs: [
+              makeLog(
+                `${challenger.name} vince la mano contro il banco`,
+                'loss',
+                -amount,
+                handMovements(challenger.id, amount, 'player'),
+              ),
+              ...state.logs,
+            ],
+          },
+          giro,
+        ),
+      };
+    } else {
+      return {
+        history: nextHistory,
+        nextId: giro.nextId,
+        state: updateRoundProgress(
+          {
+            ...state,
+            pot: toCurrency(state.pot + amount),
+            logs: [
+              makeLog(
+                `${challenger.name} perde. Paga al piatto`,
+                'win',
+                amount,
+                handMovements(challenger.id, amount, 'dealer'),
+              ),
+              ...state.logs,
+            ],
+          },
+          giro,
+        ),
+      };
+    }
+  };
+
   const store = createStore<GameStoreState>()((set, get) => ({
     state: initial.state,
     history: initial.history,
+    cards: initial.cards ?? null,
 
     collectAntes: () => {
       const { state, history } = get();
@@ -162,79 +258,77 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       return first;
     },
 
-    playHand: (challengerId, rawAmount, winner) => {
-      const { state, history } = get();
-      // Only an active round has a challenger, and the dealer never plays against the bank
-      if (!state.roundActive || challengerId === state.currentDealerId) return { ok: false, error: null };
-      // Cents only, so the pot and the balance movements use the same value
-      const rounded = Number.isFinite(rawAmount) ? toCurrency(rawAmount) : NaN;
-      if (!Number.isFinite(rounded) || rounded <= 0) return { ok: false, error: null };
-      if (winner === 'player' && toCurrency(rounded - state.pot) > 0.01) {
-        return { ok: false, error: 'Impossibile pagare più del piatto disponibile.' };
-      }
-      const challenger = state.players.find((p) => p.id === challengerId);
-      if (!challenger || challenger.away || state.playersPlayedThisRound.includes(challenger.id)) {
-        return { ok: false, error: null };
-      }
-      // A win within the tolerance above the pot is clamped to the pot
-      const amount = winner === 'player' ? Math.min(rounded, state.pot) : rounded;
-      const nextHistory = pushHistory(history, state);
-      // The giro change and the next proposal come from this one calculation
-      const giro = giroAfterHand(seatedPlayers(state.players), state.currentDealerId, state.playersPlayedThisRound, challenger.id);
-
-      if (winner === 'player') {
-        const remainingPot = toCurrency(state.pot - amount);
-        if (isApproximatelyZero(remainingPot)) {
-          set({ history: nextHistory, state: switchDealer(state, 'sbancato', amount, challenger) });
-          return { ok: true, nextChallengerId: '' };
-        }
-        set({
-          history: nextHistory,
-          state: updateRoundProgress(
-            {
-              ...state,
-              pot: remainingPot,
-              logs: [
-                makeLog(
-                  `${challenger.name} vince la mano contro il banco`,
-                  'loss',
-                  -amount,
-                  handMovements(challenger.id, amount, 'player'),
-                ),
-                ...state.logs,
-              ],
-            },
-            giro,
-          ),
-        });
-      } else {
-        set({
-          history: nextHistory,
-          state: updateRoundProgress(
-            {
-              ...state,
-              pot: toCurrency(state.pot + amount),
-              logs: [
-                makeLog(
-                  `${challenger.name} perde. Paga al piatto`,
-                  'win',
-                  amount,
-                  handMovements(challenger.id, amount, 'dealer'),
-                ),
-                ...state.logs,
-              ],
-            },
-            giro,
-          ),
-        });
-      }
-      return { ok: true, nextChallengerId: giro.nextId };
+    playHand: (challengerId, amount, winner) => {
+      const { cards } = get();
+      if (cards && isHandOpen(cards)) return { ok: false, error: null };
+      const r = settleHand(get(), challengerId, amount, winner);
+      if ('error' in r) return { ok: false, error: r.error };
+      set({ history: r.history, state: r.state });
+      return { ok: true, nextChallengerId: r.nextId };
     },
 
     closeBank: () => {
-      const { state, history } = get();
+      const { state, history, cards } = get();
+      if (cards && isHandOpen(cards)) return;
       if (!state.players.some((p) => p.id === state.currentDealerId)) return;
-      set({ history: pushHistory(history, state), state: switchDealer(state, 'collect', state.pot) });
+      set({
+        history: pushHistory(history, state),
+        state: switchDealer(state, 'collect', state.pot),
+        cards: cards && bankPassed(cards),
+      });
+    },
+
+    dealCards: (challengerId) => {
+      const { state, cards } = get();
+      if (!cards || !canPlay(state, challengerId)) return false;
+      const dealt = deal(cards, { handId: newId(), dealerId: state.currentDealerId!, challengerId }, random);
+      if (dealt === cards) return false;
+      set({ cards: dealt });
+      return true;
+    },
+
+    playCard: (playerId, action) => {
+      const { state, history, cards } = get();
+      if (!cards?.hand) return false;
+      if (action.kind === 'bet' && !isValidBet(playerId, action.cents, state, cards.hand.challengerId)) return false;
+      const next = act(cards, playerId, action, random);
+      if (next === cards) return false;
+      const { phase, outcome, challengerId, betCents } = next.hand!;
+      if (phase !== 'done') {
+        set({ cards: next });
+        return true;
+      }
+      const settled = settleHand({ state, history }, challengerId, betCents! / 100, outcome!);
+      if ('error' in settled) return false;
+      // One change, one save: a page reloaded from it has both the outcome and the money, or neither
+      set({
+        state: settled.state,
+        history: settled.history,
+        cards: settled.state.currentDealerId === state.currentDealerId ? next : bankPassed(next),
+      });
+      return true;
+    },
+
+    voidHand: () => {
+      const { cards } = get();
+      if (!cards || !isHandOpen(cards)) return false;
+      set({ cards: voidHand(cards) });
+      return true;
+    },
+
+    skipPlayer: (playerId) => {
+      const { state, history, cards } = get();
+      if (!cards || isHandOpen(cards) || !canPlay(state, playerId)) return false;
+      const { name } = state.players.find((p) => p.id === playerId)!;
+      set({
+        history: pushHistory(history, state),
+        state: updateRoundProgress(
+          { ...state, logs: [makeLog(`${name} salta il giro`, 'skip'), ...state.logs] },
+          giroAfterHand(seatedPlayers(state.players), state.currentDealerId, state.playersPlayedThisRound, playerId),
+        ),
+        cards: { ...cards, step: cards.step + 1 },
+      });
+      return true;
     },
 
     addPlayer: (rawName) => {
@@ -308,16 +402,24 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     },
 
     undo: () => {
-      const { state, history } = get();
+      const { state, history, cards } = get();
+      if (cards && isHandOpen(cards)) return null;
       const r = undoMove(history, state);
       if (!r) return null;
       const message = describeUndo(state, r.state);
-      set({ state: r.state, history: r.history });
+      if (cards) {
+        // The cards are never taken back: the hand is played again with new ones
+        const cleared = clearShown(cards);
+        set({ state: r.state, history: r.history, cards: cleared === cards ? { ...cards, step: cards.step + 1 } : cleared });
+      } else {
+        set({ state: r.state, history: r.history });
+      }
       return message;
     },
   }));
 
-  save({ version: 1, state: store.getState().state, history: store.getState().history });
-  store.subscribe((s) => save({ version: 1, state: s.state, history: s.history }));
+  const toSave = ({ state, history, cards }: GameStoreState): SavedGame => ({ version: 1, state, history, ...(cards ? { cards } : {}) });
+  save(toSave(store.getState()));
+  store.subscribe((s) => save(toSave(s)));
   return store;
 }

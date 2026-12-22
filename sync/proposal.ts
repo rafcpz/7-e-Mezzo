@@ -2,8 +2,9 @@
 // checks the dealer's phone runs on it. Accepting one only fills the bet field: the hand is still
 // played by the dealer, through gameStore.
 import { GameState } from '../types';
-import { formatAmountInput, validateAmount } from '../balances';
-import { isAtLeastMinimum } from '../tavolo/bet';
+import { isCents, isValidBet } from '../tavolo/bet';
+
+export { isValidBet };
 
 export type ProposalResult = 'accepted' | 'rejected';
 
@@ -32,7 +33,6 @@ export const nextSeq = (snapshotSeq: number, previousSeq: number): number =>
 export const snapshotSeqOf = (seq: number): number => Math.floor(seq / SEQ_SPAN);
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
-const isCents = (x: unknown): x is number => isNum(x) && Number.isInteger(x) && x > 0;
 
 /** A proposal as read from the channel, or null when it doesn't match the schema. */
 export function parseProposal(uid: string, raw: unknown): Proposal | null {
@@ -60,12 +60,3 @@ export const turnKey = (state: GameState, challengerId: string): string =>
     state.logs.length,
     state.pot,
   ]);
-
-/** Whether this bet may go in the dealer's field: the selected challenger's own, within the table's limits. */
-export function isValidBet(playerId: string, amountCents: number, state: GameState, challengerId: string): boolean {
-  if (!state.roundActive || playerId !== challengerId || playerId === state.currentDealerId) return false;
-  const player = state.players.find((p) => p.id === playerId);
-  if (!player || player.away || state.playersPlayedThisRound.includes(playerId)) return false;
-  if (!isCents(amountCents) || validateAmount(formatAmountInput(amountCents / 100)) !== null) return false;
-  return isAtLeastMinimum(amountCents / 100, state.ante, state.pot) && amountCents <= Math.round(state.pot * 100);
-}
