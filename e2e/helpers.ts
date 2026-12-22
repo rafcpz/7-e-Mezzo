@@ -30,10 +30,10 @@ export async function startGame(page: Page, opts: { ante?: string; players?: str
 
 /**
  * A shared game of four: "Giocatore 1" (the dealer), "Giocatore 2" (the first challenger), Anna and
- * Bruno, ante 0,20, so the pot is 0,80. Returns the link to watch it.
+ * Bruno (or the two names given), ante 0,20, so the pot is 0,80. Returns the link to watch it.
  */
-export async function startShared(host: Page): Promise<string> {
-  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
+export async function startShared(host: Page, players = ['Anna', 'Bruno']): Promise<string> {
+  await startGame(host, { players, ante: '0.20' });
   await openSharePanel(host);
   await host.getByRole('button', { name: 'Condividi', exact: true }).click();
   const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();

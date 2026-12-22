@@ -155,6 +155,43 @@ test("a proposal fills the dealer's field and only the dealer plays the hand", a
   await context.close();
 });
 
+test('the proposal notice is announced, readable and on the same row', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  await host.setViewportSize({ width: 375, height: 667 });
+  const long = 'Massimiliano Bartolomeo Della Rovere';
+  const link = await startShared(host, ['Anna', long]);
+  await chooseChallenger(host, long);
+  const viewer = await watchAs(context, link, long);
+
+  // The region screen readers listen to is there before anything is said in it
+  const region = host.locator('.hand-controls [role="status"]');
+  await expect(region).toHaveCount(1);
+  await expect(region).toHaveText('');
+  await region.evaluate(el => el.setAttribute('data-here-before', 'yes'));
+  const row = host.getByRole('button', { name: /tocca per azzerare/ }).locator('..');
+  const height = (await row.boundingBox())!.height;
+
+  await proposeTyped(viewer, '0,40');
+  await expect(region).toHaveText(`${long} propone 0,40 €`);
+  await expect(region).toHaveAttribute('data-here-before', 'yes');
+
+  // A gold pill with ink text, no taller than the row was
+  const pill = region.locator('..');
+  await expect(pill).toHaveCSS('background-color', 'rgb(201, 164, 69)');
+  await expect(pill).toHaveCSS('color', 'rgb(26, 38, 32)');
+  expect((await row.boundingBox())!.height).toBe(height);
+
+  // The long name is cut short, never the amount that follows it
+  const cut = (element: Element) => element.scrollWidth > element.clientWidth;
+  const [name, amount] = [notice(host).locator('span').first(), notice(host).locator('span').last()];
+  expect(await name.evaluate(cut)).toBe(true);
+  expect(await amount.evaluate(cut)).toBe(false);
+  await expect(amount).toBeInViewport({ ratio: 1 });
+  await expect(pill).toBeInViewport({ ratio: 1 });
+  await context.close();
+});
+
 test('the propose button is there only on your turn', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
