@@ -151,8 +151,9 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     }, onRefused);
   }
 
-  // The claims being made, by path: each resolves once the database has answered it, or cannot
-  const claiming = new Map<string, Promise<void>>();
+  // The claims of this phone, by path: `settled` is pending while one is still being written, or has to
+  // be written again after a dropped line
+  const claiming = new Map<string, { settled: Promise<void> }>();
 
   return {
     async publish(roomId, json) {
@@ -271,7 +272,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
       const uid = await signIn();
       const { playerId, amountCents, seq } = draft; // nothing else may be written
       // The rules want the claim first: one still on its way must not be overtaken
-      await claiming.get(`claims/${roomId}/${playerId}`);
+      await claiming.get(`claims/${roomId}/${playerId}`)?.settled;
       await set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
     },
     watchOwnProposal(roomId, onProposal) {
@@ -317,9 +318,18 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     claimPlayer(roomId, playerId, onState) {
       const path = `claims/${roomId}/${playerId}`;
       let held = false; // said once
-      let answered: () => void = ignore;
-      const first = new Promise<void>((resolve) => (answered = resolve));
-      claiming.set(path, first);
+      const claim = { settled: Promise.resolve() };
+      let done: (() => void) | null = null; // set while `settled` is pending
+      const pending = () => {
+        if (!done) claim.settled = new Promise<void>((resolve) => (done = resolve));
+      };
+      // The database has answered, or cannot: whoever waits may go
+      const answered = () => {
+        done?.();
+        done = null;
+      };
+      pending();
+      claiming.set(path, claim);
       const stop = whenSignedIn((uid, retry, recovered) => {
         const node = ref(db(), path);
         let active = true;
@@ -347,6 +357,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         // The rules let a phone write only a free player or its own: they decide between two phones
         const take = () => {
           if (!active || !connected || writing || written || (holder !== null && holder !== uid)) return;
+          pending();
           writing = true;
           const started = line;
           const current = () => active && started === line;
@@ -377,6 +388,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
               line++;
               writing = false;
               written = false;
+              pending(); // the database frees the player: it has to be claimed again
             }
             quietly(take);
           }),
@@ -408,7 +420,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         };
       }, answered); // a failed sign-in is an answer too
       return () => {
-        if (claiming.get(path) === first) claiming.delete(path);
+        if (claiming.get(path) === claim) claiming.delete(path);
         answered();
         stop();
       };
