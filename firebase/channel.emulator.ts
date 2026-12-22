@@ -275,6 +275,52 @@ describe('firebase channel (emulator)', () => {
     expect(await t.holder()).toBe(t.uid);
   });
 
+  // Sent, not yet acknowledged, and the line drops: the database frees the player, and on reconnecting
+  // the SDK sends the write again before the claim is made again
+  it('a proposal on its way when the line drops still arrives', async () => {
+    const t = await claimed();
+    t.listen();
+    const own: Array<Proposal | null> = [];
+    let dropped = false;
+    stops.push(
+      t.viewer.channel.watchOwnProposal(t.id, (p) => {
+        own.push(p);
+        if (!p || dropped) return;
+        dropped = true;
+        queueMicrotask(() => goOffline(t.line)); // written here, no answer from the database yet
+      }),
+    );
+    await until(() => expect(own).toEqual([null]));
+    const sent = t.viewer.channel.sendProposal(t.id, draft);
+    sent.catch(() => {}); // looked at below
+    await until(async () => expect(await t.holder()).toBeNull());
+    goOnline(t.line);
+    await expect(sent).resolves.toBeUndefined();
+    await until(() => expect(t.lastList()).toHaveLength(1));
+  });
+
+  it('a proposal the database refuses with the line up is refused', async () => {
+    const t = await claimed();
+    await expect(t.viewer.channel.sendProposal(t.id, { ...draft, amountCents: 0 })).rejects.toBeDefined();
+  });
+
+  // The watch page was open while the rules were published: the claim is waiting to be tried again
+  it('a proposal does not wait for the next try of a claim that was refused', async () => {
+    await publishRules(olderRules(beforeClaims));
+    try {
+      const t = hostRoom();
+      await t.host.channel.publish(t.id, '{"v":1}');
+      const c = claim(t.viewer.channel, t.id);
+      await pause(4000); // refused twice: the next try is some seconds away
+      await publishRules(RULES);
+      await expect(t.viewer.channel.sendProposal(t.id, draft)).resolves.toBeUndefined();
+      await until(() => expect(c.states).toEqual(['held']));
+    } finally {
+      for (const stop of stops.splice(0)) stop();
+      await publishRules(RULES);
+    }
+  });
+
   it('a phone whose player was taken while its line was down is told', async () => {
     const t = await claimed();
     goOffline(t.line);
