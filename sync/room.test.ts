@@ -8,10 +8,12 @@ import {
   isRoomId,
   loadHostedRoom,
   loadIdentity,
+  loadTurnSound,
   newRoomId,
   parseWatchHash,
   saveHostedRoom,
   saveIdentity,
+  saveTurnSound,
   watchUrl,
   type KeyValueStorage,
 } from './room';
@@ -166,5 +168,21 @@ describe('endHosting', () => {
     saveHostedRoom(ID, s);
     await endHosting(null, s);
     expect(loadHostedRoom(s)).toBeNull();
+  });
+});
+
+describe('turn sound', () => {
+  it('is on until turned off, and stays off', () => {
+    const storage = memoryStorage();
+    expect(loadTurnSound(storage)).toBe(true);
+    saveTurnSound(false, storage);
+    expect(loadTurnSound(storage)).toBe(false);
+    saveTurnSound(true, storage);
+    expect(loadTurnSound(storage)).toBe(true);
+  });
+
+  it('is on where storage is refused', () => {
+    expect(() => saveTurnSound(false, throwingStorage)).not.toThrow();
+    expect(loadTurnSound(throwingStorage)).toBe(true);
   });
 });

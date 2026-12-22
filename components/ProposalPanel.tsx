@@ -3,6 +3,7 @@ import { BetPad } from './BetPad';
 import { formatEuro } from '../balances';
 import { haptic } from '../haptics';
 import { nextSeq, type Proposal, type ProposalDraft } from '../sync/proposal';
+import { playTurnChime } from '../sync/turnChime';
 import {
   isMyTurn,
   proposalMessage,
@@ -40,9 +41,10 @@ interface Props {
   phase: WatchPhase;
   own: Proposal | null; // this phone's proposal as the channel has it
   send: (draft: ProposalDraft) => Promise<boolean>;
+  chime: boolean; // ring when the turn starts
 }
 
-export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send }) => {
+export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send, chime }) => {
   const turn = viewerTurn(snapshot);
   const [bet, setBet] = useState('');
   const [shownTurn, setShownTurn] = useState(turn);
@@ -145,6 +147,18 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send 
   useEffect(() => {
     if (open) panelRef.current?.scrollIntoView({ block: 'nearest' });
   }, [open, turn]);
+
+  // And a chime says so to a phone lying on the table. Once per turn too.
+  const rung = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) {
+      rung.current = null;
+      return;
+    }
+    if (rung.current === turn) return;
+    rung.current = turn;
+    if (chime) playTurnChime();
+  }, [open, turn, chime]);
 
   // With nothing to show, the live region stays (for screen readers) without taking room on the page
   return (
