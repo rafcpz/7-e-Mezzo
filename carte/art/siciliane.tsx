@@ -3,10 +3,11 @@
 import React from 'react';
 import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
-import { backFrame } from './back';
+import { backFrame, medal } from './back';
 import { singleEagle } from './eagle';
+import { cart, etna, pricklyPear, swordfish, trinacria } from './emblems';
 import { beret, closedCrown, crown, drawFigure, features, featheredCap, hand, plumedHat, type FigureStyle, type Hat, type Look } from './figures';
-import { isLong, spread, type Pips } from './pips';
+import { fourAround, isLong, spread, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
 
 const PIPS: Pips = {
@@ -167,13 +168,6 @@ const dog: Hat = (k) => (
     {c(12.6, -9, 0.9, k.ink)}
   </>
 );
-const fish: Hat = (k) => (
-  <>
-    {p('M-14 0 C-8 -9 6 -9 10 -1 L17 -7 L16 7 L10 1 C6 9 -8 9 -14 0Z', k.blue)}
-    {line('M-6 -5 Q-3 0 -6 5 M0 -5 Q2 0 0 5', 0.9, k.white)}
-    {c(-9.4, -1.4, 1.1, k.white)}
-  </>
-);
 const ship: Hat = (k) => (
   <>
     {line('M-14 6 L-14 -17 M2 6 L2 -20 M17 6 L17 -16', 1.4)}
@@ -183,18 +177,6 @@ const ship: Hat = (k) => (
     {p('M-29 0 L30 -1 L23 9 L-23 9Z', k.brown)}
     {line('M-25 4 L25 4', 1, k.yellow)}
     {p('M-34 9 Q-28 5 -22 9 T-10 9 T2 9 T14 9 T26 9 T36 9 L34 15 L-32 15Z', k.blue)}
-  </>
-);
-/** The three-legged sign of the island, on the coin of the three of coins. */
-const trinacria: Hat = (k) => (
-  <>
-    {c(0, 0, 21, k.yellow)}
-    <circle cx="0" cy="0" r="18" fill="none" strokeWidth="1" />
-    {each([0, 120, 240], (turn) => (
-      <g transform={`rotate(${turn})`}>{p('M-3 -3 C-3 -9 0 -14 5 -15.6 C9 -13 11 -9 11.6 -4.6 L15 -4.4 L14.6 -1.6 L8.6 -2 C8 -6 7 -8.6 4.8 -10 C3 -8 2.6 -5 3 -2Z', k.skin)}</g>
-    ))}
-    {c(0, 0, 5, k.red)}
-    {c(0, 0.4, 3.4, k.skin)}
   </>
 );
 const wreath: Hat = (k) => (
@@ -209,11 +191,14 @@ const wreath: Hat = (k) => (
   </>
 );
 
+const LAND = { denari: etna, coppe: cart, spade: swordfish, bastoni: pricklyPear };
+
 function numbers(suit: Suit, rank: Rank, k: SkinColors) {
   const coin = PIPS.denari(k);
-  if (suit === 'denari' && rank === 3) return (<>{at(50, 29, 1.2, coin)}{at(50, 83, 1.35, trinacria(k))}{at(50, 137, 1.2, coin)}</>);
+  if (suit === 'denari' && rank === 3) return (<>{at(50, 29, 1.2, coin)}{c(50, 83, 28, k.yellow)}{at(50, 83, 1.24, trinacria(k))}{at(50, 137, 1.2, coin)}</>);
   if (suit === 'denari' && rank === 5)
     return (<>{each([[26, 28], [74, 28], [26, 138], [74, 138]], ([x, y]) => at(x, y, 1.1, coin))}{at(50, 83, 1.35, wreath(k))}</>);
+  if (rank === 4) return fourAround(suit, k, PIPS, LAND[suit](k));
   if (suit === 'spade' && rank === 5)
     return (
       <>
@@ -238,9 +223,6 @@ function numbers(suit: Suit, rank: Rank, k: SkinColors) {
     );
   return (
     <>
-      {suit === 'spade' && rank === 4 && at(50, 83, 1.2, fish(k))}
-      {suit === 'coppe' && rank === 4 && at(50, 83, 1.1, house(k))}
-      {suit === 'bastoni' && rank === 4 && at(50, 83, 1.1, dog(k))}
       {spread(suit, rank, k, PIPS)}
     </>
   );
@@ -306,5 +288,6 @@ export const siciliane: CardArt = {
           ))),
         )}
       </>,
+      medal(k, k.yellow, at(50, 83, 1.24, trinacria(k))),
     ),
 };

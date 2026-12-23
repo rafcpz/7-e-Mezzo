@@ -1,6 +1,6 @@
 import React from 'react';
 import type { SkinColors } from '../skin';
-import { PIPS } from './pips';
+import { pulcinella } from './emblems';
 import { at, c, range } from './shapes';
 
 /** The frame every back has: a plain colour with a pattern, which the inner <svg> cuts without ids. */
@@ -15,13 +15,21 @@ export const backFrame = (color: string, pattern: React.ReactNode, middle?: Reac
   </>
 );
 
-/** The Neapolitan back: a red lattice with a coin in the middle. */
+/** The round in the middle of a back, with the sign of the land. */
+export const medal = (k: SkinColors, ground: string, emblem: React.ReactNode): React.ReactNode => (
+  <>
+    {c(50, 83, 29, k.paper)}
+    {c(50, 83, 26, ground)}
+    <g stroke={k.ink} strokeWidth="1" strokeLinejoin="round">{emblem}</g>
+  </>
+);
+
+/** The Neapolitan back: a red lattice with Pulcinella in the middle. */
 export const drawBack = (k: SkinColors): React.ReactNode =>
   backFrame(
     k.red,
     <path d={range(26).map((i) => `M${i * 11 - 170} 0l166 166M${i * 11 - 4} 0l-166 166`).join('')} stroke={k.white} strokeWidth="1.3" />,
     <>
-      {c(50, 83, 19.4, k.white)}
-      {at(50, 83, 0.95, PIPS.denari(k))}
+      {medal(k, k.yellow, at(50, 84.4, 0.98, pulcinella(k)))}
     </>,
   );

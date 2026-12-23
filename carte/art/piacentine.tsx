@@ -3,11 +3,12 @@
 import React from 'react';
 import type { Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
-import { backFrame } from './back';
+import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
 import { singleEagle } from './eagle';
+import { belfry, humpedBridge, palazzo, poplar } from './emblems';
 import { beret, crown, featheredCap, plumedHat, turban, type Hat } from './figures';
-import { spread, sprig, type Pips } from './pips';
+import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
 
 const PIPS: Pips = {
@@ -194,15 +195,7 @@ function ace(suit: Suit, k: SkinColors) {
   );
 }
 
-/** The arms in the four of coins. */
-const arms = (k: SkinColors) => (
-  <>
-    {p('M38 70 L62 70 L62 86 C62 95 55 99 50 102 C45 99 38 95 38 86Z', k.red)}
-    {p('M43 76 L57 76 L57 90 L43 90Z', k.white)}
-    {p('M39 68 L36 58 L43 63 L50 55 L57 63 L64 58 L61 68Z', k.yellow)}
-  </>
-);
-
+const LAND = { denari: palazzo, coppe: humpedBridge, spade: belfry, bastoni: poplar };
 const DRESS = { pips: HELD, flowered: false };
 
 export const piacentine: CardArt = {
@@ -216,8 +209,7 @@ export const piacentine: CardArt = {
           ? (
               <>
                 {suit === 'spade' && rank === 5 && sprig(k, k.red)}
-                {suit === 'denari' && rank === 4 && at(10.8, 18.4, 0.78, arms(k))}
-                {spread(suit, rank, k, PIPS)}
+                {rank === 4 ? fourAround(suit, k, PIPS, LAND[suit](k)) : spread(suit, rank, k, PIPS)}
               </>
             )
           : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, DRESS) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, DRESS))}
@@ -234,5 +226,6 @@ export const piacentine: CardArt = {
           }),
         )}
       </>,
+      medal(k, k.blue, at(50, 83, 0.86, palazzo(k))),
     ),
 };
