@@ -239,7 +239,9 @@ Prese mentre si costruiva, dove questo documento, il piano o il codice non dicev
 - **«Il telefono di Anna non è collegato»** invece di «Anna non è collegata»: l'app non sa il genere.
 - **Telefono al centro:** il tavolo tiene la stessa misura in ogni fase, perciò è un po' più basso che con il mazzo vero;
   mentre punta chi tiene quel telefono, le carte dei riquadri sono piccole. Mentre si aspetta un telefono, «Aspettiamo Anna»
-  prende il posto delle carte rimaste. Un tocco ripetuto entro un terzo di secondo non pesca due carte.
+  prende il posto delle carte rimaste.
+- **Doppio tocco:** su tutti e due i telefoni i tasti riposano un terzo di secondo ogni volta che il tavolo cambia, così il
+  secondo tocco non pesca un'altra carta e non dà la mano dopo.
 - **Mano annullata:** le carte nuove vanno alla stessa persona, anche se era stata scelta fuori turno.
 - **Bastoni marroni** con foglie, non verdi come nella bozza: con i nodi, verdi sembravano cactus.
 - **Giri finiti** sul telefono di chi ha il banco: lo dice soltanto. Il banco si chiude dal telefono al centro.

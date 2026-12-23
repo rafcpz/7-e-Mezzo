@@ -467,4 +467,22 @@ describe('firebase channel (emulator)', () => {
     goOnline(db);
     await until(() => expect(last()).toBe(true));
   });
+
+  it('the dealing phone comes back by itself when an older line of its takes it away', async () => {
+    const t = await claimed();
+    const present: Array<boolean | null> = [];
+    stops.push(t.viewer.channel.watchHost(t.id, (p) => present.push(p)));
+    const stop = t.host.channel.announceHost(t.id);
+    stops.push(stop);
+    const last = () => present[present.length - 1];
+    await until(() => expect(last()).toBe(true));
+    // What the server does when it gives up on the connection of a page that was reloaded
+    await fetch(restUrl(`hosts/${t.id}`), { method: 'DELETE', headers: ADMIN });
+    await until(() => expect(present).toContain(false));
+    await until(() => expect(last()).toBe(true));
+    stop();
+    await until(() => expect(last()).toBe(false));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(last()).toBe(false);
+  });
 });

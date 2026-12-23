@@ -18,6 +18,7 @@ import type { HostStatus } from '../sync/hostSync';
 import { buildTable } from '../sync/tableView';
 import { AnteControls } from './HandControls';
 import { CardActions } from './CardActions';
+import { useSettled } from './useSettled';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
 
@@ -40,9 +41,6 @@ interface Props {
   onCloseBank: () => void;
   onSeatChanges: () => void;
 }
-
-// A double tap on «Carta» must not draw two: here nothing comes from the network to wait for
-const SETTLE_MS = 350;
 
 const quiet = 'self-center min-h-[44px] px-3 text-sm font-medium text-felt-text underline underline-offset-4 disabled:opacity-50';
 const primary = 'w-full min-h-[54px] rounded-2xl bg-porcelain px-3 text-lg font-bold leading-tight text-ink disabled:opacity-40';
@@ -76,19 +74,14 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
 );
 
 export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null); // the hand it was asked about
   const [heldStep, setHeldStep] = useState<number | null>(null); // the step the own card is being looked at in
   const skin = skinOf(skinId);
   const view = buildTable(cards, game.currentDealerId, challengerId, missing ?? []);
   const nameOf = (id: string | null) => game.players.find(p => p.id === id)?.name ?? '';
   const connected = sharing !== 'off' && missing !== null;
 
-  const [settledStep, setSettledStep] = useState(cards.step);
-  useEffect(() => {
-    if (settledStep === cards.step) return;
-    const t = setTimeout(() => setSettledStep(cards.step), SETTLE_MS);
-    return () => clearTimeout(t);
-  }, [cards.step, settledStep]);
+  const settled = useSettled(cards.step);
 
   // The page goes to the background with the card in view: it must not be there when it comes back
   useEffect(() => {
@@ -147,7 +140,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
 
   const limitReached = game.roundActive && giroLimitReached(game);
   const dealButton = (className: string) => (
-    <button type="button" className={className} disabled={!connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
+    <button type="button" className={className} disabled={!settled || !connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
       Dai le carte {to(nameOf(challengerId))}
     </button>
   );
@@ -164,22 +157,22 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
             pot={game.pot}
             allInDisabled={!isAllInAllowed(game)}
             sound={sound}
-            disabled={settledStep !== cards.step}
+            disabled={!settled}
             onBet={cents => onPlay(me.id, 'bet', cents)}
             onCard={() => onPlay(me.id, 'card')}
             onStand={() => onPlay(me.id, 'stand')}
           />
         )}
-        {!compact && <button type="button" className={quiet} onClick={() => setConfirming(true)}>Annulla questa mano</button>}
+        {!compact && <button type="button" className={quiet} onClick={() => setConfirming(view.handId)}>Annulla questa mano</button>}
       </>
     );
   } else if (!game.roundActive) {
-    actions = <AnteControls game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
+    actions = <AnteControls disabled={!settled} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
   } else {
     actions = (
       <>
         {limitReached && (
-          <button type="button" className={primary} onClick={() => { haptic(6, sound); onCloseBank(); }}>
+          <button type="button" disabled={!settled} className={primary} onClick={() => { haptic(6, sound); onCloseBank(); }}>
             Chiudi banco e passa il mazzo
             <small className="block text-[12px] font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
           </button>
@@ -187,12 +180,12 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
         {sharing === 'off' ? <ShareAgain onShare={onShare} /> : dealButton(limitReached ? secondary : primary)}
         <div className="flex flex-wrap items-center justify-center gap-x-2">
           {missing?.includes(challengerId) && (
-            <button type="button" className={quiet} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
+            <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
               Salta {nameOf(challengerId)} per questo giro
             </button>
           )}
           {!limitReached && (
-            <button type="button" className={quiet} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</button>
+            <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</button>
           )}
         </div>
       </>
@@ -224,8 +217,8 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
           : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
       </div>
       {actions}
-      {confirming && open && (
-        <VoidDialog onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onVoid(); }} />
+      {open && confirming !== null && confirming === view.handId && (
+        <VoidDialog onCancel={() => setConfirming(null)} onConfirm={() => { setConfirming(null); onVoid(); }} />
       )}
     </div>
   );
