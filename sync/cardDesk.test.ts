@@ -10,10 +10,10 @@ import type { PrivateCard, ReceivedMove } from './cardMove';
 const PLAYERS = ['Anna', 'Bruno', 'Carla']; // p1 deals first
 const DEALT: Card[] = ['coppe-2', 'spade-3', 'bastoni-1', 'coppe-10', 'spade-10', 'bastoni-6', 'coppe-4', 'spade-1'];
 
-function make({ own = null as string | null, holders = { p1: 'u1', p2: 'u2', p3: 'u3' } as Record<string, string>, saved = undefined as SavedGame | undefined } = {}) {
+function make({ own = null as string | null, holders = { p1: 'u1', p2: 'u2', p3: 'u3' } as Record<string, string>, saved = undefined as SavedGame | undefined, bots = [] as string[] } = {}) {
   let n = 0;
   const cards = { ...newCards(() => 0), deck: [...DEALT, ...FULL_DECK.filter((c) => !DEALT.includes(c))] };
-  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS, 0.2, DEFAULT_RULES, () => `p${++n}`), history: [], cards };
+  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS.map((name) => ({ name, bot: bots.includes(name) })), 0.2, DEFAULT_RULES, () => `p${++n}`), history: [], cards };
   let last: SavedGame = initial;
   let k = 0;
   const store = createGameStore(initial, { save: (g) => { last = g; }, newId: () => `h${++k}` });
@@ -251,5 +251,25 @@ describe('CardDesk', () => {
     const late = t.move('p2', 'bet', { amountCents: 60, at: 20, uid: 'u2' });
     t.moves(late, t.move('p3', 'stand', { at: 10 }));
     expect(t.now().hand!.betCents).toBe(60);
+  });
+
+  it("the app's players are there without a phone", () => {
+    const t = make({ bots: ['Anna', 'Carla'], holders: {} });
+    expect(t.desk.missing()).toEqual(['p2']);
+    t.holders({ p2: 'u2' });
+    expect(t.desk.missing()).toEqual([]);
+    expect(t.desk.play('p1', 'deal')).toBe(true); // the central phone's tap, ahead of the app player
+  });
+
+  it('a phone that takes the seat of an app player gets no card, and none of its moves counts', async () => {
+    const t = make({ bots: ['Bruno'] });
+    t.moves(t.move('p1', 'deal'));
+    await flush();
+    expect([...t.stored.keys()]).toEqual(['u1']);
+    t.moves(t.move('p2', 'bet', { amountCents: 40 }));
+    expect(t.now().hand!.phase).toBe('bet');
+    const dealer = make({ bots: ['Anna'] });
+    dealer.moves(dealer.move('p1', 'deal'));
+    expect(dealer.now().hand).toBeNull();
   });
 });

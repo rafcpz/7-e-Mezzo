@@ -15,11 +15,6 @@ Funzionalità discusse e rimandate (dicembre 2026).
 - **Mazzi regionali per le carte dell'app:** oltre alle napoletane, che ci sono già, le romagnole, le piacentine e magari
   altre (siciliane, trevisane…), da scegliere nel menu. Il codice prevede già più mazzi (`carte/skin.ts`,
   `settings.cardSkin`), ma ne ha uno solo e nessuna voce di menu. Disegni originali, non copiati dai mazzi in commercio.
-- **Giocatori guidati dall'app («IA»),** con le carte dell'app: per giocare da soli, senza altri utenti, o per riempire il
-  tavolo insieme ad altri. Li fa giocare il telefono che dà le carte, quindi non serve un telefono per loro; da soli
-  dovrebbe bastare anche senza internet e senza condividere. Da decidere: quanto rischiano e quanto puntano (magari più
-  caratteri), come tengono il banco, le pause prima di una mossa e come si riconoscono al tavolo. Ognuno decide solo con le
-  carte che un giocatore vedrebbe al suo posto, mai con il mazzo o le carte coperte degli altri.
 
 ## Prima di pubblicare
 
@@ -48,6 +43,11 @@ Funzionalità discusse e rimandate (dicembre 2026).
   telefono al centro e un browser come secondo giocatore): 10 mani, risposte in circa 0,3 s, la propria carta tenuta
   premuta, il telefono al centro scollegato per 18 secondi e per 2 minuti a metà mano e poi ripreso da dov'era, il passaggio
   da Wi-Fi a 5G.
+- **Giocatori guidati dall'app, su telefoni veri:** una partita da soli e una a un tavolo misto con due o tre telefoni e il
+  Firebase vero; il ritmo delle pause (4 secondi prima che il banco dell'app dia le carte, 1-3 per le altre mosse) e se i
+  caratteri danno gusto alla partita; schermo bloccato a metà mano e ritorno.
+- **Apertura senza rete, su iPhone e Android veri** (serve il sito pubblicato): aprire l'app una volta con la rete, poi in
+  modalità aereo, anche da un'icona nella schermata Home; tornare online dopo una nuova pubblicazione e vedere la versione nuova.
 
 ## Interfaccia, da sistemare
 
@@ -114,6 +114,9 @@ serve, il consiglio è 1A + 2B + 3A (niente carta né piano a pagamento).
       aggiunge un servizio di Google al sito, può bloccare amici in regola e non ferma chi usa il sito vero con il
       link;
     - gli account anonimi si possono lasciar stare: il limite è 100 milioni.
+- **Chi ha il telefono al centro può sbirciare:** con gli strumenti per sviluppatori del browser si leggono dal salvataggio
+  le carte del mazzo, le carte coperte e i caratteri segreti dei giocatori dell'app. Sugli altri telefoni non arrivano. Per
+  impedirlo servirebbe un server che fa da mazziere; nasconderli meglio nel salvataggio renderebbe solo più scomodo guardare.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
   chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano. Condividono anche il
   posto: possono essere lo stesso giocatore, e per il database sono un telefono solo. Con le carte dell'app ricevono la

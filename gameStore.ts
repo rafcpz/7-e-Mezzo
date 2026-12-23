@@ -4,6 +4,7 @@ import { pushHistory, undo as undoMove, describeUndo, nextChallengerId, giroAfte
 import { saveGame } from './storage';
 import { cryptoInt, type RandomInt } from './carte/deck';
 import { act, bankPassed, clearShown, deal, isHandOpen, voidHand, type CardsState, type HandAction } from './carte/hand';
+import { drawStyle, drawStyles, type BotStyle } from './carte/bots';
 import { isValidBet } from './tavolo/bet';
 import {
   toCurrency,
@@ -24,13 +25,14 @@ export interface GameStoreState {
   collectAntes(): string; // id of the first challenger to propose; '' and no change if a round is already active
   playHand(challengerId: string, amount: number, winner: 'player' | 'dealer'): HandResult;
   closeBank(): void; // no change without a current dealer
-  addPlayer(name: string): string | null; // Italian error, or null when done
+  addPlayer(name: string, bot?: boolean): string | null; // Italian error, or null when done
   removePlayer(id: string): string | null;
   rejoinPlayer(id: string): string | null;
   undo(): string | null; // describeUndo message, or null when there is nothing to undo
   // With the app's own cards only. False = refused, and nothing has changed. While a hand is open none
   // of the moves above does anything.
   cards: CardsState | null;
+  bots: Record<string, BotStyle>; // the secret characters: only the players' pilot reads them
   dealCards(challengerId: string): boolean;
   playCard(playerId: string, action: HandAction): boolean; // the last one of a hand also moves the money
   voidHand(): boolean; // calls the open hand off: no money moves, and undo does not know of it
@@ -231,6 +233,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     state: initial.state,
     history: initial.history,
     cards: initial.cards ?? null,
+    bots: drawStyles(initial.state.players, initial.bots, random),
 
     collectAntes: () => {
       const { state, history } = get();
@@ -331,15 +334,16 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       return true;
     },
 
-    addPlayer: (rawName) => {
-      const { state, history } = get();
+    addPlayer: (rawName, bot = false) => {
+      const { state, history, bots } = get();
       if (!canChangeSeats(state)) return NOT_NOW;
       const name = rawName.trim();
       if (!name) return 'Scrivi il nome del giocatore.';
       const same = state.players.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
       if (same) return same.away ? `${same.name} è uscito: usa Rientra.` : "C'è già un giocatore con questo nome.";
-      const player: Player = { id: newId(), name, isDealer: false, roundsPlayed: 0 };
+      const player: Player = { id: newId(), name, isDealer: false, roundsPlayed: 0, ...(bot ? { bot } : {}) };
       set({
+        ...(bot ? { bots: { ...bots, [player.id]: drawStyle(random) } } : {}),
         history: pushHistory(history, state),
         state: {
           ...state,
@@ -357,6 +361,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       if (!leaver || leaver.away) return 'Giocatore non trovato.';
       const seated = seatedPlayers(state.players);
       if (seated.length < 3) return 'Al tavolo devono restare almeno 2 giocatori.';
+      if (seated.every((p) => p.bot || p.id === id)) return 'Al tavolo deve restare almeno una persona.';
       const balance = computeBalances(state.players.map((p) => p.id), state.logs)[id] ?? 0;
       let dealerId = state.currentDealerId;
       let newDealerId: string | undefined;
@@ -418,7 +423,9 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     },
   }));
 
-  const toSave = ({ state, history, cards }: GameStoreState): SavedGame => ({ version: 1, state, history, ...(cards ? { cards } : {}) });
+  const toSave = ({ state, history, cards, bots }: GameStoreState): SavedGame => ({
+    version: 1, state, history, ...(cards ? { cards } : {}), ...(Object.keys(bots).length > 0 ? { bots } : {}),
+  });
   save(toSave(store.getState()));
   store.subscribe((s) => save(toSave(s)));
   return store;

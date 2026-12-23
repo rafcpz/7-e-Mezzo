@@ -21,7 +21,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 const isPlayer = (p: unknown): boolean =>
   isObject(p) && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.isDealer === 'boolean' &&
-  (p.away === undefined || typeof p.away === 'boolean');
+  (p.away === undefined || typeof p.away === 'boolean') &&
+  (p.bot === undefined || typeof p.bot === 'boolean');
 
 // Absent in saves from before the rules existed (filled in by normalize)
 const isRules = (r: unknown): boolean =>

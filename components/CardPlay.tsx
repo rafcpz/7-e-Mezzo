@@ -16,6 +16,7 @@ import type { TableView } from '../sync/tableView';
 import { useCardLink } from '../sync/useCardLink';
 import { useTurnChime } from '../sync/useTurnChime';
 import type { WatchPhase } from '../sync/watchState';
+import { BotMark } from './BotMark';
 import { CardActions } from './CardActions';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
@@ -63,6 +64,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         <div className="mb-1.5 flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate font-display text-lg leading-tight text-white">
             {mine ? 'Le tue carte' : nameOf(id) || '—'}
+            {snapshot.players.find(p => p.id === id)?.bot && <BotMark className="ml-1 text-felt-text" />}
             {role && !(mine && who === 'challenger') && <span className="ml-2 font-sans text-sm font-medium text-felt-text">{role}</span>}
           </h2>
           <span className={`shrink-0 font-bold ${mine ? 'text-lg leading-tight' : 'text-sm'} ${total !== null && total > 15 ? 'text-loss' : 'text-gold-text'}`}>
@@ -169,6 +171,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         )}
         {!over && next && (
           <div className="flex flex-col gap-2 text-center text-[15px] text-felt-text">
+            {snapshot.players.find(p => p.id === snapshot.dealerId)?.bot && missing.length === 0 && <p>Il banco dà le carte da solo</p>}
             {!dealing && <p>{next === me.id ? 'Adesso tocca a te' : `Adesso tocca ${to(nameOf(next))}`}</p>}
             {missing.length > 0 && <p className="font-semibold text-white">{waitingFor(missing.map(nameOf))}</p>}
             {dealing && (
