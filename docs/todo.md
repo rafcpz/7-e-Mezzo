@@ -43,11 +43,10 @@ Funzionalità discusse e rimandate (dicembre 2026).
   "già su un altro telefono"; il primo ricarica la pagina e tiene il nome; blocco dello schermo e ritorno, anche
   dopo qualche minuto, e passaggio da Wi-Fi a rete mobile (si riprende il posto, o torna "Chi sei?" se nel
   frattempo l'ha preso un altro).
-- **Le carte dell'app, con due o tre telefoni veri e il Firebase vero** (dopo aver ripubblicato le regole; qui sono provate
-  solo con il canale finto e l'emulatore), anche su reti diverse: una serata intera con un telefono a testa; una mano con
-  il telefono al centro che è anche di un giocatore, tenendo premuta la propria carta (su iPhone non deve comparire il menu
-  o la selezione); schermo bloccato e ritorno a metà mano, su chi gioca e sul telefono al centro; quanto passa tra il tocco
-  e la carta; fluidità dei voli su un telefono meno recente; carte leggibili al sole e da seduti.
+- **Le carte dell'app, con tre o più telefoni veri,** anche su reti diverse, per una serata intera: fluidità dei voli su un
+  telefono meno recente, carte leggibili al sole e da seduti. Già provato il 23 dicembre 2026 con il Firebase vero (un
+  telefono al centro e un browser come secondo giocatore): 10 mani, risposte in circa 0,3 s, la propria carta tenuta
+  premuta, il telefono al centro scollegato per 18 secondi e per 2 minuti a metà mano e poi ripreso da dov'era.
 
 ## Interfaccia, da sistemare
 
