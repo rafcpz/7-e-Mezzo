@@ -1,15 +1,15 @@
 // The figures with two heads (Piacentine and Trevisane): one half is drawn in the upper part of the
 // card, down to y = 83, and turned round for the other.
 import React from 'react';
-import type { Suit } from '../deck';
+import type { Rank, Suit } from '../deck';
 import type { SkinColors } from '../skin';
-import { features, hand, motif, type Color, type Hat, type Look } from './figures';
+import { faceOf, features, hand, motif, type Color, type Hat, type Look } from './figures';
 import { isLong, type Pips } from './pips';
-import { at, c, each, line, p } from './shapes';
+import { at, c, each, line, mirrored, p } from './shapes';
 
 export interface Bust extends Look {
   sleeve: Color;
-  beard?: boolean;
+  beard?: 'full' | 'moustache';
   /** Drawn over the figure: an axe, a spear, a shield. */
   extra?: Hat;
 }
@@ -22,15 +22,13 @@ export interface Mounted extends Bust {
 export interface Dress {
   pips: Pips;
   flowered: boolean;
-  /** The land beside the head, in both halves. */
-  beside?: (suit: Suit) => React.ReactNode;
 }
 
 /** The half and its double, each cut at the middle by an <svg> of its own, without ids. */
-export const twoHeads = (half: React.ReactNode): React.ReactNode => {
+export const twoHeads = (half: React.ReactNode, flip = false): React.ReactNode => {
   const cut = (
-    <svg role="presentation" x="3.4" y="8.6" width="93.2" height="74.4" viewBox="3.4 8.6 93.2 74.4" overflow="hidden">
-      <g transform="translate(50 83) scale(.91) translate(-50 -83)">{half}</g>
+    <svg role="presentation" x="3.4" y="12" width="93.2" height="71" viewBox="3.4 12 93.2 71" overflow="hidden">
+      <g transform="translate(50 83) scale(.85) translate(-50 -83)">{flip ? mirrored(half) : half}</g>
     </svg>
   );
   return (
@@ -61,14 +59,15 @@ const ruff = (k: SkinColors, x: number, y: number) => (
 );
 const collar = (k: SkinColors, x: number, y: number) => p(`M${x - 14} ${y + 2} L${x - 9} ${y - 4} L${x + 9} ${y - 4} L${x + 14} ${y + 2} L${x + 6} ${y + 8} L${x} ${y + 3} L${x - 6} ${y + 8}Z`, k.white);
 
-function head(look: Bust, x: number, y: number, size: number, k: SkinColors) {
+function head(face: number, look: Bust, x: number, y: number, size: number, k: SkinColors) {
   const hair = k[look.hair];
   return at(x, y, size, (
     <>
       {p('M-11 -8 C-18 2 -17 13 -11 17 L11 17 C17 13 18 2 11 -8Z', hair)}
       <ellipse cx="0" cy="0" rx="10" ry="11.8" fill={k.skin} />
-      {look.beard && p('M-10 1 C-11 12 -6 18 0 20 C6 18 11 12 10 1 C8 7 4.4 4 0 3.8 C-4.4 4 -8 7 -10 1Z', hair)}
-      {features(k)}
+      {look.beard === 'full' && p('M-10 1 C-11 12 -6 18 0 20 C6 18 11 12 10 1 C8 7 4.4 4 0 3.8 C-4.4 4 -8 7 -10 1Z', hair)}
+      {features(k, face)}
+      {look.beard === 'moustache' && p('M0 2.8 C-4 1.8 -8 3.2 -10.6 7.6 C-6 8 -2 7 0 4.8 C2 7 6 8 10.6 7.6 C8 3.2 4 1.8 0 2.8Z', hair)}
       {look.hat(k)}
     </>
   ));
@@ -86,11 +85,10 @@ const arm = (x: number, y: number, k: SkinColors, cuff: string) => (
 );
 
 /** Fante and re. */
-export function bust(suit: Suit, look: Bust, k: SkinColors, { pips, flowered, beside }: Dress): React.ReactNode {
+export function bust(suit: Suit, rank: Rank, look: Bust, k: SkinColors, { pips, flowered }: Dress): React.ReactNode {
   const [main, under, trim, sleeve] = [k[look.main], k[look.under], k[look.trim], k[look.sleeve]];
   return (
     <>
-      {beside?.(suit)}
       {p('M12 92 C12 66 26 55 40 50 L60 50 C74 55 88 66 88 92Z', k[look.cloak])}
       {line('M80 66 Q84 76 84 84 M22 78 Q20 82 20 86', 0.8)}
       {p('M30 92 C29 68 33 55 41 49 L59 49 C67 55 71 68 70 92Z', main)}
@@ -111,17 +109,16 @@ export function bust(suit: Suit, look: Bust, k: SkinColors, { pips, flowered, be
       {flowered && flowers(k, [[17, 63], [22, 72], [32, 67]], k[look.trim === look.sleeve ? 'red' : look.trim])}
       {arm(17, 47, k, flowered ? k.red : k.white)}
       {(flowered ? ruff : collar)(k, 50, 50)}
-      {head(look, 50, 34, 1, k)}
+      {head(faceOf(suit, rank), look, 50, 37, 1, k)}
     </>
   );
 }
 
 /** Cavallo: the horse's head beside the rider's. */
-export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flowered, beside }: Dress): React.ReactNode {
+export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flowered }: Dress): React.ReactNode {
   const [main, under, trim, sleeve, coat, mane] = [k[look.main], k[look.under], k[look.trim], k[look.sleeve], k[look.coat], k[look.mane]];
   return (
     <>
-      {beside?.(suit)}
       {p('M8 92 C8 64 20 53 32 50 L46 50 C58 55 62 70 62 92Z', k[look.cloak])}
       {p('M22 92 C21 68 25 55 32 50 L45 50 C54 56 58 72 58 92Z', main)}
       {p('M34 50 L43 50 L45 92 L33 92Z', under)}
@@ -145,7 +142,7 @@ export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flower
       {flowered && flowers(k, [[14, 63], [18, 72], [27, 67]], k[look.trim === look.sleeve ? 'red' : look.trim])}
       {arm(14, 47, k, flowered ? k.red : k.white)}
       {at(38.5, 50.4, 0.86, (flowered ? ruff : collar)(k, 0, 0))}
-      {head(look, 38.5, 35, 0.92, k)}
+      {head(faceOf(suit, 9), look, 38.5, 36.5, 0.92, k)}
     </>
   );
 }

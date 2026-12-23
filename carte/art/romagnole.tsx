@@ -43,15 +43,16 @@ const PIPS: Pips = {
   ),
   bastoni: (k) => (
     <>
-      {/* A green branch with its stumps cut on the slant */}
-      {p('M-5 -14 L-12 -20 L-14 -14.6 L-6 -7Z', k.green)}
-      {p('M5 -4 L12.4 -9 L14 -3.6 L5.4 3.4Z', k.green)}
-      {p('M-4 9 L-10.6 5 L-11.6 10 L-3.6 15.4Z', k.green)}
-      {p('M-3 31 C-5 18 -4 8 -6.4 -4 C-8 -14 -8 -22 -6 -29 L6.4 -30 C8.4 -20 7 -10 6 0 C4.4 10 4.6 20 3 31Z', k.green)}
+      {/* A branch with its stumps cut on the slant */}
+      {p('M-5 -14 L-12 -20 L-14 -14.6 L-6 -7Z', k.brown)}
+      {p('M5 -4 L12.4 -9 L14 -3.6 L5.4 3.4Z', k.brown)}
+      {p('M-4 9 L-10.6 5 L-11.6 10 L-3.6 15.4Z', k.brown)}
+      {p('M-3 31 C-5 18 -4 8 -6.4 -4 C-8 -14 -8 -22 -6 -29 L6.4 -30 C8.4 -20 7 -10 6 0 C4.4 10 4.6 20 3 31Z', k.brown)}
       <ellipse cx=".2" cy="-29.4" rx="6.3" ry="2.7" fill={k.yellow} />
       <ellipse cx="-13" cy="-17.4" rx="1.7" ry="2.9" transform="rotate(24 -13 -17.4)" fill={k.yellow} />
       <ellipse cx="13.2" cy="-6.4" rx="1.7" ry="2.9" transform="rotate(-20 13.2 -6.4)" fill={k.yellow} />
       {line('M-3 -22 Q-4 -12 -2 -4 M3 -20 Q4 -10 2.6 0 M-1 4 Q.6 14 0 24', 0.9, k.yellow)}
+      {p('M6 -11 C7 -20 12 -22 14 -20 C14 -14 11 -10 6 -11Z', k.green)}
       {p('M-3 31 L-3.6 25 L3.6 25 L3 31Z', k.red)}
     </>
   ),

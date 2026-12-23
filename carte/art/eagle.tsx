@@ -9,6 +9,7 @@ export function singleEagle(k: SkinColors, body: string, lining: string, crowned
       {p('M37 60 C32 44 26 30 15 27 C7 32 4 48 5 70 C5 90 9 106 14 120 L20 110 L24 124 L30 112 L36 120 L42 96Z', body)}
       {p('M35 58 C31 44 25 33 16 31 C12 34 10 42 10 50 C20 46 28 52 35 66Z', lining)}
       {line('M11 62 Q10 84 15 106 M18 60 Q17 86 23 108 M26 66 Q25 90 31 108', 0.9)}
+      {line('M42 124 L40 140 M40 140 L31 146 M40 140 L39 149 M40 140 L46 146', 5)}
       {line('M42 124 L40 140 M40 140 L31 146 M40 140 L39 149 M40 140 L46 146', 3, k.yellow)}
     </>
   );

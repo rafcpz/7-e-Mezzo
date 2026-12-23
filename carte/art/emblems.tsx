@@ -24,11 +24,6 @@ const grapes: Emblem = (k) => (
   </>
 );
 
-/** Beside the head of a figure, on the side the mark is not: something of its land, in the distance. */
-export const beside = (emblem: Emblem, k: SkinColors, x = 83, y = 34, size = 0.74): React.ReactNode => (
-  <g transform={`translate(${x} ${y}) scale(${size})`}>{emblem(k)}</g>
-);
-
 // ---- Naples ----
 
 export const vesuvius: Emblem = (k) => (
@@ -136,36 +131,40 @@ export const pricklyPear: Emblem = (k) => {
   );
 };
 /** The three-legged sign of the island, round the head with its wings and ears of wheat. */
-export const trinacria: Emblem = (k) => (
-  <>
-    {each([0, 120, 240], (turn) => (
-      <g transform={`rotate(${turn})`}>
-        {p('M-3.6 -3 C-4.6 -9 -1 -15 4.6 -17.4 C9.4 -14 12 -10 12.8 -5 L17 -4.6 L16.4 -1.4 L9.2 -2 C8.6 -6.4 7.4 -9.4 5 -11 C3 -9 3 -5.4 3.6 -2Z', k.skin)}
-        {line('M-3 -6 C-6 -9 -7 -13 -6 -17', 2.2, k.yellow)}
+export const trinacria: Emblem = (k) => {
+  const leg = 'M0 -5 C-4 -9 -5 -13 -3 -17 L9.4 -12.4 L13.4 -15.6';
+  return (
+    <>
+      {each([0, 120, 240], (turn) => (
+        <g transform={`rotate(${turn})`}>
+          {line(leg, 6.6)}
+          {line(leg, 4.6, k.skin)}
+          {line('M5.4 -7 L8.6 -7.4', 2, k.green)}
+        </g>
+      ))}
+      {c(0, 0, 7.4, k.brown)}
+      {p('M-5 -3 C-10 -8 -13 -5 -12 0 C-9 0 -8 3 -4 3Z', k.white)}
+      {p('M5 -3 C10 -8 13 -5 12 0 C9 0 8 3 4 3Z', k.white)}
+      {c(0, 0.8, 5, k.skin)}
+      <g stroke="none">
+        {c(-1.8, 0.2, 0.8, k.ink)}
+        {c(1.8, 0.2, 0.8, k.ink)}
       </g>
-    ))}
-    {p('M-5 -2 C-10 -7 -12 -4 -11 0 C-8 0 -7 3 -4 3Z', k.white)}
-    {p('M5 -2 C10 -7 12 -4 11 0 C8 0 7 3 4 3Z', k.white)}
-    {c(0, 0, 6, k.brown)}
-    {c(0, 0.8, 4.4, k.skin)}
-    <g stroke="none">
-      {c(-1.6, 0.2, 0.7, k.ink)}
-      {c(1.6, 0.2, 0.7, k.ink)}
-    </g>
-    {line('M-1.4 2.8 Q0 3.6 1.4 2.8', 0.8, k.red)}
-  </>
-);
+      {line('M-1.6 3 Q0 4 1.6 3', 0.9, k.red)}
+    </>
+  );
+};
 
 // ---- Romagna ----
 
-/** The Roman bridge of Rimini: broad round arches, with a niche on each pier (three stand for the five). */
+/** The Roman bridge of Rimini: a gentle hump on five round arches, open on the sky. */
 export const tiberius: Emblem = (k) => (
   <>
-    {p('M-24 -9 L24 -9 L24 10 L-24 10Z', k.white)}
-    {each([-15, 0, 15], (x) => p(`M${x - 5.4} 10 L${x - 5.4} 3 C${x - 5.4} -5 ${x + 5.4} -5 ${x + 5.4} 3 L${x + 5.4} 10Z`, k.ink))}
-    {each([-7.5, 7.5], (x) => p(`M${x - 1.6} 0 L${x - 1.6} -4 L${x} -6.4 L${x + 1.6} -4 L${x + 1.6} 0Z`, k.red))}
-    {p('M-26 -13 L26 -13 L26 -8.6 L-26 -8.6Z', k.yellow)}
-    {sea(k, 9, 26)}
+    {p('M-28 0 Q0 -17 28 0 L28 12 L-28 12Z', k.yellow)}
+    {each<[number, number, number]>([[-20.6, 3.4, 3], [-10.8, 4, 0.6], [0, 4.4, -0.6], [10.8, 4, 0.6], [20.6, 3.4, 3]], ([x, r, y]) => p(`M${x - r} 12 L${x - r} ${y + r} A${r} ${r} 0 0 1 ${x + r} ${y + r} L${x + r} 12Z`, k.paper))}
+    {line('M-28 -1 Q0 -18 28 -1', 3.6)}
+    {line('M-28 -1 Q0 -18 28 -1', 1.8, k.red)}
+    {sea(k, 11, 29)}
   </>
 );
 /** The coloured sail of the fishing boats of the coast. */

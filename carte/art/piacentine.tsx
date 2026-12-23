@@ -6,8 +6,8 @@ import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
 import { singleEagle } from './eagle';
-import { beside, belfry, humpedBridge, palazzo, poplar, type Emblem } from './emblems';
-import { beret, crown, featheredCap, plumedHat, turban, type Hat } from './figures';
+import { belfry, humpedBridge, palazzo, poplar } from './emblems';
+import { beret, closedCrown, crown, crownedHelm, crownedTurban, featheredCap, features, plumedHat, turban, type Hat } from './figures';
 import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
 
@@ -97,21 +97,21 @@ const cross: Hat = (k) => (
 );
 
 const KINGS: Record<Suit, Bust> = {
-  denari: { main: 'green', under: 'blue', trim: 'yellow', cloak: 'red', sleeve: 'green', hair: 'ink', hat: crown, extra: axe },
-  coppe: { main: 'red', under: 'blue', trim: 'green', cloak: 'white', sleeve: 'red', hair: 'brown', hat: crown, extra: sceptre },
-  spade: { main: 'green', under: 'yellow', trim: 'red', cloak: 'green', sleeve: 'red', hair: 'ink', hat: crown, extra: cross },
-  bastoni: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'blue', hair: 'brown', hat: crown, beard: true },
+  denari: { main: 'green', under: 'blue', trim: 'yellow', cloak: 'red', sleeve: 'green', hair: 'white', hat: crown, extra: axe, beard: 'full' },
+  coppe: { main: 'red', under: 'blue', trim: 'green', cloak: 'white', sleeve: 'red', hair: 'brown', hat: closedCrown, extra: sceptre, beard: 'moustache', flip: true },
+  spade: { main: 'green', under: 'yellow', trim: 'red', cloak: 'green', sleeve: 'red', hair: 'ink', hat: crownedHelm, extra: cross, beard: 'full' },
+  bastoni: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'blue', hair: 'brown', hat: crownedTurban, beard: 'full', flip: true },
 };
 const PAGES: Record<Suit, Bust> = {
   denari: { main: 'red', under: 'blue', trim: 'yellow', cloak: 'yellow', sleeve: 'red', hair: 'ink', hat: turban },
-  coppe: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'red', hair: 'brown', hat: featheredCap },
-  spade: { main: 'yellow', under: 'green', trim: 'blue', cloak: 'red', sleeve: 'red', hair: 'ink', hat: beret, beard: true },
-  bastoni: { main: 'red', under: 'yellow', trim: 'green', cloak: 'green', sleeve: 'green', hair: 'ink', hat: plumedHat },
+  coppe: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'red', hair: 'brown', hat: featheredCap, flip: true },
+  spade: { main: 'yellow', under: 'green', trim: 'blue', cloak: 'red', sleeve: 'red', hair: 'ink', hat: beret, beard: 'full' },
+  bastoni: { main: 'red', under: 'yellow', trim: 'green', cloak: 'green', sleeve: 'green', hair: 'ink', hat: plumedHat, beard: 'moustache', flip: true },
 };
 const RIDERS: Record<Suit, Mounted> = {
-  denari: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'red', hair: 'ink', hat: turban, coat: 'brown', mane: 'ink' },
-  coppe: { main: 'blue', under: 'yellow', trim: 'green', cloak: 'blue', sleeve: 'blue', hair: 'brown', hat: plumedHat, beard: true, coat: 'white', mane: 'ink' },
-  spade: { main: 'blue', under: 'white', trim: 'red', cloak: 'red', sleeve: 'red', hair: 'ink', hat: featheredCap, coat: 'white', mane: 'brown' },
+  denari: { main: 'green', under: 'red', trim: 'yellow', cloak: 'red', sleeve: 'red', hair: 'ink', hat: turban, coat: 'brown', mane: 'ink', beard: 'moustache', flip: true },
+  coppe: { main: 'blue', under: 'yellow', trim: 'green', cloak: 'blue', sleeve: 'blue', hair: 'brown', hat: plumedHat, beard: 'full', coat: 'white', mane: 'ink' },
+  spade: { main: 'blue', under: 'white', trim: 'red', cloak: 'red', sleeve: 'red', hair: 'ink', hat: featheredCap, coat: 'white', mane: 'brown', flip: true },
   bastoni: { main: 'red', under: 'yellow', trim: 'red', cloak: 'green', sleeve: 'green', hair: 'brown', hat: beret, coat: 'skin', mane: 'brown' },
 };
 
@@ -123,33 +123,46 @@ function cherub(k: SkinColors) {
       {line(`M${x - 2} ${y} Q${x} ${y - 3} ${x + 2} ${y} Q${x} ${y + 2.4} ${x - 1} ${y + 0.6}`, 0.8)}
     </>
   );
+  const limb = (d: string, width = 11) => (
+    <>
+      {line(d, width + 2)}
+      {line(d, width, k.skin)}
+    </>
+  );
+  const garland = 'M20 30 C40 2 92 12 90 62 C89 96 92 118 82 146';
   return (
     <>
-      {line('M30 16 C62 12 88 34 84 70 C82 96 60 108 34 116 C22 122 20 136 24 148', 9)}
-      {line('M30 16 C62 12 88 34 84 70 C82 96 60 108 34 116 C22 122 20 136 24 148', 7, k.green)}
-      {p('M36 10 C52 34 66 66 64 106 L55 106 C56 70 46 38 36 10Z', k.blue)}
-      {line('M42 24 C54 48 60 76 60 102', 0.9)}
-      {p('M22 68 C10 60 8 48 12 42 C18 50 26 52 34 60Z', k.red)}
-      {p('M40 70 C48 74 54 84 52 98 C52 106 64 112 64 122 C64 132 54 142 46 146 L42 142 C48 134 52 126 50 122 C46 122 42 130 34 132 L18 130 L19 124 L31 123 C34 116 28 110 26 100 C24 88 28 74 40 70Z', k.skin)}
-      {p('M27 78 C26 66 38 58 46 48 L52 51 C50 62 40 70 36 82Z', k.skin)}
-      {p('M44 78 C52 84 58 90 64 92 L62 98 C54 98 46 94 42 88Z', k.skin)}
-      {p('M25 58 C22 46 32 38 41 42 C50 44 50 56 45 61Z', k.brown)}
-      {at(36, 58, 0.86, (
+      {line(garland, 9)}
+      {line(garland, 7, k.green)}
+      {p('M26 72 C8 72 2 58 6 44 C14 46 26 54 32 66Z', k.red)}
+      {p('M44 72 C54 70 60 60 58 48 C50 50 44 56 40 66Z', k.red)}
+      {/* The sabre, point up */}
+      {p('M58 104 C61 72 62 42 54 12 C70 34 74 72 69 104Z', k.blue)}
+      {line('M62 32 C67 56 67 80 64 102', 0.9)}
+      {/* One leg straight, the other bent */}
+      {limb('M29 106 C24 118 28 128 27 142 L19 146', 11)}
+      {limb('M41 106 C50 114 50 122 42 130 L44 144 L52 147', 11)}
+      {limb('M26 78 C14 84 14 96 24 100', 8)}
+      {p('M24 72 C18 84 20 100 24 110 C30 116 42 116 47 110 C51 98 50 84 45 72Z', k.skin)}
+      {c(35.4, 97, 1, k.ink)}
+      {p('M21 102 C30 108 42 107 50 100 L50 110 C42 118 29 118 22 112Z', k.red)}
+      {p('M53 104 C58 101 70 101 76 104 L76 110 C70 107 59 107 53 110Z', k.yellow)}
+      {p('M61 108 L68 108 L67 130 L62 130Z', k.yellow)}
+      {c(64.6, 133, 4, k.yellow)}
+      {limb('M44 78 C54 82 58 94 63 115', 8)}
+      {p('M21 60 C15 44 25 34 35 35 C46 34 55 44 49 60Z', k.brown)}
+      {at(35, 57, 1.24, (
         <>
-          <ellipse cx="0" cy="0" rx="9.6" ry="10.4" fill={k.skin} />
-          {c(-3.4, -0.4, 1.2, k.ink)}
-          {c(3.4, -0.4, 1.2, k.ink)}
-          {line('M-2.4 4.6 Q0 6.6 2.4 4.6', 1.3, k.red)}
+          <ellipse cx="0" cy="0" rx="10" ry="10.4" fill={k.skin} />
+          {features(k, 0)}
         </>
       ))}
-      {p('M42 104 C50 100 70 100 76 106 C80 104 82 110 77 112 C68 109 52 109 44 111 C38 112 37 106 42 104Z', k.yellow)}
-      {p('M56 111 L64 111 L63 134 L57 134Z', k.yellow)}
-      {line('M57 117 L63 117 M57 122.6 L63 122.6 M57 128 L63 128', 0.9)}
-      {c(60, 137, 4, k.yellow)}
-      {rose(58, 21)}
-      {rose(80, 46)}
-      {rose(81, 78)}
-      {rose(24, 134)}
+      {p('M23 52 C24 40 46 40 47 52 C42 47 39 49 35 46 C31 49 28 47 23 52Z', k.brown)}
+      {rose(24, 25)}
+      {rose(56, 13)}
+      {rose(86, 38)}
+      {rose(90, 84)}
+      {rose(86, 128)}
     </>
   );
 }
@@ -196,33 +209,29 @@ function ace(suit: Suit, k: SkinColors) {
 }
 
 const LAND = { denari: palazzo, coppe: humpedBridge, spade: belfry, bastoni: poplar };
-// The kings of coins and cups have an axe and a sceptre there
-const BESIDE: Record<number, Partial<Record<Suit, Emblem>>> = {
-  8: { denari: palazzo, coppe: poplar, spade: belfry, bastoni: humpedBridge },
-  9: { denari: humpedBridge, coppe: palazzo, spade: humpedBridge, bastoni: palazzo },
-  10: { spade: palazzo, bastoni: poplar },
-};
-const behind = (suit: Suit, rank: Rank, k: SkinColors) => {
-  const emblem = BESIDE[rank][suit];
-  return emblem && beside(emblem, k, rank === 9 ? 78 : 82, rank === 9 ? 25 : 35, rank === 9 ? 0.7 : 0.76);
-};
 const DRESS = { pips: HELD, flowered: false };
+
+function figure(suit: Suit, rank: Rank, k: SkinColors) {
+  if (rank === 9) return twoHeads(mounted(suit, RIDERS[suit], k, DRESS), RIDERS[suit].flip);
+  const look = (rank === 8 ? PAGES : KINGS)[suit];
+  return twoHeads(bust(suit, rank, look, k, DRESS), look.flip);
+}
 
 export const piacentine: CardArt = {
   face: (suit, rank, k) => (
     <g transform="translate(0 -2.5)">
       {/* It stays clear of the values in the corners */}
-      <rect x="3.4" y="8.2" width="93.2" height="149.6" rx="4" fill="none" />
+      <rect x="3.4" y="11.2" width="93.2" height="143.6" rx="4" fill="none" />
       {rank === 1
-        ? at(7.4, 12.4, 0.85, ace(suit, k))
+        ? at(9.4, 15.6, 0.81, ace(suit, k))
         : rank < 8
           ? (
-              <>
+              <g transform="translate(5 8.3) scale(.9)">
                 {suit === 'spade' && rank === 5 && sprig(k, k.red)}
                 {rank === 4 ? fourAround(suit, k, PIPS, LAND[suit](k)) : spread(suit, rank, k, PIPS)}
-              </>
+              </g>
             )
-          : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }))}
+          : figure(suit, rank, k)}
     </g>
   ),
   back: (k) =>

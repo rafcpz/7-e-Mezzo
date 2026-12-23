@@ -1,12 +1,12 @@
-// The Romagna figures have poses of their own: the fante is a farmhand leaning on his caveja, the
-// cavallo stands with his cloak on his shoulders, the re rests a hand on the shield with the cockerel.
+// The Romagna figures have poses of their own: the fante is a farmhand with his caveja, his grapes or
+// his cockerel, the cavallo stands with his cloak on his shoulders, the re rests a hand on a shield.
 import React from 'react';
 import type { Rank, Suit } from '../deck';
 import type { SkinColors } from '../skin';
-import { caveja, cockerel, type Emblem } from './emblems';
-import { features, hand, type Color, type Hat, type Look } from './figures';
+import { caveja, cockerel, sangiovese, type Emblem } from './emblems';
+import { closedCrown, crownedHelm, crownedTurban, faceOf, features, hand, type Color, type Hat, type Look } from './figures';
 import { isLong, type Pips } from './pips';
-import { at, c, each, line, p } from './shapes';
+import { at, c, each, line, mirrored, p } from './shapes';
 
 /** A soft wide-brimmed hat, and a shepherd's cap. */
 const brim = (color: Color, band: Color): Hat => (k) => (
@@ -28,9 +28,9 @@ type Person = Look & { face: Beard };
 
 const KINGS: Record<Suit, Person> = {
   denari: { main: 'red', under: 'yellow', trim: 'green', cloak: 'yellow', hair: 'white', hat: flatCrown, face: 'long' },
-  coppe: { main: 'yellow', under: 'red', trim: 'blue', cloak: 'red', hair: 'brown', hat: flatCrown, face: 'moustache' },
-  spade: { main: 'white', under: 'blue', trim: 'red', cloak: 'blue', hair: 'ink', hat: flatCrown, face: 'short' },
-  bastoni: { main: 'yellow', under: 'green', trim: 'red', cloak: 'green', hair: 'white', hat: flatCrown, face: 'short' },
+  coppe: { main: 'yellow', under: 'red', trim: 'blue', cloak: 'red', hair: 'brown', hat: closedCrown, face: 'moustache' },
+  spade: { main: 'white', under: 'blue', trim: 'red', cloak: 'blue', hair: 'ink', hat: crownedHelm, face: 'short' },
+  bastoni: { main: 'yellow', under: 'green', trim: 'red', cloak: 'green', hair: 'brown', hat: crownedTurban, face: 'short' },
 };
 const PAGES: Record<Suit, Person> = {
   denari: { main: 'white', under: 'red', trim: 'red', cloak: 'green', hair: 'ink', hat: brim('yellow', 'red'), face: 'none' },
@@ -47,7 +47,7 @@ const RIDERS: Record<Suit, Person & { coat: Color; mane: Color }> = {
 
 const held = (suit: Suit, x: number, y: number, k: SkinColors, pips: Pips) => at(x, isLong(suit) ? y - 8 : y - 15, isLong(suit) ? 0.96 : 0.92, pips[suit](k));
 
-function head(look: Person, x: number, y: number, size: number, k: SkinColors) {
+function head(face: number, look: Person, x: number, y: number, size: number, k: SkinColors) {
   const hair = k[look.hair];
   return at(x, y, size, (
     <>
@@ -55,7 +55,7 @@ function head(look: Person, x: number, y: number, size: number, k: SkinColors) {
       <ellipse cx="0" cy="0" rx="9.6" ry="11.4" fill={k.skin} />
       {look.face === 'short' && p('M-9.6 1 C-10 9 -5 14 0 14 C5 14 10 9 9.6 1 C7 6 4 3.8 0 3.6 C-4 3.8 -7 6 -9.6 1Z', hair)}
       {look.face === 'long' && p('M-9.6 1 C-11 12 -5 19 -3 24 L0 20 L3 24 C5 19 11 12 9.6 1 C7 6 4 3.8 0 3.6 C-4 3.8 -7 6 -9.6 1Z', hair)}
-      {features(k)}
+      {features(k, face)}
       {look.face === 'moustache' && p('M0 2.6 C-4 1.6 -8 3 -10 7 C-6 7.4 -2 6.6 0 4.6 C2 6.6 6 7.4 10 7 C8 3 4 1.6 0 2.6Z', hair)}
       {look.hat(k)}
     </>
@@ -64,10 +64,14 @@ function head(look: Person, x: number, y: number, size: number, k: SkinColors) {
 
 function fante(suit: Suit, k: SkinColors, pips: Pips) {
   const look = PAGES[suit];
+  const iron = suit === 'denari' || suit === 'spade'; // these two lean on the caveja
   const [main, under, trim, breeches] = [k[look.main], k[look.under], k[look.trim], k[look.cloak]];
   return (
     <>
-      {at(17, 92, 1.62, caveja(k))}
+      {iron && line('M22 88 L22 151', 5.6)}
+      {iron && line('M22 88 L22 151', 4, k.brown)}
+      {iron && at(22, 82, 1.12, caveja(k))}
+      {suit === 'bastoni' && at(19, 134, 1.05, cockerel(k.red, k.brown, k.red, k.ink))}
       {/* Breeches, white stockings, one leg crossed before the other */}
       {p('M42 104 L64 104 L67 130 L55 131 L52 116 L49 131 L38 130Z', breeches)}
       {p('M56 129 L66 129 L64 146 L57 146Z', k.white)}
@@ -82,7 +86,8 @@ function fante(suit: Suit, k: SkinColors, pips: Pips) {
       {/* The hand on the caveja, the other with the mark */}
       {p('M43 60 C32 62 28 74 24 80 L18 86 L24 95 C34 92 42 84 46 74Z', main)}
       {p('M25 78 L32 88 L25 95 L17 87Z', k.white)}
-      {hand(18.6, 91, k)}
+      {hand(iron ? 21.6 : 18.6, 92, k)}
+      {suit === 'coppe' && at(19, 111, 1, sangiovese(k))}
       {held(suit, 85, 60, k, pips)}
       {p('M62 60 C68 62 72 68 75 72 L78 62 L90 64 C90 80 82 90 72 86 C66 83 62 76 60 72Z', main)}
       {p('M77 64 L78.6 57 L91 59 L90 66Z', k.white)}
@@ -90,18 +95,17 @@ function fante(suit: Suit, k: SkinColors, pips: Pips) {
       {/* The kerchief */}
       {p('M40 61 C44 55 60 55 64 61 C60 67 56 68 52 74 C48 68 44 67 40 61Z', under)}
       {c(52, 66, 2.4, trim)}
-      {head(look, 52, 45, 1, k)}
+      {head(faceOf(suit, 8), look, 52, 45, 1, k)}
     </>
   );
 }
 
-function cavallo(suit: Suit, k: SkinColors, pips: Pips, land: Emblem) {
+function cavallo(suit: Suit, k: SkinColors, pips: Pips) {
   const look = RIDERS[suit];
   const [main, under, trim, cloak, coat, mane] = [k[look.main], k[look.under], k[look.trim], k[look.cloak], k[look.coat], k[look.mane]];
   const hoof = (x: number) => p(`M${x} 148 L${x + 8} 148 L${x + 9.6} 154 L${x - 0.6} 154Z`, k.ink);
   return (
     <>
-      {at(19, 46, 0.86, land(k))}
       {/* The horse at a stand, seen from the side */}
       {p('M12 96 C2 100 2 124 6 140 C12 134 12 118 16 108Z', mane)}
       {p('M24 112 L36 112 L33 132 L34 150 L26 150 L25 132Z', coat)}
@@ -127,12 +131,12 @@ function cavallo(suit: Suit, k: SkinColors, pips: Pips, land: Emblem) {
       {p('M73 51 L74.6 44 L86 46.4 L85 53Z', k.white)}
       {hand(80, 43, k)}
       {p('M34 59 C38 53 50 53 54 59 C50 64 38 64 34 59Z', trim)}
-      {head(look, 44, 42, 0.94, k)}
+      {head(faceOf(suit, 9), look, 44, 42, 0.94, k)}
     </>
   );
 }
 
-function re(suit: Suit, k: SkinColors, pips: Pips) {
+function re(suit: Suit, k: SkinColors, pips: Pips, land: Emblem) {
   const look = KINGS[suit];
   const [main, under, trim, cloak] = [k[look.main], k[look.under], k[look.trim], k[look.cloak]];
   return (
@@ -153,7 +157,7 @@ function re(suit: Suit, k: SkinColors, pips: Pips) {
       {p('M42 60 C30 62 24 76 22 84 L18 92 L28 99 C36 94 42 86 45 76Z', cloak)}
       {p('M4 98 L42 98 L42 126 C42 140 32 147 23 152 C14 147 4 140 4 126Z', k.paper)}
       {p('M4 98 L42 98 L42 104 L4 104Z', trim)}
-      {at(23.4, 123, 0.92, cockerel(k.red, k.brown, k.red, k.ink))}
+      {suit === 'denari' ? at(23.4, 123, 0.92, cockerel(k.red, k.brown, k.red, k.ink)) : at(23, suit === 'coppe' ? 124 : 125, suit === 'coppe' ? 0.9 : 0.62, land(k))}
       {hand(23, 95.6, k)}
       {/* The other arm, with the mark */}
       {held(suit, 83, 58, k, pips)}
@@ -162,11 +166,14 @@ function re(suit: Suit, k: SkinColors, pips: Pips) {
       {hand(83, 54.6, k)}
       {p('M34 62 C40 54 62 54 68 62 C62 72 40 72 34 62Z', k.yellow)}
       {each([41, 51, 61], (x) => c(x, x === 51 ? 65.6 : 63.6, 2, k.red))}
-      {head(look, 51, 43, 1, k)}
+      {head(faceOf(suit, 10), look, 51, 43, 1, k)}
     </>
   );
 }
 
-/** The land behind the cavallo is the one of its suit. */
-export const drawRomagnola = (suit: Suit, rank: Rank, k: SkinColors, pips: Pips, land: Emblem): React.ReactNode =>
-  rank === 8 ? fante(suit, k, pips) : rank === 9 ? cavallo(suit, k, pips, land) : re(suit, k, pips);
+/** The land is on the shield of the re; two suits of each rank face the other way. */
+export function drawRomagnola(suit: Suit, rank: Rank, k: SkinColors, pips: Pips, land: Emblem): React.ReactNode {
+  const drawing = rank === 8 ? fante(suit, k, pips) : rank === 9 ? cavallo(suit, k, pips) : re(suit, k, pips, land);
+  const turned = rank === 9 ? suit === 'denari' || suit === 'bastoni' : suit === 'coppe' || suit === 'spade';
+  return turned ? mirrored(drawing) : drawing;
+}
