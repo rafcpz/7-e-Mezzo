@@ -394,6 +394,7 @@ test.describe("a player's phone", () => {
     const { host, marco, anna } = await threePhones(context, ['coppe-1', 'spade-5', 'coppe-2', 'spade-1', 'denari-1']);
     await dealTo(marco, 'ad Anna').click();
     await bet(anna, 1);
+    await expect(card(anna)).toBeEnabled();
     await card(anna).evaluate((b: HTMLElement) => { b.click(); b.click(); });
     await expect(mine(anna).getByRole('img')).toHaveCount(2);
     await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible();
@@ -523,4 +524,79 @@ test.describe('movement', () => {
       }
     });
   }
+});
+
+test.describe('taps too close together', () => {
+  /** Taps a button and, a moment later, whatever `then` is by that time (also a button that was not there). */
+  const twice = (page: Page, first: string, then: RegExp) =>
+    page.evaluate(async ([a, b]) => {
+      const find = (r: RegExp) => [...document.querySelectorAll('button')].find(e => r.test(e.textContent!.trim()));
+      find(new RegExp(`^${a}$`))!.click();
+      await new Promise(r => setTimeout(r, 170));
+      find(new RegExp(b))?.click();
+      await new Promise(r => setTimeout(r, 500));
+    }, [first, then.source] as const);
+
+  test('two quick taps on «Carta» draw one card, also when the answer comes in between', async ({ browser }) => {
+    const context = await newContext(browser);
+    const { marco, anna } = await threePhones(context, ['coppe-1', 'spade-5', 'coppe-2', 'spade-1', 'denari-1']);
+    await dealTo(marco, 'ad Anna').click();
+    await bet(anna, 1);
+    await expect(card(anna)).toBeEnabled();
+    // The second tap falls right after the answer: the button is there again, on a new step
+    await anna.evaluate(async () => {
+      const button = () => [...document.querySelectorAll('button')].find(e => e.textContent!.trim() === 'Carta');
+      const drawn = () => document.querySelectorAll('[aria-label="Le tue carte"] .card-row > :not(.card-gone) > .card-slot').length;
+      button()!.click();
+      while (drawn() < 2) await new Promise(r => requestAnimationFrame(r));
+      await new Promise(r => setTimeout(r, 60));
+      button()?.click();
+      await new Promise(r => setTimeout(r, 700));
+    });
+    await expect(mine(anna).getByRole('img')).toHaveCount(2);
+    await expect(card(anna)).toBeEnabled();
+  });
+
+  test('a second tap on «Sto» does not deal the next hand', async ({ browser }) => {
+    const context = await newContext(browser);
+    const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-7']);
+    await watchAs(context, link, 'Bruno');
+    await dealTo(host, 'ad Anna').click();
+    await bet(anna, 1);
+    await stay(anna).click();
+    await expect(stay(host)).toBeEnabled();
+    await twice(host, 'Sto', /^Dai le carte/);
+    await expect(status(host)).toHaveText('Vince il banco: Anna −0,20 €');
+    await expect(dealTo(host, 'a Bruno')).toBeEnabled();
+  });
+});
+
+test('the question about calling off a hand goes away with that hand', async ({ browser }) => {
+  const context = await newContext(browser);
+  const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-7', 'coppe-5']);
+  await watchAs(context, link, 'Bruno');
+  await dealTo(host, 'ad Anna').click();
+  await bet(anna, 1);
+  const dialog = host.getByRole('dialog', { name: 'Annullare questa mano?' });
+  await host.getByRole('button', { name: 'Annulla questa mano' }).click();
+  await expect(dialog).toBeVisible();
+  await card(anna).click(); // 11, over: the hand has ended
+  await expect(dialog).toBeHidden();
+  await dealTo(host, 'a Bruno').click();
+  await expect(status(host)).toHaveText('Bruno sta decidendo');
+  await expect(dialog).toBeHidden();
+});
+
+test('a bet one cent over the pot is not offered', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startWithCards(host, ['Marco', 'Anna']); // 0,40 in the pot: 0,41 − 0,40 is a hair under a cent
+  await iAm(host, 'Marco');
+  const anna = await watchAs(context, link, 'Anna');
+  await dealTo(host, 'ad Anna').click();
+  await anna.getByRole('button', { name: 'Altro' }).click();
+  await anna.getByRole('textbox', { name: 'Puntata in euro' }).fill('0,41');
+  await expect(anna.getByRole('button', { name: /^Punta( 0,41 €)?$/ })).toBeDisabled();
+  await anna.getByRole('textbox', { name: 'Puntata in euro' }).fill('0,40');
+  await expect(anna.getByRole('button', { name: 'Punta 0,40 €' })).toBeEnabled();
 });

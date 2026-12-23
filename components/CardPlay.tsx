@@ -19,6 +19,7 @@ import type { WatchPhase } from '../sync/watchState';
 import { CardActions } from './CardActions';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
+import { useSettled } from './useSettled';
 import { balanceTone } from './PlayerStrip';
 
 interface Props {
@@ -32,6 +33,7 @@ interface Props {
 
 export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, chime }) => {
   const link = useCardLink(roomId, me.id, table.step);
+  const settled = useSettled(table.step);
   const [skin] = React.useState(() => skinOf(loadSettings().cardSkin));
   const nameOf = (id: string | null) => snapshot.players.find(p => p.id === id)?.name ?? '';
 
@@ -104,7 +106,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   const missing = next ? [snapshot.dealerId, next].filter((id): id is string => !!id && table.missing.includes(id)) : [];
   const passed = !open && !next;
   const limit = snapshot.giriPerDealer;
-  const off = link.pending || link.host === false || phase !== 'live';
+  const off = !settled || link.pending || link.host === false || phase !== 'live';
 
   const news = over
     ? null

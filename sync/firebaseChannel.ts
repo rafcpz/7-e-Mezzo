@@ -186,32 +186,40 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   }
 
   /** Keeps a time at `path` for as long as this phone is connected, until the returned stop. */
-  function announce(path: (uid: string) => string) {
+  // `shared`: every page of this phone writes the same node, so the line of an older one (reloaded, or another
+  // tab) can take it away long after. It is then written again: who reads it would lock up for nothing.
+  function announce(path: (uid: string) => string, shared = false) {
     return whenSignedIn((uid) => {
       const node = ref(db(), path(uid));
       const page = typeof document === 'undefined' ? null : document;
       let present = true;
       let connected = false;
+      let refused = false; // on this line: without a room it must not be tried over and over
       // The removal on a dropped line is arranged first, the node written only afterwards
       const write = () => {
         if (!present || !connected) return;
         onDisconnect(node)
           .remove()
           .then(() => (present ? set(node, serverTimestamp()) : undefined))
-          .catch(ignore);
+          .catch(() => { refused = true; });
       };
       const onVisible = () => {
         if (page?.visibilityState === 'visible') quietly(write);
       };
+      const offNode = shared
+        ? onValue(node, (snap) => { if (!snap.exists() && !refused) quietly(write); }, ignore)
+        : ignore;
       // Fires now and at every reconnection, when the database has already dropped the node
       const offLine = onValue(ref(db(), '.info/connected'), (snap) => {
         connected = snap.val() === true;
+        refused = false;
         quietly(write);
       });
       page?.addEventListener('visibilitychange', onVisible);
       return () => {
         present = false;
         offLine();
+        offNode();
         page?.removeEventListener('visibilitychange', onVisible);
         // In this order: if the line drops in between, the arranged removal still takes place
         remove(node).catch(ignore);
@@ -513,7 +521,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         },
       );
     },
-    announceHost: (roomId) => announce(() => `hosts/${roomId}`),
+    announceHost: (roomId) => announce(() => `hosts/${roomId}`, true),
     watchHost(roomId, onHost) {
       return listen(
         () => `hosts/${roomId}`,

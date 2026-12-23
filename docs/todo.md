@@ -52,7 +52,9 @@ Dalla revisione del design, ricontrollati il 22 dicembre 2026 sulla versione in 
   stesso peso.
 - **Pagina di chi guarda:** la propria scheda non è evidenziata tra quelle del tavolo.
 - **Saldi nelle schede dei giocatori:** sono a 12 px, piccoli da leggere al tavolo.
-- **"Chiudi banco e passa il mazzo":** come link è alto 28 px.
+- **"Chiudi banco e passa il mazzo":** come link è alto 28 px (con le carte dell'app è già a 44).
+- **Carte dell'app, mani molto lunghe sul telefono al centro:** a 375 px, con nove carte, ne spuntano circa 12 px ognuna e il
+  valore è piccolo. Sul telefono di chi gioca si leggono bene. Rimedio possibile: due righe dopo la sesta carta.
 
 ## Condivisione (Firebase) da tenere d'occhio
 

@@ -37,9 +37,10 @@ interface Props {
 }
 
 /** Between two banks: the antes, and who comes and goes. */
-export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'>> = ({ game, sound, onCollect, onSeatChanges }) => (
+export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'> & { disabled?: boolean }> = ({ disabled, game, sound, onCollect, onSeatChanges }) => (
   <>
     <button
+      disabled={disabled}
       onClick={() => { haptic(10, sound); onCollect(); }}
       className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
     >
@@ -47,6 +48,7 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' |
     </button>
     {canChangeSeats(game) && (
       <button
+        disabled={disabled}
         onClick={() => { haptic(6, sound); onSeatChanges(); }}
         className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
       >
