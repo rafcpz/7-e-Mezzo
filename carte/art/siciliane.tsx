@@ -199,7 +199,7 @@ function numbers(suit: Suit, rank: Rank, k: SkinColors) {
   if (suit === 'denari' && rank === 5)
     return (<>{each([[26, 28], [74, 28], [26, 138], [74, 138]], ([x, y]) => at(x, y, 1.1, coin))}{at(50, 83, 1.35, wreath(k))}</>);
   // The swordfish leaps, clear of the blades
-  if (suit === 'spade' && rank === 4) return fourAround(suit, k, PIPS, at(1, 1, 0.8, swordfish(k), 68));
+  if (suit === 'spade' && rank === 4) return fourAround(suit, k, PIPS, at(0, 2, 1.16, swordfish(k), 84));
   if (rank === 4) return fourAround(suit, k, PIPS, LAND[suit](k));
   if (suit === 'spade' && rank === 5)
     return (
