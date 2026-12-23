@@ -256,3 +256,32 @@ test("opening the watch link in the dealer's own tab and going back keeps the ga
   expect(await savedPot()).toBe(1);
   await context.close();
 });
+
+test("the viewer's own card stands out among those at the table", async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host);
+  const viewer = await context.newPage();
+  await viewer.setViewportSize({ width: 360, height: 640 });
+  await viewer.goto(link);
+  await viewer.getByRole('button', { name: 'Anna' }).click();
+  const mine = viewer.getByTestId('my-card');
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText('Anna');
+  await expect(mine).toContainText('sei tu');
+  const card = (el: Element) => { const s = getComputedStyle(el); return { background: s.backgroundColor, shadow: s.boxShadow }; };
+  const others = await viewer.locator('.player-strip > :not([data-testid="my-card"])').evaluateAll(
+    (all) => all.map((el) => { const s = getComputedStyle(el); return s.backgroundColor + s.boxShadow; }));
+  const own = await mine.evaluate(card);
+  expect(others).toHaveLength(3);
+  expect(others).not.toContain(own.background + own.shadow);
+  // The balances on the cards are readable and whole
+  for (const b of await viewer.getByTestId('card-balance').evaluateAll((all) => all.map((el) => ({ size: parseFloat(getComputedStyle(el).fontSize), cut: el.scrollWidth > el.clientWidth })))) {
+    expect(b).toEqual({ size: 14, cut: false });
+  }
+  // It follows the choice
+  await viewer.getByRole('button', { name: 'Non sei tu?' }).click();
+  await viewer.getByRole('button', { name: 'Giocatore 1' }).click();
+  await expect(mine).toContainText('Giocatore 1');
+  await context.close();
+});
