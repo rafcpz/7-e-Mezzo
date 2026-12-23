@@ -6,7 +6,7 @@ import { nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../balances';
 import { computeStats } from '../stats';
-import { useSettings } from '../settings';
+import { CARD_SKINS, useSettings } from '../settings';
 import { haptic } from '../haptics';
 import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
@@ -24,6 +24,7 @@ import { WhoAmI } from './WhoAmI';
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
 // The app's own cards, with their drawings: only for a game that uses them
 const CardTable = lazy(() => import('./CardTable'));
+const DeckPicker = lazy(() => import('./DeckPicker'));
 import { CardsBoundary } from './CardsBoundary';
 import { isHandOpen } from '../carte/hand';
 import { cardChallengerId, whoDecides, type PickedSeat } from '../carte/turn';
@@ -115,6 +116,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // The cards need the other phones: a game that uses them starts from the consent to share
   const [showShare, setShowShare] = useState(() => !!initialGame.cards && loadHostedRoom() === null);
   const [showWho, setShowWho] = useState(false);
+  const [showDecks, setShowDecks] = useState(false);
   // The player this phone belongs to, if it is not only the table
   const [meId, setMeId] = useState(() => loadMe());
   const chooseMe = (id: string | null) => {
@@ -375,6 +377,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                     {!!sharing.viewers && <span className="block text-xs text-felt-faint">{viewersText(sharing.viewers)}</span>}
                   </button>
                 )}
+                {cards && (
+                  <button
+                    role="menuitem"
+                    className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
+                    onClick={() => { setShowDecks(true); setShowMenu(false); }}
+                  >
+                    Mazzo <span className="text-gold">{CARD_SKINS.find(s => s.id === settings.cardSkin)?.name}</span>
+                  </button>
+                )}
                 {/* The menu stays open, so the switch is seen to move */}
                 <button
                   role="menuitemcheckbox"
@@ -543,6 +554,13 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           onChoose={id => { chooseMe(id); setShowWho(false); }}
           onClose={() => setShowWho(false)}
         />
+      )}
+      {showDecks && (
+        <SharePanelBoundary title="Mazzo" message="Non riesco a caricare i mazzi. Controlla la connessione e ricarica la pagina: la partita è salvata." onClose={() => setShowDecks(false)}>
+          <Suspense fallback={null}>
+            <DeckPicker chosen={settings.cardSkin} onChoose={cardSkin => updateSettings({ cardSkin })} onClose={() => setShowDecks(false)} />
+          </Suspense>
+        </SharePanelBoundary>
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings } from './settings';
+import { CARD_SKINS, DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveCardSkin, saveSettings } from './settings';
 
 const fakeStorage = (initial?: string) => {
   const data = new Map<string, string>();
@@ -67,6 +67,14 @@ describe('settings', () => {
     for (const cardSkin of [undefined, 'boh', 7]) {
       const storage = fakeStorage(JSON.stringify({ ...DEFAULT_SETTINGS, sound: false, cardSkin }));
       expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+    }
+  });
+
+  it('remembers each deck, and saving the deck leaves the rest as it is', () => {
+    for (const { id } of CARD_SKINS) {
+      const storage = fakeStorage(JSON.stringify({ ...DEFAULT_SETTINGS, sound: false, light: 'diffusa' }));
+      saveCardSkin(id, storage);
+      expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, sound: false, light: 'diffusa', cardSkin: id });
     }
   });
 

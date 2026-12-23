@@ -9,8 +9,16 @@ export type TableLight = 'alogena' | 'diffusa';
 /** «Con il nostro mazzo» or «Con le carte dell'app». */
 export type DeckChoice = 'nostro' | 'app';
 
-// The skins this version knows (carte/skin.ts, not imported: it is not in the main bundle)
-const CARD_SKINS = ['gioco'];
+/** The decks this version draws, the first is the default. Only names here: the drawings (carte/skin.ts)
+    are not in the main bundle. `gioco`, the Neapolitan one, is the id phones have saved since before the others. */
+export const CARD_SKINS = [
+  { id: 'gioco', name: 'Napoletane' },
+  { id: 'romagnole', name: 'Romagnole' },
+  { id: 'piacentine', name: 'Piacentine' },
+  { id: 'siciliane', name: 'Siciliane' },
+  { id: 'trevisane', name: 'Trevisane' },
+] as const;
+export type CardSkinId = (typeof CARD_SKINS)[number]['id'];
 
 export interface Settings {
   sound: boolean;
@@ -21,7 +29,7 @@ export interface Settings {
   lastGame: { ante: number; rules: GameRules; deck: DeckChoice } | null; // the setup proposes these next time
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: CARD_SKINS[0], lastGame: null };
+export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: CARD_SKINS[0].id, lastGame: null };
 
 // Some browsers (private mode, blocked storage) throw just for touching localStorage.
 const defaultStorage = (): Storage | undefined => {
@@ -60,7 +68,7 @@ export const loadSettings = (storage: Pick<Storage, 'getItem'> | undefined = def
       // Settings saved before the notice existed simply have not dismissed it
       const light = (data as { light?: unknown }).light === 'diffusa' ? 'diffusa' : 'alogena';
       const skin = (data as { cardSkin?: unknown }).cardSkin;
-      const cardSkin = typeof skin === 'string' && CARD_SKINS.includes(skin) ? skin : CARD_SKINS[0];
+      const cardSkin = (CARD_SKINS.find(s => s.id === skin) ?? CARD_SKINS[0]).id;
       return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, light, cardSkin, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
     }
   } catch {
@@ -77,6 +85,10 @@ export const saveSettings = (s: Settings, storage: Pick<Storage, 'setItem'> | un
     // ignore
   }
 };
+
+/** The deck alone, over what is saved now: the page of who watches must not undo another tab's settings. */
+export const saveCardSkin = (cardSkin: string, storage: Pick<Storage, 'getItem' | 'setItem'> | undefined = defaultStorage()): void =>
+  saveSettings({ ...loadSettings(storage), cardSkin }, storage);
 
 export function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
