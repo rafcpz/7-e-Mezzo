@@ -20,13 +20,19 @@ export const seatedPlayers = (players: Player[]): Player[] => players.filter((p)
 // Seats change only between banks, once the game has started
 export const canChangeSeats = (state: GameState): boolean => !state.roundActive && state.logs.length > 0;
 
+/** Who sits down when a game starts: a name, or one of the app's players. */
+export type Seat = string | { name: string; bot?: boolean };
+
 export const createGameState = (
-  names: string[],
+  seats: Seat[],
   ante: number,
   rules: GameRules = DEFAULT_RULES,
   newId: () => string = () => crypto.randomUUID(),
 ): GameState => {
-  const players = names.map((name, i) => ({ id: newId(), name, isDealer: i === 0, roundsPlayed: 0 }));
+  const players = seats.map((seat, i): Player => {
+    const { name, bot } = typeof seat === 'string' ? { name: seat, bot: false } : seat;
+    return { id: newId(), name, isDealer: i === 0, roundsPlayed: 0, ...(bot ? { bot } : {}) };
+  });
   return {
     players,
     pot: 0,

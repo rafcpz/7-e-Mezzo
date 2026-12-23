@@ -1,4 +1,5 @@
 import type { CardsState } from './carte/hand';
+import type { BotStyle } from './carte/bots';
 
 export interface Player {
   id: string;
@@ -6,6 +7,7 @@ export interface Player {
   isDealer: boolean;
   roundsPlayed: number;
   away?: boolean; // left the table; still counted in balances and statistics
+  bot?: boolean; // moved by the app (with the app's own cards only); everybody may know
 }
 
 export interface Movement {
@@ -58,4 +60,5 @@ export interface SavedGame {
   state: GameState;
   history: HistoryEntry[];
   cards?: CardsState; // the app's own deck and hand; absent when playing with a real deck
+  bots?: Record<string, BotStyle>; // the secret characters of the app's players; never copied anywhere else
 }

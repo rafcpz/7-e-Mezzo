@@ -1,3 +1,4 @@
+import { createGameState } from '../gameState';
 import { describe, it, expect, vi } from 'vitest';
 import {
   buildSnapshot,
@@ -293,5 +294,12 @@ describe('the table of a game with the app\'s cards', () => {
     for (const bad of [undefined, null, {}, { ...snap.table, left: 'x' }]) {
       expect(parseSnapshot(JSON.stringify({ ...snap, table: bad }))).toEqual({ ok: false, reason: 'invalid' });
     }
+  });
+
+  it("says who the app moves, and leaves the others as they were", () => {
+    const state = createGameState(['Anna', { name: 'Gino', bot: true }], 0.2);
+    const parsed = parseSnapshot(serializeSnapshot(buildSnapshot(state, '', 1, 1)));
+    expect(parsed.ok && parsed.snapshot.players.map((p) => p.bot)).toEqual([undefined, true]);
+    expect(parsed.ok && 'bot' in parsed.snapshot.players[0]).toBe(false);
   });
 });
