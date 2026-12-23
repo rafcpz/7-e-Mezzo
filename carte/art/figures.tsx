@@ -1,14 +1,14 @@
 import React from 'react';
 import type { Rank, Suit } from '../deck';
 import type { SkinColors } from '../skin';
-import { isLong, PIPS } from './pips';
+import { isLong, PIPS, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
 
-type Color = keyof SkinColors;
-type Hat = (k: SkinColors) => React.ReactNode;
+export type Color = keyof SkinColors;
+export type Hat = (k: SkinColors) => React.ReactNode;
 
 /** What tells the same figure of two suits apart. */
-interface Look {
+export interface Look {
   main: Color; // robe, tunic
   under: Color; // what shows beneath it
   trim: Color;
@@ -20,7 +20,7 @@ interface Look {
 
 // ---- Headgear, around a face centred on 0,0 and about 20 wide; the brim runs at y = -8 ----
 
-const crown: Hat = (k) => (
+export const crown: Hat = (k) => (
   <>
     {p('M-13 -8 L-16.4 -27 L-7.6 -19 L0 -31.6 L7.6 -19 L16.4 -27 L13 -8 C5 -11.8 -5 -11.8 -13 -8Z', k.yellow)}
     {c(-16.4, -27.4, 2.4, k.red)}
@@ -31,7 +31,7 @@ const crown: Hat = (k) => (
     {c(7.6, -13.6, 1.7, k.red)}
   </>
 );
-const closedCrown: Hat = (k) => (
+export const closedCrown: Hat = (k) => (
   <>
     {p('M-13 -11 C-20 -26 -6 -30 0 -23 C6 -30 20 -26 13 -11Z', k.red)}
     {line('M-13.6 -13 C-15 -24 -4 -27 0 -25 C4 -27 15 -24 13.6 -13 M0 -25 L0 -13', 2.6, k.yellow)}
@@ -40,7 +40,7 @@ const closedCrown: Hat = (k) => (
     {p('M-13 -7 L-14.6 -15.6 L-9 -13 L-4.6 -17 L0 -13.6 L4.6 -17 L9 -13 L14.6 -15.6 L13 -7 C5 -10.8 -5 -10.8 -13 -7Z', k.yellow)}
   </>
 );
-const crownedHelm: Hat = (k) => (
+export const crownedHelm: Hat = (k) => (
   <>
     {p('M2 -25 C8 -36 20 -36 23 -26 C24 -19 21 -14 18 -11 C19 -19 13 -23 4 -21Z', k.red)}
     {p('M-13.4 2 C-16 -20 -8 -27 0 -28 C8 -27 16 -20 13.4 2 L10 -1 C10 -7 6 -9 0 -9 C-6 -9 -10 -7 -10 -1Z', k.blue)}
@@ -49,7 +49,7 @@ const crownedHelm: Hat = (k) => (
     {c(0, -14.6, 2.2, k.red)}
   </>
 );
-const crownedTurban: Hat = (k) => (
+export const crownedTurban: Hat = (k) => (
   <>
     {p('M-9 -20 L-10 -32 L-4 -26 L0 -35 L4 -26 L10 -32 L9 -20Z', k.yellow)}
     {p('M-14.4 -6.6 C-22 -16 -13 -26 0 -24.6 C13 -26 22 -16 14.4 -6.6 C6 -11.6 -6 -11.6 -14.4 -6.6Z', k.white)}
@@ -57,7 +57,7 @@ const crownedTurban: Hat = (k) => (
     {c(0, -14, 3, k.red)}
   </>
 );
-const featheredCap: Hat = (k) => (
+export const featheredCap: Hat = (k) => (
   <>
     {p('M10 -15 C18 -19 27 -31 24 -37 C14 -37 6 -29 5 -17Z', k.white)}
     {line('M8 -17 C14 -23 19 -29 22 -35', 0.7)}
@@ -65,7 +65,7 @@ const featheredCap: Hat = (k) => (
     {p('M-17 -7 C-8 -12.6 8 -12.6 17 -7 L16 -3.6 C7 -8 -7 -8 -16 -3.6Z', k.yellow)}
   </>
 );
-const beret: Hat = (k) => (
+export const beret: Hat = (k) => (
   <>
     {p('M-16 -8 C-19 -20 -2 -27 11 -22 C22 -18 26 -4 21 11 C19 13 16 12 15.6 9 C17 2 16 -4 13 -8 C5 -12 -7 -12 -16 -8Z', k.blue)}
     {line('M-9 -19 C0 -23 11 -20 16 -11', 0.8)}
@@ -74,7 +74,7 @@ const beret: Hat = (k) => (
     {c(-9, -8.6, 2, k.yellow)}
   </>
 );
-const morion: Hat = (k) => (
+export const morion: Hat = (k) => (
   <>
     {p('M-9 -23 C-13 -33 -2 -38 5 -35 C14 -34 20 -26 20 -16 C16 -22 10 -25 3 -25Z', k.white)}
     {p('M-13 -8 C-13 -20 -7 -27 0 -27 C7 -27 13 -20 13 -8 C5 -12 -5 -12 -13 -8Z', k.blue)}
@@ -82,14 +82,14 @@ const morion: Hat = (k) => (
     {p('M-19 -11 C-12 -5 -7 -10.6 0 -10.6 C7 -10.6 12 -5 19 -11 C16 -2.4 8 -6 0 -6 C-8 -6 -16 -2.4 -19 -11Z', k.yellow)}
   </>
 );
-const hood: Hat = (k) => (
+export const hood: Hat = (k) => (
   <>
     {p('M-13.6 12 C-18 -14 -9 -20 -2 -21 C3 -29 14 -31 20 -25 C14 -24 13 -17 13.4 -8 L13.6 12 L9.4 8 C11 -4 7 -8.6 0 -8.6 C-7 -8.6 -11 -4 -9.4 8Z', k.green)}
     {c(20.4, -25, 2.6, k.yellow)}
     {p('M-12 -9 C-5 -13 5 -13 12 -9 L12 -5.6 C5 -9.4 -5 -9.4 -12 -5.6Z', k.yellow)}
   </>
 );
-const plumedHat: Hat = (k) => (
+export const plumedHat: Hat = (k) => (
   <>
     {p('M4 -20 C13 -31 27 -29 28 -20 C24 -23 21 -21 21 -17 C17 -19 12 -17 8 -14Z', k.yellow)}
     {p('M-10 -8 C-12 -19 -6 -24 0 -24 C6 -24 12 -19 10 -8Z', k.red)}
@@ -97,7 +97,7 @@ const plumedHat: Hat = (k) => (
     {p('M-10.6 -14 C-4 -17 4 -17 10.6 -14 L10.4 -10.6 C4 -13 -4 -13 -10.4 -10.6Z', k.white)}
   </>
 );
-const turban: Hat = (k) => (
+export const turban: Hat = (k) => (
   <>
     {p('M-3 -22 C-6 -32 3 -36 7 -32 C2 -32 1 -27 4 -22Z', k.white)}
     {p('M-14 -6 C-22 -15 -12 -25 0 -23.6 C12 -25 22 -15 14 -6 C6 -11.4 -6 -11.4 -14 -6Z', k.yellow)}
@@ -105,6 +105,15 @@ const turban: Hat = (k) => (
     {c(1, -19, 2.8, k.red)}
   </>
 );
+
+/** What one deck changes in the full-length figures. */
+export interface FigureStyle {
+  pips: Pips;
+  kings: Record<Suit, Look>;
+  pages: Record<Suit, Look>;
+  riders: Record<Suit, Look & { coat: Color; mane: Color }>;
+  ermine: boolean; // on the kings' shoulders and hem
+}
 
 const KINGS: Record<Suit, Look> = {
   denari: { main: 'red', under: 'blue', trim: 'yellow', cloak: 'red', hair: 'brown', hat: crown },
@@ -125,10 +134,12 @@ const RIDERS: Record<Suit, Look & { coat: Color; mane: Color }> = {
   bastoni: { main: 'yellow', under: 'green', trim: 'red', cloak: 'red', hair: 'brown', hat: featheredCap, coat: 'brown', mane: 'ink', flip: true },
 };
 
+const NAPOLETANE: FigureStyle = { pips: PIPS, kings: KINGS, pages: PAGES, riders: RIDERS, ermine: true };
+
 // ---- Parts shared by the figures ----
 
 /** Eyes, brows, nose, cheeks and mouth on a face centred on 0,0. */
-const features = (k: SkinColors) => (
+export const features = (k: SkinColors) => (
   <>
     <g stroke="none">
       {c(-6.2, 2.6, 1.7, k.red)}
@@ -140,26 +151,26 @@ const features = (k: SkinColors) => (
     {line('M-2 5 Q0 6.2 2 5', 1.4, k.red)}
   </>
 );
-const hand = (x: number, y: number, k: SkinColors) => (
+export const hand = (x: number, y: number, k: SkinColors) => (
   <>
     <ellipse cx={x} cy={y} rx="4.4" ry="4" fill={k.skin} />
     {line(`M${x - 1.2} ${y - 1.6} L${x + 2.6} ${y - 1.4} M${x - 1.2} ${y + 0.6} L${x + 2.8} ${y + 0.8}`, 0.6)}
   </>
 );
 /** The suit mark in the raised hand. */
-const held = (suit: Suit, x: number, y: number, size: number, k: SkinColors) =>
-  isLong(suit) ? at(x, y, 1.12 * size, PIPS[suit](k)) : at(x, y - 6, 0.88 * size, PIPS[suit](k));
+const held = (suit: Suit, x: number, y: number, size: number, k: SkinColors, pips: Pips) =>
+  isLong(suit) ? at(x, y, 1.12 * size, pips[suit](k)) : at(x, y - 6, 0.88 * size, pips[suit](k));
 
 /** The pattern down the front of the robes, one per suit. */
-const motif = (suit: Suit, x: number, y: number, color: string) => {
+export const motif = (suit: Suit, x: number, y: number, color: string) => {
   if (suit === 'denari') return p(`M${x} ${y - 4.5} L${x + 4} ${y} L${x} ${y + 4.5} L${x - 4} ${y}Z`, color);
   if (suit === 'coppe') return c(x, y, 3, color);
   if (suit === 'spade') return p(`M${x - 4.6} ${y - 3} L${x} ${y + 1} L${x + 4.6} ${y - 3} L${x + 4.6} ${y + 0.6} L${x} ${y + 4.6} L${x - 4.6} ${y + 0.6}Z`, color);
   return p(`M${x} ${y - 5} C${x + 4.6} ${y - 1} ${x + 3} ${y + 3} ${x} ${y + 5} C${x - 3} ${y + 3} ${x - 4.6} ${y - 1} ${x} ${y - 5}Z`, color);
 };
 
-function king(suit: Suit, k: SkinColors) {
-  const look = KINGS[suit];
+function king(suit: Suit, k: SkinColors, { pips, kings, ermine }: FigureStyle) {
+  const look = kings[suit];
   const [main, under, trim] = [k[look.main], k[look.under], k[look.trim]];
   const hair = k[look.hair];
   return (
@@ -170,24 +181,24 @@ function king(suit: Suit, k: SkinColors) {
       {p('M39 60 L61 60 L73 154 L27 154Z', under)}
       {p('M44 60 L56 60 L60.4 154 L39.6 154Z', trim)}
       {each([112, 126, 140], (y) => motif(suit, 50, y, k[look.main]))}
-      {p('M9.6 146 C24 149 76 149 90.4 146 L91 154.6 L9 154.6Z', k.white)}
-      <g stroke="none">{each(range(9), (i) => p(`M${14 + i * 9} 148.4 L${15.5 + i * 9} 152.8 L${12.5 + i * 9} 152.8Z`, k.ink))}</g>
+      {p('M9.6 146 C24 149 76 149 90.4 146 L91 154.6 L9 154.6Z', ermine ? k.white : trim)}
+      {ermine && <g stroke="none">{each(range(9), (i) => p(`M${14 + i * 9} 148.4 L${15.5 + i * 9} 152.8 L${12.5 + i * 9} 152.8Z`, k.ink))}</g>}
       {p('M35 96 L65 96 L66 103 L34 103Z', k[look.under === 'green' ? 'red' : 'green'])}
       {c(50, 99.6, 3.8, k.yellow)}
       {/* The hand on the belt, out of a wide sleeve */}
       {p('M62 62 C79 65 86 84 78 98 C72 106 63 102 58 97 L58 88 C64 89 67 86 66 80 C65 74 62 72 60 70Z', main)}
       {p('M58.6 87 L64 88.4 L63 98.6 L58 97.4Z', k.white)}
       {hand(54.8, 92.4, k)}
-      {held(suit, 20, 50, 1, k)}
+      {held(suit, 20, 50, 1, k, pips)}
       {/* The raised arm */}
       {p('M38 62 C31 66 29 71 27 74 L20 67 L13 75 C16 90 29 93 36 85 C40 80 41 75 42 71Z', main)}
       {p('M24 65 L16.8 74.6 L13 71 L20 61.6Z', k.white)}
       {hand(17.4, 64.6, k)}
       {/* Ermine */}
-      {p('M31 64 C38 54 62 54 69 64 C64 76 36 76 31 64Z', k.white)}
-      <g stroke="none">
+      {p('M31 64 C38 54 62 54 69 64 C64 76 36 76 31 64Z', ermine ? k.white : k[look.cloak])}
+      {ermine && <g stroke="none">
         {each([[38, 65], [44.5, 69], [55.5, 69], [62, 65]], ([x, y]) => p(`M${x} ${y - 2.4} L${x + 1.4} ${y + 2.2} L${x - 1.4} ${y + 2.2}Z`, k.ink))}
-      </g>
+      </g>}
       {/* Head, hair, beard */}
       {p('M38 38 C32 47 33 58 38.6 62 L61.4 62 C67 58 68 47 62 38Z', hair)}
       <ellipse cx="50" cy="44" rx="10.6" ry="12" fill={k.skin} />
@@ -201,8 +212,8 @@ function king(suit: Suit, k: SkinColors) {
   );
 }
 
-function page(suit: Suit, k: SkinColors) {
-  const look = PAGES[suit];
+function page(suit: Suit, k: SkinColors, { pips, pages }: FigureStyle) {
+  const look = pages[suit];
   const [main, under, trim] = [k[look.main], k[look.under], k[look.trim]];
   return (
     <>
@@ -227,7 +238,7 @@ function page(suit: Suit, k: SkinColors) {
       {line('M66 64 Q71 70 69 80', 1.6, under)}
       {p('M56.4 89 L61 96.6 L63.6 95 L58.6 87.6Z', k.white)}
       {hand(56.6, 94, k)}
-      {held(suit, 20, 54, 1, k)}
+      {held(suit, 20, 54, 1, k, pips)}
       {p('M40 60 C30 62 28 71 27 76 L20.4 69.6 L14.4 77 C17 90 29 93 36 86 C41 81 41 76 42 71Z', main)}
       {line('M35 66 Q30 72 31 82', 1.6, under)}
       {p('M24.6 67 L17.6 76.4 L14 73 L21 63.6Z', k.white)}
@@ -242,8 +253,8 @@ function page(suit: Suit, k: SkinColors) {
   );
 }
 
-function rider(suit: Suit, k: SkinColors) {
-  const look = RIDERS[suit];
+function rider(suit: Suit, k: SkinColors, { pips, riders }: FigureStyle) {
+  const look = riders[suit];
   const [main, under, trim] = [k[look.main], k[look.under], k[look.trim]];
   const coat = k[look.coat];
   const mane = k[look.mane];
@@ -285,7 +296,7 @@ function rider(suit: Suit, k: SkinColors) {
       {p('M52 92 L68 92 C67 104 60 110 58 121 L49 121 C50 108 51 100 52 92Z', under)}
       {p('M48.4 118 L59 118 L57.6 131 L36 132 C37 127 46 126 48.4 124Z', look.coat === 'brown' ? k.red : k.brown)}
       {line('M46 131.8 L56 131.8', 2, k.yellow)}
-      {held(suit, 22, isLong(suit) ? 34 : 37, isLong(suit) ? 0.86 : 0.9, k)}
+      {held(suit, 22, isLong(suit) ? 34 : 37, isLong(suit) ? 0.86 : 0.9, k, pips)}
       {p('M52 53 C43 54 40 58 36 60 L28 48 L20.4 54 C24 69 34 74 43 70 L54 66Z', main)}
       {p('M30 47 L22.4 53.6 L19.4 50 L27 43Z', k.white)}
       {hand(22.4, 46, k)}
@@ -298,9 +309,13 @@ function rider(suit: Suit, k: SkinColors) {
   );
 }
 
-/** Fante (8), cavallo (9) and re (10). */
-export function drawFigure(suit: Suit, rank: Rank, k: SkinColors): React.ReactNode {
+/** Fante (8), cavallo (9) and re (10), full length. */
+export function drawFigure(suit: Suit, rank: Rank, k: SkinColors, style: FigureStyle = NAPOLETANE): React.ReactNode {
   const [drawing, look] =
-    rank === 8 ? [page(suit, k), PAGES[suit]] : rank === 9 ? [rider(suit, k), RIDERS[suit]] : [king(suit, k), KINGS[suit]];
+    rank === 8
+      ? [page(suit, k, style), style.pages[suit]]
+      : rank === 9
+        ? [rider(suit, k, style), style.riders[suit]]
+        : [king(suit, k, style), style.kings[suit]];
   return look.flip ? mirrored(drawing) : drawing;
 }

@@ -283,6 +283,38 @@ test('a reload in the middle of a hand finds the same cards; without sharing the
   await expect(panel(host, 'Anna')).toContainText('0,40 €');
 });
 
+test('each phone chooses its deck, in the middle of a hand too, and keeps it', async ({ browser }) => {
+  // Two contexts could not share the local channel, so the two pages share the saved choice: each one
+  // keeps on screen the deck it was showing until it is reloaded
+  const context = await newContext(browser);
+  const { host, anna } = await marcoDeals(context, ['coppe-5', 'spade-6']);
+  await dealTo(host, 'ad Anna').click();
+  const mine = anna.getByRole('group', { name: 'Le tue carte' }).getByRole('img', { name: 'Cinque di coppe' });
+  await expect(mine).toBeVisible();
+  const [neapolitan, neapolitanCover] = [await mine.innerHTML(), await cover(host).innerHTML()];
+
+  await anna.getByRole('button', { name: 'Mazzo', exact: true }).click();
+  const picker = anna.getByRole('dialog', { name: 'Mazzo' });
+  await expect(picker.getByRole('button', { name: 'Napoletane' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Siciliane' }).click();
+  await expect(picker).toBeHidden();
+  await expect.poll(() => mine.innerHTML()).not.toBe(neapolitan);
+  expect(await cover(host).innerHTML()).toBe(neapolitanCover); // the other phone is as it was
+  const sicilian = await mine.innerHTML();
+  await anna.reload();
+  await expect(mine).toBeVisible();
+  expect(await mine.innerHTML()).toBe(sicilian);
+
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await host.getByRole('menuitem', { name: /^Mazzo/ }).click();
+  await host.getByRole('dialog', { name: 'Mazzo' }).getByRole('button', { name: 'Trevisane' }).click();
+  await expect.poll(() => cover(host).innerHTML()).not.toBe(neapolitanCover);
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await expect(host.getByRole('menuitem', { name: 'Mazzo Trevisane' })).toBeVisible();
+  expect(await mine.innerHTML()).toBe(sicilian);
+  expect(await host.evaluate(() => JSON.parse(localStorage.getItem('7-e-mezzo:impostazioni')!).cardSkin)).toBe('trevisane');
+});
+
 test('with a real deck nothing of the cards is there', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
@@ -293,7 +325,7 @@ test('with a real deck nothing of the cards is there', async ({ browser }) => {
   await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
   await expect(host.getByRole('button', { name: /Vince il banco/ })).toBeVisible();
   await expect(host.getByRole('dialog')).toHaveCount(0);
-  expect(asked.some(p => /CardTable|PlayingCard|carte\/art|cardDesk/.test(p))).toBe(false);
+  expect(asked.some(p => /CardTable|DeckPicker|PlayingCard|carte\/art|cardDesk/.test(p))).toBe(false);
   expect(await host.evaluate(() => 'cards' in JSON.parse(localStorage.getItem('7-e-mezzo:partita')!))).toBe(false);
   expect(asked).toContain(APP);
 });
@@ -525,7 +557,7 @@ test('the page of who watches a game with a real deck asks for no cards', async 
   const phone = await watchAs(context, link, 'Giocatore 2');
   await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
   await expect(phone.getByRole('heading', { name: 'Tocca a te' })).toBeVisible();
-  expect(asked.some(p => /CardPlay|PlayingCard|carte\/art/.test(p))).toBe(false);
+  expect(asked.some(p => /CardPlay|DeckPicker|PlayingCard|carte\/art/.test(p))).toBe(false);
 });
 
 test.describe('movement', () => {
