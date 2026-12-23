@@ -62,18 +62,6 @@ const PIPS: Pips = {
     </>
   ),
 };
-// In the hands of the figures the trunk is a dark club
-const HELD: Pips = {
-  ...PIPS,
-  bastoni: (k) => (
-    <>
-      {p('M-3 31 C-4 18 -8 0 -7.6 -18 C-7.6 -33 7.6 -33 7.6 -18 C8 0 4 18 3 31Z', k.brown)}
-      {p('M-7.6 -18 C-7.6 -33 7.6 -33 7.6 -18 L4 -21 L0 -17 L-4 -21Z', k.red)}
-      {line('M-3 -12 Q-3 4 -1 20 M3 -12 Q3 4 1.4 18', 0.8, k.yellow)}
-    </>
-  ),
-};
-
 const axe: Hat = (k) => (
   <>
     {line('M84 30 L74 92', 4)}
@@ -211,7 +199,7 @@ function ace(suit: Suit, k: SkinColors) {
 }
 
 const LAND = { denari: palazzo, coppe: humpedBridge, spade: belfry, bastoni: poplar };
-const DRESS = { pips: HELD, flowered: false };
+const DRESS = { pips: PIPS, flowered: false };
 
 function figure(suit: Suit, rank: Rank, k: SkinColors) {
   if (rank === 9) return twoHeads(mounted(suit, RIDERS[suit], k, DRESS), RIDERS[suit].flip);
