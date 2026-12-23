@@ -1,14 +1,17 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { CARD_SKINS } from '../settings';
 import { cardName, FULL_DECK, type Card } from './deck';
 import { PlayingCard } from './PlayingCard';
 import { SKINS, skinOf, type CardSkin } from './skin';
 
-const draw = (card: Card | null, skin: CardSkin = skinOf('gioco'), label?: string) =>
+const drawWith = (card: Card | null, skin: CardSkin = skinOf('gioco'), label?: string) =>
   renderToStaticMarkup(createElement(PlayingCard, { card, skin, label }));
 
-describe('the drawn deck', () => {
+describe.each(Object.values(SKINS))('the drawn deck: $name', (skin) => {
+  const draw = (card: Card | null, s: CardSkin = skin, label?: string) => drawWith(card, s, label);
+
   it('draws the 40 cards, all different, each with its name', () => {
     const all = FULL_DECK.map((c) => draw(c));
     expect(new Set(all.map((s) => s.replace(/aria-label="[^"]*"/, ''))).size).toBe(40);
@@ -42,10 +45,21 @@ describe('the drawn deck', () => {
 });
 
 describe('skins', () => {
-  it('falls back to «Da gioco»', () => {
+  const draw = drawWith;
+
+  it('has a drawing for every deck of the menu, and no two alike', () => {
+    expect(Object.keys(SKINS)).toEqual(CARD_SKINS.map((s) => s.id));
+    // In the same colours, so that a repainted deck does not pass for a new one
+    const inSameColors = Object.values(SKINS).map((s) => ({ ...s, colors: SKINS.gioco.colors, line: 1 }));
+    for (const card of [...FULL_DECK, null]) {
+      expect(new Set(inSameColors.map((s) => draw(card, s))).size, card ?? 'back').toBe(CARD_SKINS.length);
+    }
+  });
+
+  it('falls back to the Neapolitan deck', () => {
     expect(skinOf('boh')).toBe(SKINS.gioco);
     expect(skinOf('toString')).toBe(SKINS.gioco);
-    expect(SKINS.gioco).toMatchObject({ id: 'gioco', name: 'Da gioco', corners: true });
+    expect(SKINS.gioco).toMatchObject({ id: 'gioco', name: 'Napoletane', corners: true });
   });
 
   it('can replace a drawing or the back, and leaves the others as they are', () => {

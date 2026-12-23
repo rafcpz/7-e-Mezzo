@@ -4,9 +4,10 @@ import type { SkinColors } from '../skin';
 import { at, c, each, line, mirrored, p, range } from './shapes';
 
 type Draw = (k: SkinColors) => React.ReactNode;
+export type Pips = Record<Suit, Draw>;
 
 /** The four suit marks, centred on 0,0. Coins and cups are about 34 across, swords and clubs 62 tall. */
-export const PIPS: Record<Suit, Draw> = {
+export const PIPS: Pips = {
   denari: (k) => (
     <>
       {c(0, 0, 17, k.yellow)}
@@ -181,10 +182,31 @@ function ace(suit: Suit, k: SkinColors) {
   );
 }
 
+/** The suit mark as many times as the card says, from two to seven. */
+export function spread(suit: Suit, rank: Rank, k: SkinColors, pips: Pips): React.ReactNode {
+  const size = (isLong(suit) ? LONG_SIZE : suit === 'coppe' ? CUP_SIZE : COIN_SIZE)[rank];
+  return each((isLong(suit) ? TALL : ROUND)[rank], ([x, y]) => at(x, y, size, pips[suit](k)));
+}
+
+/** The sprig round the middle sword of the northern fives. */
+export const sprig = (k: SkinColors, flower: string) => {
+  const half = (
+    <>
+      {line('M50 100 C44 90 38 86 36 74', 1.8, k.green)}
+      {p('M37 76 C30 74 28 66 32 62 C38 64 40 70 37 76Z', flower)}
+      {p('M44 91 C36 94 30 90 28 85 C35 82 41 85 44 91Z', k.green)}
+    </>
+  );
+  return (
+    <>
+      {half}
+      {mirrored(half)}
+    </>
+  );
+};
 /** Ace to seven. */
 export function drawPips(suit: Suit, rank: Rank, k: SkinColors): React.ReactNode {
   if (rank === 1) return ace(suit, k);
   if (rank === 3 && suit === 'bastoni') return mask(k);
-  const size = (isLong(suit) ? LONG_SIZE : suit === 'coppe' ? CUP_SIZE : COIN_SIZE)[rank];
-  return each((isLong(suit) ? TALL : ROUND)[rank], ([x, y]) => at(x, y, size, PIPS[suit](k)));
+  return spread(suit, rank, k, PIPS);
 }
