@@ -226,7 +226,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
   }, [showMenu]);
 
-  // Hide the undo message after a few seconds
+  // Hide the message after a few seconds
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 4000);
@@ -432,7 +432,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           challengerId={selectedChallengerId}
           bet={betAmount}
           error={errorMsg}
-          undone={toast}
+          message={toast}
           proposal={proposed && proposed.bet}
           mode={proposed?.mode}
           mine={mine}
