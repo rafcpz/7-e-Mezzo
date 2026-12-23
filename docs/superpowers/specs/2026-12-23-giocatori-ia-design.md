@@ -1,6 +1,6 @@
 # Giocatori guidati dall'app
 
-Stato: **in attesa di approvazione** (23 dicembre 2026). «Deciso dall'utente» segna ciò che ha detto lui; il resto è proposta.
+Stato: approvato dall'utente (23 dicembre 2026), compresi le carte date da solo dal banco dell'app e l'apertura senza rete.
 
 ## Perché
 
@@ -64,7 +64,7 @@ dall'utente). Il nome non ha nessun legame con il carattere.
 
 - Se il banco è una persona, le carte partono solo con il suo tocco, come oggi.
 - **Se il banco è dell'app, le dà da solo circa 4 secondi dopo l'esito.** Il tasto «Dai tu le carte» le anticipa. *Cambia una
-  decisione precedente («le carte non partono mai da sole»): da confermare.*
+  decisione precedente, «le carte non partono mai da sole» (confermato dall'utente).*
 - «Carta» e «Sto»: 1–2 secondi, un po' a caso. Puntata: 1,5–3 secondi. La pausa non dipende dalla carta, per non tradirla.
 - Con la pagina in secondo piano i giocatori dell'app aspettano; al ritorno ripartono.
 - Dopo «Annulla» il banco dell'app aspetta un tocco, così si può annullare più volte.
@@ -89,7 +89,7 @@ dall'utente). Il nome non ha nessun legame con il carattere.
 
 ## Senza internet
 
-*Riguarda tutta l'app: da confermare.*
+*Riguarda tutta l'app (confermato dall'utente).*
 
 - Dopo una prima visita con la rete, l'app si apre anche senza, con il mazzo vero e con le carte dell'app.
 - Con la rete si carica sempre la versione pubblicata: la copia sul telefono serve solo se la rete manca o non risponde entro

@@ -114,6 +114,9 @@ serve, il consiglio è 1A + 2B + 3A (niente carta né piano a pagamento).
       aggiunge un servizio di Google al sito, può bloccare amici in regola e non ferma chi usa il sito vero con il
       link;
     - gli account anonimi si possono lasciar stare: il limite è 100 milioni.
+- **Chi ha il telefono al centro può sbirciare:** con gli strumenti per sviluppatori del browser si leggono dal salvataggio
+  le carte del mazzo, le carte coperte e i caratteri segreti dei giocatori dell'app. Sugli altri telefoni non arrivano. Per
+  impedirlo servirebbe un server che fa da mazziere; nasconderli meglio nel salvataggio renderebbe solo più scomodo guardare.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
   chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano. Condividono anche il
   posto: possono essere lo stesso giocatore, e per il database sono un telefono solo. Con le carte dell'app ricevono la
