@@ -242,6 +242,9 @@ Prese mentre si costruiva, dove questo documento, il piano o il codice non dicev
   prende il posto delle carte rimaste.
 - **Doppio tocco:** su tutti e due i telefoni i tasti riposano un terzo di secondo ogni volta che il tavolo cambia, così il
   secondo tocco non pesca un'altra carta e non dà la mano dopo.
+- **Chi dà le carte quando il banco è di un altro telefono collegato** (deciso dall'utente dopo la prima prova dal vivo): sul
+  telefono al centro si legge «Aspettiamo che Anna dia le carte», con sotto un tasto piccolo, «Dai tu le carte». Il tasto
+  grande resta se il banco è di chi tiene quel telefono, o se il telefono del banco non è collegato.
 - **Mano annullata:** le carte nuove vanno alla stessa persona, anche se era stata scelta fuori turno.
 - **Bastoni marroni** con foglie, non verdi come nella bozza: con i nodi, verdi sembravano cactus.
 - **Giri finiti** sul telefono di chi ha il banco: lo dice soltanto. Il banco si chiude dal telefono al centro.
