@@ -1,6 +1,6 @@
 // «Io sono»: the phone that runs the table belongs to one of the players too.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { APP, closeSharePanel, newContext, newPhone, openSharePanel, roomIdOf, startGame, startShared } from './helpers';
+import { APP, closeSharePanel, newContext, newPhone, openSharePanel, roomIdOf, startGame, startShared, watchAs } from './helpers';
 
 const seat = (page: Page, name: string) =>
   page.getByTestId('seat').and(page.getByRole('button', { name, exact: true }));
@@ -131,6 +131,56 @@ test('a phone that got your name first keeps it, and the table says so', async (
   await expect(mine(host)).toHaveCount(0);
   await context.close();
 });
+
+// The proposal keeps its place and its «Usa»: the notice goes where nothing is
+for (const keys of ['away', 'out', 'editing'] as const) {
+  for (const [width, height] of [[360, 590], [390, 780], [667, 375]] as const) {
+    test(`the table says it also while a bet is proposed (keys ${keys}, ${width} x ${height})`, async ({ browser }) => {
+      const context = await newContext(browser);
+      const host = await context.newPage();
+      await host.setViewportSize({ width, height });
+      const link = await startShared(host);
+      const player = await watchAs(context, link, 'Giocatore 2');
+      await iAm(host, 'Anna');
+      await expect(mine(host)).toHaveCount(1);
+      // An amount the dealer typed first keeps the keys out
+      if (keys === 'out') await host.getByRole('button', { name: 'Aggiungi 0,50 €' }).click();
+      await player.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+      await player.getByRole('button', { name: /^Proponi/ }).click();
+      await expect(host.getByTestId('proposal-notice')).toBeVisible();
+      if (keys === 'editing') await host.getByRole('button', { name: 'Modifica' }).click();
+      const places = () => host.locator('.hand-controls button, .play-table button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
+      const before = await places();
+
+      const other = await context.newPage();
+      await other.goto(APP + '#/partecipa/non-valido');
+      await other.evaluate(room => {
+        const saved = JSON.parse(localStorage.getItem('7-e-mezzo:partita')!);
+        const anna = saved.state.players.find((p: { name: string }) => p.name === 'Anna').id;
+        localStorage.setItem(`7-e-mezzo:canale-locale:posti:${room}:${anna}`, 'un-altro-telefono');
+      }, roomIdOf(link));
+
+      const message = host.getByRole('status').filter({ hasText: 'Anna è già su un altro telefono' });
+      await expect(message).toBeInViewport({ ratio: 1 });
+      await expect(host.getByTestId('proposal-notice')).toBeVisible();
+      await expect(mine(host)).toHaveCount(0);
+      // On a phone on its side any hint line between the keys and the outcomes moves them by half its height
+      const allowed = keys === 'out' && width > height ? 8 : 0;
+      const after = await places();
+      expect(after).toHaveLength(before.length);
+      expect(Math.max(...after.map((top, i) => Math.abs(top - before[i])))).toBeLessThan(allowed + 1);
+      const covered = await message.evaluate((el) => {
+        const m = el.getBoundingClientRect();
+        return [...document.querySelectorAll('button, [data-testid="pot-total"], [data-testid="proposal-notice"], [data-testid="bet-amount"]')].filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.left < m.right - .5 && m.left < r.right - .5 && r.top < m.bottom - .5 && m.top < r.bottom - .5;
+        }).map((b) => b.textContent);
+      });
+      expect(covered).toEqual([]);
+      await context.close();
+    });
+  }
+}
 
 test('a new evening starts with nobody', async ({ browser }) => {
   const context = await newContext(browser);
