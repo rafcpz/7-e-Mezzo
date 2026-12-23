@@ -11,8 +11,8 @@ interface Props {
   onClose: () => void;
 }
 
-// The same three for every deck, and never a card of the hand: a coin, a long suit, a figure
-const SAMPLE: Card[] = ['denari-1', 'spade-5', 'coppe-10'];
+// The same three for every deck, and never a card of the hand: the back, a four and a figure, where the land shows
+const SAMPLE: (Card | null)[] = [null, 'denari-4', 'spade-9'];
 
 /** How this phone draws the app's cards. Downloaded when it opens, on both the central phone and the players'. */
 export const DeckPicker: React.FC<Props> = ({ chosen, onChoose, onClose }) => (
@@ -41,7 +41,7 @@ export const DeckPicker: React.FC<Props> = ({ chosen, onChoose, onClose }) => (
               <span className="min-w-0 flex-1 truncate">{name}</span>
               {id === chosen && <Check size={18} aria-hidden="true" className="shrink-0 text-gold" />}
               <span aria-hidden="true" className="flex shrink-0 gap-1.5">
-                {SAMPLE.map(card => <span key={card} className="block w-[46px]"><PlayingCard card={card} skin={skinOf(id)} /></span>)}
+                {SAMPLE.map(card => <span key={card ?? 'dorso'} className="block w-[46px]"><PlayingCard card={card} skin={skinOf(id)} /></span>)}
               </span>
             </button>
           </li>

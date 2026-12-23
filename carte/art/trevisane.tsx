@@ -5,9 +5,9 @@ import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
-import { gondola, mill, prosecco, radicchio } from './emblems';
+import { beside, gondola, mill, prosecco, radicchio, type Emblem } from './emblems';
 import { beret, crown, featheredCap, plumedHat, turban, type Hat } from './figures';
-import { spread, type Pips } from './pips';
+import { fourAround, spread, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
 
 const PIPS: Pips = {
@@ -275,6 +275,16 @@ const RIDERS: Record<Suit, Mounted> = {
   spade: { main: 'red', under: 'yellow', trim: 'green', cloak: 'red', sleeve: 'blue', hair: 'brown', hat: turban, coat: 'brown', mane: 'ink' },
   bastoni: { main: 'red', under: 'blue', trim: 'red', cloak: 'blue', sleeve: 'yellow', hair: 'brown', hat: plumedHat, coat: 'brown', mane: 'ink' },
 };
+// The kings have their spear there
+const BESIDE: Record<number, Partial<Record<Suit, Emblem>>> = {
+  8: { denari: gondola, coppe: prosecco, spade: mill, bastoni: radicchio },
+  9: { denari: mill, coppe: gondola, spade: gondola, bastoni: prosecco },
+  10: {},
+};
+const behind = (suit: Suit, rank: Rank, k: SkinColors) => {
+  const emblem = BESIDE[rank][suit];
+  return emblem && beside(emblem, k, rank === 9 ? 78 : 82, rank === 9 ? 25 : 34, 0.68);
+};
 const DRESS = { pips: PIPS, flowered: true };
 
 export const trevisane: CardArt = {
@@ -286,12 +296,12 @@ export const trevisane: CardArt = {
         : rank < 8
           ? at(7.4, 12.4, 0.85, suit === 'bastoni' ? staves(rank, k) : suit === 'spade' ? sabres(rank, k) : (
               <>
-                {rank === 4 && at(50, 83, 1, (suit === 'denari' ? gondola : mill)(k))}
+                {rank === 4 && fourAround(suit, k, PIPS, (suit === 'denari' ? gondola : mill)(k))}
                 {suit === 'coppe' && rank === 2 && at(50, 83, 0.66, flower(k))}
-                {spread(suit, rank, k, PIPS)}
+                {rank !== 4 && spread(suit, rank, k, PIPS)}
               </>
             ))
-          : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, DRESS) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, DRESS))}
+          : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }))}
       <rect x="1.2" y="6.6" width="97.6" height="152.8" fill="none" strokeWidth=".7" />
     </g>
   ),

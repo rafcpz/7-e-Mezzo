@@ -1,12 +1,12 @@
 // Piacentine: two-headed figures inside a thin frame, coins with a face, trunks of many colours; the
 // ace of swords with the cherub and the five with the sprig.
 import React from 'react';
-import type { Suit } from '../deck';
+import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
 import { singleEagle } from './eagle';
-import { belfry, humpedBridge, palazzo, poplar } from './emblems';
+import { beside, belfry, humpedBridge, palazzo, poplar, type Emblem } from './emblems';
 import { beret, crown, featheredCap, plumedHat, turban, type Hat } from './figures';
 import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
@@ -196,6 +196,16 @@ function ace(suit: Suit, k: SkinColors) {
 }
 
 const LAND = { denari: palazzo, coppe: humpedBridge, spade: belfry, bastoni: poplar };
+// The kings of coins and cups have an axe and a sceptre there
+const BESIDE: Record<number, Partial<Record<Suit, Emblem>>> = {
+  8: { denari: palazzo, coppe: poplar, spade: belfry, bastoni: humpedBridge },
+  9: { denari: humpedBridge, coppe: palazzo, spade: humpedBridge, bastoni: palazzo },
+  10: { spade: palazzo, bastoni: poplar },
+};
+const behind = (suit: Suit, rank: Rank, k: SkinColors) => {
+  const emblem = BESIDE[rank][suit];
+  return emblem && beside(emblem, k, rank === 9 ? 78 : 82, rank === 9 ? 25 : 35, rank === 9 ? 0.7 : 0.76);
+};
 const DRESS = { pips: HELD, flowered: false };
 
 export const piacentine: CardArt = {
@@ -212,7 +222,7 @@ export const piacentine: CardArt = {
                 {rank === 4 ? fourAround(suit, k, PIPS, LAND[suit](k)) : spread(suit, rank, k, PIPS)}
               </>
             )
-          : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, DRESS) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, DRESS))}
+          : twoHeads(rank === 9 ? mounted(suit, RIDERS[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }) : bust(suit, (rank === 8 ? PAGES : KINGS)[suit], k, { ...DRESS, beside: () => behind(suit, rank, k) }))}
     </g>
   ),
   back: (k) =>
