@@ -16,9 +16,9 @@ export const backFrame = (color: string, pattern: React.ReactNode, middle?: Reac
 );
 
 /** The round in the middle of a back, with the sign of the land. */
-export const medal = (k: SkinColors, ground: string, emblem: React.ReactNode): React.ReactNode => (
+export const medal = (k: SkinColors, ground: string, emblem: React.ReactNode, ring = k.paper): React.ReactNode => (
   <>
-    {c(50, 83, 29, k.paper)}
+    {c(50, 83, 29, ring)}
     {c(50, 83, 26, ground)}
     <g stroke={k.ink} strokeWidth="1" strokeLinejoin="round">{emblem}</g>
   </>

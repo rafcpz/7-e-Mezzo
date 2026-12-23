@@ -24,6 +24,11 @@ const grapes: Emblem = (k) => (
   </>
 );
 
+/** Beside the head of a figure, on the side the mark is not: something of its land, in the distance. */
+export const beside = (emblem: Emblem, k: SkinColors, x = 83, y = 34, size = 0.74): React.ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${size})`}>{emblem(k)}</g>
+);
+
 // ---- Naples ----
 
 export const vesuvius: Emblem = (k) => (
@@ -90,17 +95,17 @@ export const etna: Emblem = (k) => (
 );
 export const cart: Emblem = (k) => (
   <>
-    {line('M8 1 L27 -4', 3.4)}
-    {line('M8 1 L27 -4', 2, k.red)}
-    {/* The painted side of the cart, in panels */}
-    {p('M-20 -14 L12 -14 L12 1 L-20 1Z', k.yellow)}
-    {p('M-17.6 -11.6 L-5.4 -11.6 L-5.4 -1.4 L-17.6 -1.4Z', k.red)}
-    {p('M-2.6 -11.6 L9.6 -11.6 L9.6 -1.4 L-2.6 -1.4Z', k.blue)}
-    {each([-11.5, 3.5], (x) => p(`M${x} -10 L${x + 4} -6.5 L${x} -3 L${x - 4} -6.5Z`, k.white))}
-    {c(-4, 7, 11, k.red)}
-    {c(-4, 7, 7.8, k.paper)}
-    {line(range(4).map((i) => `M${(-4 - 8 * Math.cos((i * Math.PI) / 4)).toFixed(1)} ${(7 - 8 * Math.sin((i * Math.PI) / 4)).toFixed(1)} L${(-4 + 8 * Math.cos((i * Math.PI) / 4)).toFixed(1)} ${(7 + 8 * Math.sin((i * Math.PI) / 4)).toFixed(1)}`).join(' '), 1.8, k.green)}
-    {c(-4, 7, 2.6, k.yellow)}
+    {line('M10 -3 L27 -7', 4)}
+    {line('M10 -3 L27 -7', 2.4, k.red)}
+    {/* The painted side, and the great wheel */}
+    {p('M-22 -16 L14 -16 L14 0 L-22 0Z', k.yellow)}
+    {p('M-19 -13 L-5.4 -13 L-5.4 -3 L-19 -3Z', k.red)}
+    {p('M-2.6 -13 L11 -13 L11 -3 L-2.6 -3Z', k.blue)}
+    {c(-4, 4, 13, k.red)}
+    {c(-4, 4, 9.4, k.white)}
+    {line('M-13.4 4 L5.4 4 M-4 -5.4 L-4 13.4', 2.6, k.green)}
+    {line('M-10.6 -2.6 L2.6 10.6 M2.6 -2.6 L-10.6 10.6', 2.6, k.yellow)}
+    {c(-4, 4, 3.2, k.red)}
   </>
 );
 export const swordfish: Emblem = (k) => (
@@ -153,14 +158,14 @@ export const trinacria: Emblem = (k) => (
 
 // ---- Romagna ----
 
-/** The Roman bridge of Rimini, with its five arches and the niches between them. */
+/** The Roman bridge of Rimini: broad round arches, with a niche on each pier (three stand for the five). */
 export const tiberius: Emblem = (k) => (
   <>
-    {p('M-24 -6 L-14 -10 L14 -10 L24 -6 L24 9 L-24 9Z', k.white)}
-    {each([-19, -9.6, 0, 9.6, 19], (x) => p(`M${x - 3.5} 9 L${x - 3.5} 3 C${x - 3.5} -2.4 ${x + 3.5} -2.4 ${x + 3.5} 3 L${x + 3.5} 9Z`, k.blue))}
-    {each([-14.3, -4.8, 4.8, 14.3], (x) => p(`M${x - 1.3} 0 L${x - 1.3} -4.6 L${x} -6 L${x + 1.3} -4.6 L${x + 1.3} 0Z`, k.yellow))}
-    {line('M-24 -7.6 L-14 -11.6 L14 -11.6 L24 -7.6', 2, k.red)}
-    {sea(k, 9, 24)}
+    {p('M-24 -9 L24 -9 L24 10 L-24 10Z', k.white)}
+    {each([-15, 0, 15], (x) => p(`M${x - 5.4} 10 L${x - 5.4} 3 C${x - 5.4} -5 ${x + 5.4} -5 ${x + 5.4} 3 L${x + 5.4} 10Z`, k.ink))}
+    {each([-7.5, 7.5], (x) => p(`M${x - 1.6} 0 L${x - 1.6} -4 L${x} -6.4 L${x + 1.6} -4 L${x + 1.6} 0Z`, k.red))}
+    {p('M-26 -13 L26 -13 L26 -8.6 L-26 -8.6Z', k.yellow)}
+    {sea(k, 9, 26)}
   </>
 );
 /** The coloured sail of the fishing boats of the coast. */
@@ -274,17 +279,18 @@ export const gondola: Emblem = (k) => (
     {sea(k, 10, 27)}
   </>
 );
-/** The mill wheel of the canals of Treviso. */
+/** The mill wheel of the canals of Treviso, large before the little house. */
 export const mill: Emblem = (k) => (
   <>
-    {p('M-24 12 L-24 -6 L-14 -15 L-4 -6 L-4 12Z', k.yellow)}
-    {p('M-27 -5 L-14 -17 L-1 -5Z', k.red)}
-    {p('M-20 2 L-15 2 L-15 7 L-20 7Z', k.blue)}
-    {each(range(8), (i) => <g transform={`translate(9 1) rotate(${i * 45})`}>{p('M-1.4 -5 L1.4 -5 L3.4 -15 L-3.4 -15Z', k.brown)}</g>)}
-    <circle cx="9" cy="1" r="10.4" fill="none" strokeWidth="3.6" />
-    <circle cx="9" cy="1" r="10.4" fill="none" stroke={k.yellow} strokeWidth="2" />
-    {c(9, 1, 3, k.red)}
-    {sea(k, 12, 26)}
+    {p('M-22 12 L-22 -4 L-2 -4 L-2 12Z', k.white)}
+    {p('M-25 -3 L-12 -15 L2 -3Z', k.red)}
+    {p('M-18.4 2 L-13 2 L-13 8 L-18.4 8Z', k.ink)}
+    {each(range(8), (i) => <g transform={`translate(8 0) rotate(${i * 45})`}>{p('M-2 -10 L2 -10 L3.4 -16.4 L-3.4 -16.4Z', k.brown)}</g>)}
+    {c(8, 0, 12, k.brown)}
+    {c(8, 0, 8.6, k.paper)}
+    {line('M-.6 0 L16.6 0 M8 -8.6 L8 8.6', 2.4, k.brown)}
+    {c(8, 0, 3, k.yellow)}
+    {sea(k, 11, 26)}
   </>
 );
 /** The red radicchio with its long curled leaves and a piece of root. */

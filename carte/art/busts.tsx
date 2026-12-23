@@ -22,6 +22,8 @@ export interface Mounted extends Bust {
 export interface Dress {
   pips: Pips;
   flowered: boolean;
+  /** The land beside the head, in both halves. */
+  beside?: (suit: Suit) => React.ReactNode;
 }
 
 /** The half and its double, each cut at the middle by an <svg> of its own, without ids. */
@@ -84,10 +86,11 @@ const arm = (x: number, y: number, k: SkinColors, cuff: string) => (
 );
 
 /** Fante and re. */
-export function bust(suit: Suit, look: Bust, k: SkinColors, { pips, flowered }: Dress): React.ReactNode {
+export function bust(suit: Suit, look: Bust, k: SkinColors, { pips, flowered, beside }: Dress): React.ReactNode {
   const [main, under, trim, sleeve] = [k[look.main], k[look.under], k[look.trim], k[look.sleeve]];
   return (
     <>
+      {beside?.(suit)}
       {p('M12 92 C12 66 26 55 40 50 L60 50 C74 55 88 66 88 92Z', k[look.cloak])}
       {line('M80 66 Q84 76 84 84 M22 78 Q20 82 20 86', 0.8)}
       {p('M30 92 C29 68 33 55 41 49 L59 49 C67 55 71 68 70 92Z', main)}
@@ -114,10 +117,11 @@ export function bust(suit: Suit, look: Bust, k: SkinColors, { pips, flowered }: 
 }
 
 /** Cavallo: the horse's head beside the rider's. */
-export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flowered }: Dress): React.ReactNode {
+export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flowered, beside }: Dress): React.ReactNode {
   const [main, under, trim, sleeve, coat, mane] = [k[look.main], k[look.under], k[look.trim], k[look.sleeve], k[look.coat], k[look.mane]];
   return (
     <>
+      {beside?.(suit)}
       {p('M8 92 C8 64 20 53 32 50 L46 50 C58 55 62 70 62 92Z', k[look.cloak])}
       {p('M22 92 C21 68 25 55 32 50 L45 50 C54 56 58 72 58 92Z', main)}
       {p('M34 50 L43 50 L45 92 L33 92Z', under)}

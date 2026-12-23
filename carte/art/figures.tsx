@@ -113,6 +113,8 @@ export interface FigureStyle {
   pages: Record<Suit, Look>;
   riders: Record<Suit, Look & { coat: Color; mane: Color }>;
   ermine: boolean; // on the kings' shoulders and hem
+  /** What stands behind a figure, on the side its mark is not. */
+  beside?: (suit: Suit, rank: Rank) => React.ReactNode;
 }
 
 const KINGS: Record<Suit, Look> = {
@@ -134,7 +136,7 @@ const RIDERS: Record<Suit, Look & { coat: Color; mane: Color }> = {
   bastoni: { main: 'yellow', under: 'green', trim: 'red', cloak: 'red', hair: 'brown', hat: featheredCap, coat: 'brown', mane: 'ink', flip: true },
 };
 
-const NAPOLETANE: FigureStyle = { pips: PIPS, kings: KINGS, pages: PAGES, riders: RIDERS, ermine: true };
+export const NAPOLETANE: FigureStyle = { pips: PIPS, kings: KINGS, pages: PAGES, riders: RIDERS, ermine: true };
 
 // ---- Parts shared by the figures ----
 
@@ -317,5 +319,11 @@ export function drawFigure(suit: Suit, rank: Rank, k: SkinColors, style: FigureS
       : rank === 9
         ? [rider(suit, k, style), style.riders[suit]]
         : [king(suit, k, style), style.kings[suit]];
-  return look.flip ? mirrored(drawing) : drawing;
+  const whole = (
+    <>
+      {style.beside?.(suit, rank)}
+      {drawing}
+    </>
+  );
+  return look.flip ? mirrored(whole) : whole;
 }

@@ -5,7 +5,7 @@ import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { singleEagle } from './eagle';
-import { cart, etna, pricklyPear, swordfish, trinacria } from './emblems';
+import { beside, cart, etna, pricklyPear, swordfish, trinacria, type Emblem } from './emblems';
 import { beret, closedCrown, crown, drawFigure, features, featheredCap, hand, plumedHat, type FigureStyle, type Hat, type Look } from './figures';
 import { fourAround, isLong, spread, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
@@ -130,16 +130,27 @@ function standing(suit: Suit, look: Look, king: boolean, k: SkinColors) {
   );
 }
 
+const BESIDE: Record<number, Record<Suit, Emblem>> = {
+  8: { denari: pricklyPear, coppe: etna, spade: cart, bastoni: etna },
+  9: { denari: etna, coppe: cart, spade: etna, bastoni: cart },
+  10: { denari: etna, coppe: pricklyPear, spade: pricklyPear, bastoni: swordfish },
+};
+
 function figure(suit: Suit, rank: Rank, k: SkinColors) {
   if (rank === 9)
     return (
       <>
         {ground(k.yellow)}
-        {drawFigure(suit, rank, k, { pips: PIPS, riders: RIDERS, pages: PAGES, kings: KINGS, ermine: true })}
+        {drawFigure(suit, rank, k, { pips: PIPS, riders: RIDERS, pages: PAGES, kings: KINGS, ermine: true, beside: (s, r) => beside(BESIDE[r][s], k) })}
       </>
     );
   const look = (rank === 8 ? PAGES : KINGS)[suit];
-  const drawing = standing(suit, look, rank === 10, k);
+  const drawing = (
+    <>
+      {beside(BESIDE[rank][suit], k)}
+      {standing(suit, look, rank === 10, k)}
+    </>
+  );
   return (
     <>
       {ground(rank === 8 ? k.red : k.green)}

@@ -5,7 +5,7 @@ import type { Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { caveja, cockerel, sail, sangiovese, tiberius } from './emblems';
-import { beret, crown, crownedHelm, crownedTurban, drawFigure, featheredCap, hood, morion, plumedHat, turban, type FigureStyle } from './figures';
+import { drawRomagnola } from './romagnoleFigures';
 import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
 
@@ -57,29 +57,6 @@ const PIPS: Pips = {
   ),
 };
 
-const STYLE: FigureStyle = {
-  pips: PIPS,
-  ermine: false,
-  kings: {
-    denari: { main: 'yellow', under: 'red', trim: 'green', cloak: 'red', hair: 'white', hat: crown, flip: true },
-    coppe: { main: 'red', under: 'yellow', trim: 'blue', cloak: 'green', hair: 'brown', hat: crownedTurban },
-    spade: { main: 'blue', under: 'white', trim: 'red', cloak: 'yellow', hair: 'brown', hat: crownedHelm, flip: true },
-    bastoni: { main: 'green', under: 'yellow', trim: 'red', cloak: 'yellow', hair: 'ink', hat: crown },
-  },
-  pages: {
-    denari: { main: 'red', under: 'green', trim: 'yellow', cloak: 'green', hair: 'ink', hat: plumedHat },
-    coppe: { main: 'yellow', under: 'red', trim: 'green', cloak: 'red', hair: 'brown', hat: hood, flip: true },
-    spade: { main: 'blue', under: 'yellow', trim: 'red', cloak: 'yellow', hair: 'brown', hat: featheredCap },
-    bastoni: { main: 'red', under: 'white', trim: 'blue', cloak: 'blue', hair: 'brown', hat: beret, flip: true },
-  },
-  riders: {
-    denari: { main: 'green', under: 'red', trim: 'yellow', cloak: 'yellow', hair: 'ink', hat: beret, coat: 'white', mane: 'brown' },
-    coppe: { main: 'red', under: 'green', trim: 'blue', cloak: 'yellow', hair: 'brown', hat: turban, coat: 'brown', mane: 'ink', flip: true },
-    spade: { main: 'yellow', under: 'blue', trim: 'red', cloak: 'red', hair: 'brown', hat: morion, coat: 'brown', mane: 'ink', flip: true },
-    bastoni: { main: 'blue', under: 'red', trim: 'green', cloak: 'green', hair: 'brown', hat: plumedHat, coat: 'skin', mane: 'brown' },
-  },
-};
-
 const grass = (k: SkinColors) => (
   <>
     {p('M6 151 C24 147 76 147 94 151 L93 156.6 L7 156.6Z', k.green)}
@@ -105,7 +82,7 @@ export const romagnole: CardArt = {
     ) : (
       <>
         {grass(k)}
-        {drawFigure(suit, rank, k, STYLE)}
+        {drawRomagnola(suit, rank, k, PIPS, LAND[suit])}
       </>
     ),
   // Rust-coloured, like the printed cloths of the region
@@ -123,6 +100,6 @@ export const romagnole: CardArt = {
         ))),
       ),
       // The cockerel in the same rust, as on the cloths
-      medal(k, k.paper, at(50, 84, 1.12, cockerel(k.brown, k.brown, k.brown, k.paper))),
+      medal(k, k.paper, at(50, 84, 1.12, cockerel(k.brown, k.brown, k.brown, k.paper)), k.brown),
     ),
 };

@@ -191,8 +191,10 @@ export function spread(suit: Suit, rank: Rank, k: SkinColors, pips: Pips): React
 /** The four round what its land is known for: the long marks make room for it. */
 export const fourAround = (suit: Suit, k: SkinColors, pips: Pips, middle: React.ReactNode): React.ReactNode => (
   <>
-    {at(50, 83, 1, middle)}
-    {isLong(suit) ? each([20, 80], (x) => each([46, 120], (y) => at(x, y, LONG_SIZE[4], pips[suit](k)))) : spread(suit, 4, k, pips)}
+    {at(50, 83, isLong(suit) ? 1.16 : 1.3, middle)}
+    {isLong(suit)
+      ? each([18, 82], (x) => each([46, 120], (y) => at(x, y, 0.98, pips[suit](k))))
+      : each([27, 73], (x) => each([33, 133], (y) => at(x, y, suit === 'coppe' ? CUP_SIZE[4] : 1.1, pips[suit](k))))}
   </>
 );
 
