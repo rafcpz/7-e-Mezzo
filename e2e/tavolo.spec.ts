@@ -29,6 +29,8 @@ async function start(page: Page, graphics: '2d' | 'prova', ante = '3,50') {
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
 }
 async function still(page: Page) {
+  // In development React mounts twice: the first mount's canvas goes only when its device is ready, maybe last
+  await expect(surface(page)).toHaveCount(1, { timeout: 40_000 });
   await expect(surface(page)).toHaveAttribute('data-still', 'true', { timeout: 40_000 });
 }
 // Average colour of the plate's upper part on screen, where no coin ever lies
