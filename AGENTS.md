@@ -8,7 +8,7 @@ Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Play
 - `npm run dev` — Vite dev server.
 - `npm test` — Vitest unit run (`*.test.ts` files sit next to the code they test; `e2e/` is excluded in `vitest.config.ts`).
 - `npx vitest run balances.test.ts -t "<test name>"` — run one unit test.
-- `npm run test:e2e` — Playwright browser tests in `e2e/` (own Vite server on port 5180; needs `npx playwright install chromium` once, or `PLAYWRIGHT_CHANNEL=chrome`, or `PLAYWRIGHT_CHROMIUM_PATH`: a headless shell for all but `e2e/tavolo.spec.ts`, which needs the full Chromium).
+- `npm run test:e2e` — Playwright browser tests in `e2e/` (own Vite server on port 5180; needs `npx playwright install chromium` once, or `PLAYWRIGHT_CHANNEL=chrome`, or `PLAYWRIGHT_CHROMIUM_PATH`: a headless shell for all but `e2e/tavolo.spec.ts`, which needs the full Chromium and picks it by itself when neither is set).
 - `npm run build` — `tsc` type-check (noEmit, also checks tests) then `vite build` into `dist/`. There is no linter; this is the verification step.
 
 ## Rules and money (easy to break)

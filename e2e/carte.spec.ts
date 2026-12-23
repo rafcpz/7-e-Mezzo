@@ -32,12 +32,14 @@ async function marcoDeals(context: BrowserContext, deck: string[]) {
   return { host, anna, link };
 }
 
-/** What a phone would send, for the player it holds, once it has the table as it is on the central phone. */
-async function send(page: Page, link: string, move: Record<string, unknown>) {
-  await page.waitForFunction(key => {
+/** What a phone would send, for the player it holds, once it has the table as it is on the central phone.
+    The step is read there: each page sees the others' localStorage a little late, the saved game included. */
+async function send(host: Page, page: Page, link: string, move: Record<string, unknown>) {
+  const step = await host.evaluate(() => JSON.parse(localStorage.getItem('7-e-mezzo:partita')!).cards.step as number);
+  await page.waitForFunction(([key, step]) => {
     const { table } = JSON.parse(JSON.parse(localStorage.getItem(key)!).json) as { table: { step: number } };
-    return table.step === JSON.parse(localStorage.getItem('7-e-mezzo:partita')!).cards.step;
-  }, CHANNEL + roomIdOf(link));
+    return table.step === step;
+  }, [CHANNEL + roomIdOf(link), step] as const);
   await page.evaluate(([prefix, room, sent]) => {
     const table = (JSON.parse(JSON.parse(localStorage.getItem(prefix + room)!).json) as { table: { step: number } }).table;
     const me = localStorage.getItem(`7-e-mezzo:chi-sei:${room}`);
@@ -109,9 +111,9 @@ test('the table shows the hand, not the keypad, and waits for the phones', async
   await expect(host.getByText('Restano 38 carte nel mazzo')).toBeVisible();
   await expect(panel(host, 'Anna').getByRole('img')).toHaveCount(1);
 
-  await send(anna, link, { kind: 'bet', amountCents: 40 });
+  await send(host, anna, link, { kind: 'bet', amountCents: 40 });
   await expect(panel(host, 'Anna')).toContainText('0,40 €');
-  await send(anna, link, { kind: 'card' });
+  await send(host, anna, link, { kind: 'card' });
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Re di bastoni' })).toBeVisible();
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Carta coperta' })).toHaveCount(1);
   expect(await host.content()).not.toContain('Due di coppe');
@@ -155,9 +157,9 @@ test('the central phone plays the hand of its own player, and the money moves by
   const context = await newContext(browser);
   const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-5', 'denari-5']);
   await dealTo(host, 'ad Anna').click();
-  await send(anna, link, { kind: 'bet', amountCents: 40 });
+  await send(host, anna, link, { kind: 'bet', amountCents: 40 });
   await expect(panel(host, 'Anna')).toContainText('0,40 €');
-  await send(anna, link, { kind: 'stand' });
+  await send(host, anna, link, { kind: 'stand' });
   await expect(host.getByRole('heading', { name: "Un'altra carta?" })).toBeVisible();
   await expect(panel(host, 'Marco').getByRole('img', { name: 'Cinque di spade' })).toBeVisible();
   await host.getByRole('button', { name: 'Carta', exact: true }).click();
@@ -203,7 +205,7 @@ test('a hand is called off only after a confirmation, and no money moves', async
   const context = await newContext(browser);
   const { host, anna, link } = await marcoDeals(context, ['coppe-2', 'spade-5']);
   await dealTo(host, 'ad Anna').click();
-  await send(anna, link, { kind: 'bet', amountCents: 40 });
+  await send(host, anna, link, { kind: 'bet', amountCents: 40 });
   await host.getByRole('button', { name: 'Annulla questa mano' }).click();
   const dialog = host.getByRole('dialog', { name: 'Annullare questa mano?' });
   await dialog.getByRole('button', { name: 'No, si continua' }).click();
@@ -265,13 +267,13 @@ test('a reload in the middle of a hand finds the same cards; without sharing the
   const context = await newContext(browser);
   const { host, anna, link } = await marcoDeals(context, ['coppe-2', 'spade-5', 'bastoni-10']);
   await dealTo(host, 'ad Anna').click();
-  await send(anna, link, { kind: 'bet', amountCents: 40 });
+  await send(host, anna, link, { kind: 'bet', amountCents: 40 });
   await expect(panel(host, 'Anna')).toContainText('0,40 €');
   await host.reload();
   await host.getByRole('button', { name: 'Riprendi' }).click();
   await expect(panel(host, 'Anna')).toContainText('0,40 €');
   await expect(host.getByText('Restano 38 carte nel mazzo')).toBeVisible();
-  await send(anna, link, { kind: 'card' });
+  await send(host, anna, link, { kind: 'card' });
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Re di bastoni' })).toBeVisible();
 
   await openSharePanel(host);
