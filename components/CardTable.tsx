@@ -30,7 +30,7 @@ interface Props {
   sharing: 'off' | HostStatus;
   missing: string[] | null; // the players with no phone; null while that is not known
   refused: boolean; // the database refuses the cards
-  undone: string | null; // what «Annulla» has just undone, said for a few seconds
+  message: string | null; // said for a few seconds: what «Annulla» undid, or that your name is on another phone
   skin: string;
   sound: boolean;
   moves: boolean; // the cards fly, or just appear
@@ -74,7 +74,7 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
   </button>
 );
 
-export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, undone, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
+export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, message, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
   const [confirming, setConfirming] = useState<string | null>(null); // the hand it was asked about
   const [heldStep, setHeldStep] = useState<number | null>(null); // the step the own card is being looked at in
   const skin = skinOf(skinId);
@@ -171,7 +171,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
       </>
     );
   } else if (!game.roundActive) {
-    actions = <AnteControls undone={alone ? undone : null} disabled={!settled} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
+    actions = <AnteControls message={alone ? message : null} disabled={!settled} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
   } else {
     actions = (
       <>
@@ -214,8 +214,8 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
       )}
       <div className={alone ? 'sr-only' : 'text-center'}>
         <p role="status" data-testid="card-status" className={said ? 'font-display text-[22px] leading-tight text-white' : undefined}>{said}</p>
-        {undone && !alone
-          ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-xs leading-5 text-white truncate">{undone}</p>
+        {message && !alone
+          ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-xs leading-5 text-white truncate">{message}</p>
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-[15px] font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
