@@ -17,6 +17,7 @@ interface Props {
   balances: Record<string, number>;
   played: string[];
   picking: boolean;            // a giro is on: a seat chooses who plays
+  fixed?: boolean;             // who plays cannot be changed now (the cards are out)
   onPick: (id: string) => void;
   cardRef: (id: string, el: HTMLElement | null) => void;
   plate: Ref<CoinPlateHandle>;
@@ -49,7 +50,7 @@ function useBoxSize() {
 const oval: React.CSSProperties = { position: 'absolute', borderRadius: '50%' };
 const FRAME = 13; // width of the wooden rim
 
-export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, onPick, cardRef, plate, sound, motion, light, onGraphics, pot }) => {
+export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, fixed = false, onPick, cardRef, plate, sound, motion, light, onGraphics, pot }) => {
   const [box, { width, height }] = useBoxSize();
   const t = tableLayout(width, height, Math.max(players.length, 2));
   const id = useId();
@@ -118,7 +119,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               aria-label={p.name}
               aria-describedby={about}
               aria-pressed={pickable ? turn : undefined}
-              disabled={!pickable}
+              disabled={!pickable || fixed}
               onClick={() => onPick(p.id)}
               className={`pointer-events-auto absolute flex flex-col items-center justify-center rounded-xl px-1 leading-tight disabled:cursor-default ${
                 turn

@@ -13,6 +13,7 @@
   --color-felt-faint: #9DBFA9;
   --color-porcelain: #F8F8F5;
   --color-gold: #C9A445;
+  --color-gold-text: #E1BE62; /* gold for text on the dark panels */
   --color-ink: #1A2620;
   --color-win: #9FE0B0;
   --color-loss: #FFB4A8;
@@ -77,6 +78,8 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
    the coins each time they come and go */
 .hand-controls { padding-top: .75rem; gap: .625rem; --keys: 324px; min-height: calc(var(--keys) + var(--typed, 0px)); }
 .hand-controls[data-typing] { --typed: 50px; } /* the field of «Altro» */
+/* With the app's cards the controls hold the two hands and, on a phone that is a player's, the keys too */
+.card-controls { --keys: 380px; }
 .outcome-btn { min-height: 58px; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
 .player-strip { width: 100%; }
 
@@ -84,11 +87,13 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 @media (max-height: 720px) {
   .game-root { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
   .hand-controls { padding-top: .5rem; gap: .5rem; --keys: 308px; }
+  .card-controls { --keys: 372px; }
   .outcome-btn { min-height: 52px; }
 }
 @media (max-height: 560px) {
   .game-root { padding-top: 0; padding-bottom: 0; }
   .hand-controls { padding-top: 0; gap: .25rem; --keys: 280px; }
+  .card-controls { --keys: 346px; }
   .outcome-btn { min-height: 48px; }
 }
 
@@ -111,8 +116,20 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
   .setup-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .setup-players { border-right: 1px solid rgba(255,255,255,.1); }
   .setup-ante { border-top: 0; }
-  .setup-footer { grid-column: 1 / -1; }
+  .setup-footer, .setup-deck { grid-column: 1 / -1; }
 }
 @media (min-width: 768px) and (min-height: 561px) {
   .hand-controls { padding-top: 0; }
 }
+
+/* ---- The app's own cards (components/CardRow.tsx) ----
+   --w is the width of a card, --next what goes between one and the following (negative: they overlap) */
+.card-row { container-type: inline-size; width: 100%; }
+.playing-card { display: block; width: 100%; height: auto; filter: drop-shadow(-1px 2px 2px rgba(0,0,0,.35)); }
+.card-slot, .card-place { display: block; flex: none; width: var(--w); aspect-ratio: 100 / 166; }
+.card-slot + .card-slot { margin-left: var(--next); }
+.card-place { border-radius: 7%; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.16); }
+.card-panel { padding: 10px 11px 8px; }
+@media (max-height: 560px) { .card-panel { padding: 4px 9px 3px; } }
+/* Held down to look at the card: no text selection, no menu, no scrolling under the finger */
+.card-peek { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 7%; }

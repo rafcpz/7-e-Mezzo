@@ -82,3 +82,30 @@ export async function watchAs(context: BrowserContext, link: string, name: strin
   await expect(balance(viewer)).toBeVisible();
   return viewer;
 }
+
+/** The deck of the next game, from the top: only the first cards need to be said (development only). */
+export const stackDeck = (page: Page, cards: string[]) =>
+  page.addInitScript(list => localStorage.setItem('7-e-mezzo:mazzo', JSON.stringify(list)), cards);
+
+/** Starts a game «Con le carte dell'app» with these players, the first of whom deals; ante 0,20, not shared yet. */
+export async function setupWithCards(host: Page, players = ['Marco', 'Anna', 'Bruno']) {
+  await openSetup(host);
+  for (const name of players) {
+    await host.getByPlaceholder('Nome nuovo giocatore...').fill(name);
+    await host.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  }
+  for (const name of ['Giocatore 1', 'Giocatore 2']) await host.getByRole('button', { name: `Rimuovi ${name}` }).click();
+  await host.getByRole('radio', { name: /Con le carte dell'app/ }).click();
+  await host.getByRole('button', { name: 'Inizia Partita' }).click();
+  await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeVisible();
+}
+
+/** The same, shared and with the antes in: returns the link. */
+export async function startWithCards(host: Page, players?: string[]): Promise<string> {
+  await setupWithCards(host, players);
+  await host.getByRole('button', { name: 'Condividi', exact: true }).click();
+  const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();
+  await closeSharePanel(host);
+  await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  return link;
+}

@@ -4,7 +4,8 @@ import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
 import { GameRules, GameView, SavedGame } from './types';
 import { createGameState } from './gameState';
-import { loadSettings, saveSettings } from './settings';
+import { loadSettings, saveSettings, type DeckChoice } from './settings';
+import { newGameCards } from './carte/newGame';
 import { clearGame, loadGame } from './storage';
 import { endHosting, loadHostedRoom, parseWatchHash, saveMe } from './sync/room';
 import { loadChannel } from './sync/loadChannel';
@@ -58,10 +59,10 @@ function App() {
     setSaved(null);
   };
 
-  const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules) => {
+  const handleStartGame = (playerNames: string[], anteAmount: number, rules: GameRules, deck: DeckChoice) => {
     // Remember the choices for the next game; before ActiveGame mounts, so its settings load sees them
-    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules, deck: 'nostro' } });
-    setGame({ version: 1, state: createGameState(playerNames, anteAmount, rules), history: [] });
+    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules, deck } });
+    setGame({ version: 1, state: createGameState(playerNames, anteAmount, rules), history: [], ...(deck === 'app' ? { cards: newGameCards() } : {}) });
     setCurrentView(GameView.PLAY);
   };
 

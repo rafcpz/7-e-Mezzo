@@ -22,13 +22,18 @@ import { SharePanelBoundary } from './SharePanelBoundary';
 import { WhoAmI } from './WhoAmI';
 // Only the dealer who opens the share panel downloads it
 const SharePanel = lazy(() => import('./SharePanel').then(m => ({ default: m.SharePanel })));
+// The app's own cards, with their drawings: only for a game that uses them
+const CardTable = lazy(() => import('./CardTable'));
+import { CardsBoundary } from './CardsBoundary';
+import { isHandOpen } from '../carte/hand';
+import { cardChallengerId, whoDecides, type PickedSeat } from '../carte/turn';
 import { useSharing } from '../sync/useSharing';
 import { turnKey } from '../sync/proposal';
 import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
 import type { AcceptedBet } from '../sync/proposalDesk';
 import { viewersText } from '../sync/viewersText';
 import type { ViewBetChange } from '../sync/snapshot';
-import { loadMe, saveMe } from '../sync/room';
+import { loadHostedRoom, loadMe, saveMe } from '../sync/room';
 import { useChimeUnlock, useTurnChime } from '../sync/useTurnChime';
 
 interface ActiveGameProps {
@@ -89,16 +94,26 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [store] = useState(() => createGameStore(initialGame));
   const gameState = useStore(store, s => s.state);
   const history = useStore(store, s => s.history);
+  const cards = useStore(store, s => s.cards); // null with a real deck, for the whole game
   const [settings, updateSettings] = useSettings();
   const [toast, setToast] = useState<string | null>(null);
   const [betAmount, setBetAmount, betRef] = useLiveState('');
-  const [selectedChallengerId, setSelectedChallengerId, challengerRef] = useLiveState(() => proposeChallenger(initialGame.state));
+  const [chosenChallengerId, setSelectedChallengerId, chosenRef] = useLiveState(() => proposeChallenger(initialGame.state));
+  // With the app's cards who plays comes from the hand itself, which also the other phones move on: this
+  // screen only adds the seat tapped for the next one
+  const [picked, setPicked, pickedRef] = useLiveState<PickedSeat | null>(null);
+  const selectedChallengerId = cards ? cardChallengerId(gameState, cards, picked) : chosenChallengerId;
+  const challengerNow = () => {
+    const now = store.getState();
+    return now.cards ? cardChallengerId(now.state, now.cards, pickedRef.current) : chosenRef.current;
+  };
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
-  const [showShare, setShowShare] = useState(false);
+  // The cards need the other phones: a game that uses them starts from the consent to share
+  const [showShare, setShowShare] = useState(() => !!initialGame.cards && loadHostedRoom() === null);
   const [showWho, setShowWho] = useState(false);
   // The player this phone belongs to, if it is not only the table
   const [meId, setMeId] = useState(() => loadMe());
@@ -122,13 +137,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // The proposals are judged between renders, against the challenger last chosen
   const sharing = useSharing(gameState, selectedChallengerId, {
     betChange: proposed?.change ?? null,
+    cards: cards ? { store, challengerId: challengerNow } : undefined,
     own: meId,
     onTurnedAway: id => {
       chooseMe(null);
       setToast(`${store.getState().state.players.find(p => p.id === id)?.name} è già su un altro telefono.`);
     },
     table: {
-    current: () => ({ state: store.getState().state, challengerId: challengerRef.current }),
+    current: () => ({ state: store.getState().state, challengerId: challengerNow() }),
     // A proposal only fills the bet field (or offers to): the hand is played by the dealer
     onAccepted: bet => {
       const at = Date.now();
@@ -179,8 +195,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   const me = seatedPlayers(gameState.players).find(p => p.id === meId) ?? null;
   const mine = !!me && gameState.roundActive && selectedChallengerId === me.id;
+  const handOpen = !!cards && isHandOpen(cards);
+  // The turn that rings: with the app's cards one is up only once they are dealt, the dealer too
+  const cardTurn = cards?.hand && me && whoDecides(cards.hand) === me.id ? `${cards.hand.id}:${cards.hand.phase === 'dealer'}` : null;
   useChimeUnlock(settings.sound && meId !== null);
-  useTurnChime(mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
+  useTurnChime(cards ? cardTurn : mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
 
   useEffect(() => {
     if (!lock) return;
@@ -188,16 +207,16 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => clearTimeout(t);
   }, [lock]);
 
-  // The plate and the players' cards, for the coin flights
+  // The plate and the players' seats, for the coin flights
   const plateRef = useRef<CoinPlateHandle>(null);
   // The WebGPU table is on screen: only then is there a light to choose
   const [lit, setLit] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const cards = useRef(new Map<string, HTMLElement>()).current;
+  const seats = useRef(new Map<string, HTMLElement>()).current;
   const motionRef = useRef(settings.motion);
   motionRef.current = settings.motion;
   const cardRef = (id: string, el: HTMLElement | null) => {
-    if (el) cards.set(id, el); else cards.delete(id);
+    if (el) seats.set(id, el); else seats.delete(id);
   };
 
   useEffect(() => {
@@ -205,14 +224,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     if (!plate) return;
     const reduced = () => isMotionReduced(motionRef.current);
     const director = new PlateDirector(plate, {
-      cardFor: id => cards.get(id) ?? null,
-      reveal: id => revealCard(cards.get(id), reduced()),
-      celebrate: (id, cents) => celebrateCard(cards.get(id), cents, reduced()),
+      cardFor: id => seats.get(id) ?? null,
+      reveal: id => revealCard(seats.get(id), reduced()),
+      celebrate: (id, cents) => celebrateCard(seats.get(id), cents, reduced()),
     });
     director.start(store.getState().state);
     const unsubscribe = store.subscribe(s => director.update(s.state));
     return () => { unsubscribe(); director.dispose(); };
-  }, [store, cards]);
+  }, [store, seats]);
 
   // The menu closes on a tap outside it or on Escape
   useEffect(() => {
@@ -249,15 +268,26 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
 
   const chooseChallenger = (id: string) => {
+    const { cards } = store.getState();
+    if (cards) {
+      setPicked({ step: cards.step, id });
+      return;
+    }
     // An amount proposed by one player doesn't stay in the field for another
     const current = proposedRef.current;
     const fromProposal =
       !!current && (current.mode !== 'pad' || [current.bet, current.filled].some(p => p && holdsAmount(betRef.current, p.amountCents)));
-    if (fromProposal && id !== challengerRef.current) {
+    if (fromProposal && id !== chosenRef.current) {
       setBetAmount('');
       setErrorMsg(null);
     }
     setSelectedChallengerId(id);
+  };
+
+  // The same player gets the new cards, also one chosen out of turn
+  const voidHand = () => {
+    const id = challengerNow();
+    if (store.getState().voidHand()) setPicked({ step: store.getState().cards!.step, id });
   };
 
   const startRound = () => {
@@ -383,7 +413,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
               </div>
             )}
           </div>
-          <button onClick={handleUndo} disabled={history.length === 0} className={barButton} title="Annulla l'ultima mossa" aria-label="Annulla l'ultima mossa">
+          <button onClick={handleUndo} disabled={history.length === 0 || handOpen} className={barButton} title="Annulla l'ultima mossa" aria-label="Annulla l'ultima mossa">
             <Undo2 size={16} /> <span className="max-[359px]:hidden">Annulla</span>
           </button>
         </div>
@@ -416,6 +446,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             balances={balances}
             played={gameState.playersPlayedThisRound}
             picking={gameState.roundActive}
+            fixed={handOpen}
             onPick={id => { haptic(6, settings.sound); chooseChallenger(id); }}
             cardRef={cardRef}
             plate={plateRef}
@@ -427,28 +458,53 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           />
         </div>
 
-        <HandControls
-          game={gameState}
-          challengerId={selectedChallengerId}
-          bet={betAmount}
-          error={errorMsg}
-          proposal={proposed && proposed.bet}
-          mode={proposed?.mode}
-          mine={mine}
-          onEdit={editBet}
-          onEditDone={finishEdit}
-          onEditCancel={cancelEdit}
-          onUseProposal={
-            proposed && !holdsAmount(betAmount, proposed.bet.amountCents) ? () => takeProposed(proposed.bet) : null
-          }
-          locked={locked}
-          sound={settings.sound}
-          onBet={handleBetChange}
-          onCollect={startRound}
-          onPlay={handleTransaction}
-          onCloseBank={closeBank}
-          onSeatChanges={() => setShowSeats(true)}
-        />
+        {cards ? (
+          <CardsBoundary>
+            <Suspense fallback={<div className="hand-controls card-controls" />}>
+              <CardTable
+                game={gameState}
+                cards={cards}
+                challengerId={selectedChallengerId}
+                me={me}
+                sharing={sharing.status}
+                missing={sharing.missing}
+                refused={sharing.refused}
+                skin={settings.cardSkin}
+                sound={settings.sound}
+                onShare={() => setShowShare(true)}
+                onPlay={sharing.play}
+                onVoid={voidHand}
+                onSkip={id => { store.getState().skipPlayer(id); }}
+                onCollect={startRound}
+                onCloseBank={closeBank}
+                onSeatChanges={() => setShowSeats(true)}
+              />
+            </Suspense>
+          </CardsBoundary>
+        ) : (
+          <HandControls
+            game={gameState}
+            challengerId={selectedChallengerId}
+            bet={betAmount}
+            error={errorMsg}
+            proposal={proposed && proposed.bet}
+            mode={proposed?.mode}
+            mine={mine}
+            onEdit={editBet}
+            onEditDone={finishEdit}
+            onEditCancel={cancelEdit}
+            onUseProposal={
+              proposed && !holdsAmount(betAmount, proposed.bet.amountCents) ? () => takeProposed(proposed.bet) : null
+            }
+            locked={locked}
+            sound={settings.sound}
+            onBet={handleBetChange}
+            onCollect={startRound}
+            onPlay={handleTransaction}
+            onCloseBank={closeBank}
+            onSeatChanges={() => setShowSeats(true)}
+          />
+        )}
       </div>
 
       {toast && (
@@ -473,6 +529,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
               roomId={sharing.roomId}
               status={sharing.status}
               viewers={sharing.viewers}
+              cards={!!cards}
               onStart={() => { void sharing.start(); }}
               onStop={() => { void sharing.stop(); }}
               onClose={() => setShowShare(false)}
