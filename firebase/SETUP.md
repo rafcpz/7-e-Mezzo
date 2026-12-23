@@ -10,14 +10,13 @@ pacchetto che tutti scaricano. La sicurezza non sta nel nasconderla ma nelle **r
 
 ## Se il progetto è già configurato: le regole sono cambiate, **PUBBLICALE DI NUOVO**
 
-È stato aggiunto il nodo `claims` (un solo telefono per ogni giocatore) e una proposta di puntata ora è accettata
-solo dal telefono che tiene quel giocatore. Ripeti il **passo 3** (incolla tutto il file e "Pubblica"), poi i casi
-del **passo 8**. Il resto della configurazione non cambia.
+Per giocare «Con le carte dell'app» sono stati aggiunti tre nodi: `hands` (la carta coperta di ognuno), `moves` (le
+mosse) e `hosts` (il telefono al centro è collegato). Ripeti il **passo 3** (incolla tutto il file e "Pubblica") **prima
+di unire in `main`**, poi i casi del **passo 8**. Il resto della configurazione non cambia.
 
-L'ordine tra pubblicare le regole e mettere online l'app non conta:
-
-- app nuova con le regole di prima: tutto funziona come prima, ma nessuno blocca il secondo telefono;
-- regole nuove con l'app della fase 1 (guardare e basta): legge solo le stanze, per lei non cambia nulla.
+- regole nuove con l'app pubblicata oggi: per lei non cambia nulla;
+- app nuova con le regole di prima: «Con il nostro mazzo» funziona come sempre, ma con le carte dell'app il telefono al
+  centro dice «Non riesco a dare le carte: le regole di Firebase vanno aggiornate».
 
 ## 1. Creare il progetto
 
@@ -52,7 +51,12 @@ Le regole fanno questo:
   solo chi ha la stanza; chi ha la stanza legge tutta la lista, ogni telefono solo la sua;
 - **telefoni collegati** (`viewers/<codice>/<utente>`): ogni telefono scrive solo la propria presenza (un orario,
   non nel futuro), e solo chi ha la stanza legge l'elenco;
-- **chiusura**: chi ha la stanza cancella stanza, proposte, presenze e posti con un solo aggiornamento; ciò che
+- **carte coperte** (`hands/<codice>/<utente>`): le scrive solo chi ha la stanza e ognuna la legge **solo il telefono a
+  cui è data**; nemmeno chi l'ha scritta le rilegge da qui;
+- **mosse** (`moves/<codice>/<utente>`): dai le carte, punta, carta, sto. Ogni telefono scrive solo la propria e solo per
+  il giocatore di cui tiene il posto; le legge chi ha la stanza;
+- **telefono al centro** (`hosts/<codice>`): un orario che scrive solo chi ha la stanza e che sparisce quando si scollega;
+- **chiusura**: chi ha la stanza cancella stanza, proposte, presenze, posti, carte e mosse con un solo aggiornamento; ciò che
   resta di una stanza che non c'è più lo può solo cancellare chi è autenticato e ne conosce il codice;
 - nessun nodo accetta "priorità" (un valore nascosto che sfuggirebbe ai limiti di grandezza).
 
@@ -65,6 +69,8 @@ Le regole fanno questo:
   non viene chiusa (o li cancelli a mano);
 - chi ha il link può anche tenere occupati tutti i nomi (rimedio, per questo e per i posti inventati: "Smetti di
   condividere" e condividi di nuovo, con un link nuovo);
+- chi ha il link e sceglie il nome di un giocatore **non collegato** riceve le sue carte coperte;
+- chi possiede il telefono al centro può leggere il mazzo con gli strumenti del browser;
 - chiunque abbia la configurazione pubblica può creare stanze proprie.
 
 Le regole limitano la grandezza di ogni voce, non quante sono né quanto in fretta arrivano. Per questo servono
@@ -151,6 +157,13 @@ con l'accesso anonimo e l'UID indicato (la proposta di prova è
     **cancellazione** di `/claims/<GUID>/p1` come `telefono2`: **negata**, come `telefono1` o come `banco`:
     **consentita**.
 18. **Scrittura di** `"telefono2"` sul posto di un **altro** `<GUID>`, senza stanza: **negata**.
+19. **Scrittura di** `{"handId":"m1","playerId":"p1","card":"coppe-4"}` su `/hands/<GUID>/telefono1` come `banco`:
+    **consentita**; come `telefono1` o `telefono2`: **negata**.
+20. **Lettura di** `/hands/<GUID>/telefono1` come `telefono1`: **consentita**; come `telefono2`: **negata**. **Lettura
+    di** `/hands/<GUID>` come `telefono1`: **negata**.
+21. **Scrittura di** `{"playerId":"p1","step":3,"kind":"card","at":1}` su `/moves/<GUID>/telefono1` come `telefono1`:
+    **consentita**; su `/moves/<GUID>/telefono2` come `telefono2`: **negata** (`p1` è di `telefono1`).
+22. **Scrittura di** `1` su `/hosts/<GUID>` come `banco`: **consentita**; come `telefono1`: **negata**.
 
 Alla fine cancella la stanza di prova dalla scheda "Dati" (`rooms` e `claims`).
 
@@ -164,6 +177,6 @@ Le stanze **non si cancellano da sole**. L'app le cancella quando si esce, si in
 o si smette di condividere, e all'avvio se non c'è più una partita salvata; ma se il telefono si
 spegne o si chiude il browser prima, la stanza resta nel database, con le sue proposte. Ogni tanto apri la
 console ("Realtime Database" → "Dati") ed elimina a mano le stanze vecchie: per ogni codice cancella la voce in
-`rooms`, in `proposals` e, se ci sono, in `viewers` e `claims` (presenze e posti di solito spariscono da soli
-quando il telefono si scollega). Le voci di `proposals`, `viewers` o `claims` il cui codice non compare in `rooms`
+`rooms`, in `proposals`, in `hands` e `moves` e, se ci sono, in `viewers`, `claims` e `hosts` (presenze e posti di solito spariscono da soli
+quando il telefono si scollega). Le voci degli altri nodi il cui codice non compare in `rooms`
 si possono cancellare sempre.
