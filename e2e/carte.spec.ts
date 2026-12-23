@@ -169,10 +169,15 @@ test('the central phone plays the hand of its own player, and the money moves by
 
   // Undo takes back the money, never the cards
   await undo(host).click();
+  // What was undone is said below the cards, whole, for a few seconds
+  const undone = host.getByRole('status').filter({ hasText: 'Annullato:' });
+  await expect(undone).toBeInViewport({ ratio: 1 });
+  expect(await undone.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  if (process.env.SHOT) await host.screenshot({ path: process.env.SHOT });
   await expect(hostPot(host)).toHaveText('0,60 €');
   await expect(dealTo(host, 'ad Anna')).toBeEnabled();
   await expect(panel(host, 'Anna').getByRole('img')).toHaveCount(0);
-  await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible();
+  await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible({ timeout: 8000 });
 });
 
 test('the challenger can be the central phone', async ({ browser }) => {

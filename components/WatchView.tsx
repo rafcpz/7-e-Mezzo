@@ -196,7 +196,7 @@ const Table: React.FC<{
   const rest = (
     <>
       <section>
-        <PlayerStrip players={seated} dealerId={snapshot.dealerId} balances={balances} played={played} cardRef={noop} />
+        <PlayerStrip players={seated} dealerId={snapshot.dealerId} meId={me.id} balances={balances} played={played} cardRef={noop} />
         {left.length > 0 && (
           <p className="mt-2 text-sm text-felt-text">
             Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}

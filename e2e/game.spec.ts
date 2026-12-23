@@ -495,12 +495,11 @@ test('the gold frame of the name being edited is not cut off by the list', async
   for (const name of ['Giocatore 1', 'Giocatore 2']) {
     await page.getByText(name, { exact: true }).click();
     const cut = await page.locator('.setup-players input[type="text"]').nth(1).evaluate((input) => {
-      // The row is the list's child; the list scrolls, so it cuts whatever is painted outside it
-      let row = input as HTMLElement;
-      while (getComputedStyle(row.parentElement!).overflowY !== 'auto') row = row.parentElement!;
+      // The card cuts whatever is painted outside it
+      const row = input.closest<HTMLElement>('[draggable]')!;
       // The frame fades in: measure it once it is all there
       row.getAnimations().forEach((animation) => animation.finish());
-      const list = row.parentElement!.getBoundingClientRect();
+      const list = row.closest('.setup-card')!.getBoundingClientRect();
       const box = row.getBoundingClientRect();
       // How far the frame reaches outside the row: a shadow that is not inset adds its blur and spread
       const layers = getComputedStyle(row).boxShadow.split(/,(?![^(]*\))/);
@@ -548,3 +547,106 @@ for (const system of ['no-preference', 'reduce'] as const) {
     expect(inPlate).toBe(on);
   });
 }
+
+// Which buttons (and seats) lie under an element, by name
+const coveredBy = (page: Page, selector: string, text: string) => page.evaluate(([selector, text]) => {
+  const over = [...document.querySelectorAll(selector)].find((el) => el.textContent!.includes(text))!.getBoundingClientRect();
+  return [...document.querySelectorAll('button, [data-testid="pot-total"]')].filter((b) => {
+    const r = b.getBoundingClientRect();
+    return r.width > 0 && r.left < over.right - .5 && over.left < r.right - .5 && r.top < over.bottom - .5 && over.top < r.bottom - .5;
+  }).map((b) => b.textContent!.trim() || b.getAttribute('aria-label'));
+}, [selector, text] as const);
+
+for (const [width, height] of [[360, 590], [375, 667], [390, 780], [667, 375], [1024, 768]] as const) {
+  test(`the undo message covers no button, no seat and not the pot (${width} x ${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await startGame(page, { players: ['Anna', 'Bruno', 'Carla'] });
+    const message = page.getByRole('status').filter({ hasText: 'Annullato:' });
+    await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+    await page.getByRole('button', { name: /Vince Giocatore 2/ }).click();
+    await page.getByRole('button', { name: /^Annulla/ }).click();
+    await expect(message).toBeInViewport({ ratio: 1 });
+    expect(await coveredBy(page, '[role="status"]', 'Annullato:')).toEqual([]);
+    // Undoing the antes goes back between two rounds, where there are no betting keys
+    await page.getByRole('button', { name: /^Annulla/ }).click();
+    await expect(message).toContainText("l'imposta");
+    await expect(message).toBeInViewport({ ratio: 1 });
+    expect(await coveredBy(page, '[role="status"]', 'Annullato:')).toEqual([]);
+  });
+}
+
+for (const [width, height] of [[360, 590], [375, 812], [667, 375]] as const) {
+  test(`setup: every player is in the page and every control is big enough (${width} x ${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSetup(page);
+    for (const name of ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena']) {
+      await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
+      await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    }
+    const check = () => page.evaluate(() => ({
+      // A list that scrolls inside the page hides players and nothing says so
+      scrolling: [...document.querySelectorAll('.setup-card, .setup-card *')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).length,
+      small: [...document.querySelectorAll('.setup-card button')].map((b) => ({ name: b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent, box: b.getBoundingClientRect() }))
+        .filter(({ box }) => box.width < 44 || box.height < 44).map(({ name, box }) => `${name} ${box.width}x${box.height}`),
+      cutNames: [...document.querySelectorAll('.setup-players .truncate')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
+    // Also while a name is being changed
+    await page.getByRole('button', { name: 'Modifica Giocatore 1' }).click();
+    await expect(page.getByTitle('Salva')).toBeVisible();
+    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
+  });
+}
+
+test('the two outcomes of a hand have the same weight', async ({ page }) => {
+  await startGame(page);
+  await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+  const looks = await page.locator('.outcome-btn').evaluateAll((buttons) => buttons.map((b) => {
+    const s = getComputedStyle(b), { width, height } = b.getBoundingClientRect();
+    return { background: s.backgroundColor, color: s.color, shadow: s.boxShadow, opacity: s.opacity, width, height };
+  }));
+  expect(looks).toHaveLength(2);
+  expect(looks[0]).toEqual(looks[1]);
+});
+
+test('the "Chiudi banco" link is easy to tap, and its area is its own', async ({ page }) => {
+  await startGame(page, { players: ['Anna', 'Bruno'] });
+  for (const [width, height] of [[360, 590], [390, 780], [667, 375], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const link = page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' });
+    const box = (await link.boundingBox())!;
+    expect(box.height, `${width}x${height}`).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+    expect(await coveredBy(page, 'button', 'Chiudi banco'), `${width}x${height}`).toEqual(['Chiudi banco e passa il mazzo']);
+  }
+});
+
+test('balances on the seats are readable and whole, also with twelve players', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const names = ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena', 'Fabio', 'Gina', 'Hugo', 'Ivo', 'Lia'];
+  await startGame(page, { players: names, ante: '12,50' });
+  const read = () => page.locator('[data-testid="seat-balance"]').evaluateAll((all) => all.map((el) => {
+    const seat = el.parentElement!.getBoundingClientRect(), text = el.getBoundingClientRect(), name = el.parentElement!.querySelector('.font-display')!.getBoundingClientRect();
+    return { size: parseFloat(getComputedStyle(el).fontSize), cut: el.scrollWidth > el.clientWidth, spills: text.bottom > seat.bottom + .5 || name.top < seat.top - .5 };
+  }));
+  for (const [width, height] of [[360, 590], [390, 780], [667, 375]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const seats = await read();
+    expect(seats).toHaveLength(12);
+    for (const s of seats) expect(s, `${width}x${height}`).toMatchObject({ cut: false, spills: false });
+  }
+  // At a table of five, on a phone
+  await page.evaluate(() => localStorage.removeItem('7-e-mezzo:partita'));
+  await startGame(page, { players: ['Anna', 'Bruno', 'Carla'], ante: '0,20' });
+  for (const [width, height, size] of [[360, 590, 13], [375, 667, 14], [390, 780, 14], [667, 375, 14]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    for (const s of await read()) {
+      expect(s, `${width}x${height}`).toMatchObject({ cut: false, spills: false });
+      expect(s.size, `${width}x${height}`).toBeGreaterThanOrEqual(size);
+    }
+  }
+});

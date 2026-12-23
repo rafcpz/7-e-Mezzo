@@ -6,7 +6,7 @@ import { Player } from '../types';
 import { formatBalance, formatEuro } from '../balances';
 import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
 import type { Motion, TableLight } from '../settings';
-import { tableLayout } from '../tavolo/tableLayout';
+import { SEAT_PAD, balanceSize, tableLayout } from '../tavolo/tableLayout';
 import { balanceTone } from './PlayerStrip';
 
 interface Props {
@@ -121,14 +121,14 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               aria-pressed={pickable ? turn : undefined}
               disabled={!pickable || fixed}
               onClick={() => onPick(p.id)}
-              className={`pointer-events-auto absolute flex flex-col items-center justify-center rounded-xl px-1 leading-tight disabled:cursor-default ${
+              className={`pointer-events-auto absolute flex flex-col items-center justify-center rounded-xl leading-tight disabled:cursor-default ${
                 turn
                   ? 'bg-gold text-ink shadow-[0_4px_0_#8A6C22,0_10px_14px_rgba(0,0,0,.5),0_0_18px_rgba(255,214,120,.75),inset_0_2px_0_rgba(255,255,255,.6)]'
                   : dealer
                     ? 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_0_0_1.5px_var(--color-gold)]'
                     : 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.22)]'
               }`}
-              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH }}
+              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH, paddingInline: SEAT_PAD }}
             >
               {me && (
                 <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink shadow-[0_1px_3px_rgba(0,0,0,.5)]">tu</span>
@@ -137,7 +137,11 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
                 <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>
                 {marks}
               </span>
-              <span className={`max-w-full truncate tabular-nums ${t.compact ? 'text-[11px]' : 'text-xs'} ${turn ? 'font-bold' : balanceTone(balance)}`}>
+              <span
+                data-testid="seat-balance"
+                style={{ fontSize: balanceSize(formatBalance(balance), spot.w, t.compact) }}
+                className={`max-w-full truncate leading-[1.15] tabular-nums ${turn ? 'font-bold' : balanceTone(balance)}`}
+              >
                 {formatBalance(balance)}
               </span>
               <span id={about} className="sr-only">
