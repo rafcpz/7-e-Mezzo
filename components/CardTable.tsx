@@ -45,6 +45,7 @@ interface Props {
 
 const quiet = 'self-center min-h-[44px] px-3 text-sm font-medium text-felt-text underline underline-offset-4 disabled:opacity-50';
 const primary = 'w-full min-h-[54px] rounded-2xl bg-porcelain px-3 text-lg font-bold leading-tight text-ink disabled:opacity-40';
+const small = 'self-center min-h-[44px] rounded-full px-5 text-[15px] font-semibold text-felt-text shadow-[inset_0_0_0_1.5px_var(--color-felt-soft)] disabled:opacity-40';
 const secondary = 'w-full min-h-[48px] rounded-2xl px-3 text-base font-semibold leading-tight text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40';
 
 /** The own covered card: a back, and the face only for as long as it is held down. */
@@ -139,10 +140,12 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
         : mine ? '' : `${nameOf(decider)} sta decidendo`
       : view.voided ? 'Mano annullata' : '';
 
+  // The bank is on another connected phone: that is who deals, and here it is only a way out
+  const theirs = !open && game.roundActive && connected && game.currentDealerId !== me?.id && !missing?.includes(game.currentDealerId ?? '');
   const limitReached = game.roundActive && giroLimitReached(game);
   const dealButton = (className: string) => (
     <button type="button" className={className} disabled={!settled || !connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
-      Dai le carte {to(nameOf(challengerId))}
+      {theirs ? 'Dai tu le carte' : `Dai le carte ${to(nameOf(challengerId))}`}
     </button>
   );
 
@@ -181,7 +184,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
             <small className="block text-[12px] font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
           </button>
         )}
-        {sharing === 'off' ? <ShareAgain onShare={onShare} /> : dealButton(limitReached ? secondary : primary)}
+        {sharing === 'off' ? <ShareAgain onShare={onShare} /> : dealButton(theirs ? small : limitReached ? secondary : primary)}
         <div className="flex flex-wrap items-center justify-center gap-x-2">
           {missing?.includes(challengerId) && (
             <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
@@ -218,6 +221,8 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
           ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-xs leading-5 text-white truncate">{message}</p>
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-[15px] font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
+          : theirs
+          ? <p className="text-[17px] font-semibold text-white">Aspettiamo che {nameOf(game.currentDealerId)} dia le carte</p>
           : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
       </div>
       {actions}
