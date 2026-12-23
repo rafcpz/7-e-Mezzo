@@ -44,6 +44,31 @@ const MessageAbove: React.FC<{ children: string }> = ({ children }) => (
   </p>
 );
 
+/** Between two banks: the antes, and who comes and goes. */
+export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'> & { message: string | null; disabled?: boolean }> = ({ message, disabled, game, sound, onCollect, onSeatChanges }) => (
+  <>
+    <div className="relative">
+      {message && <MessageAbove>{message}</MessageAbove>}
+      <button
+        disabled={disabled}
+        onClick={() => { haptic(10, sound); onCollect(); }}
+        className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
+      >
+        Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
+      </button>
+    </div>
+    {canChangeSeats(game) && (
+      <button
+        disabled={disabled}
+        onClick={() => { haptic(6, sound); onSeatChanges(); }}
+        className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
+      >
+        Chi entra, chi esce?
+      </button>
+    )}
+  </>
+);
+
 export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, message, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
@@ -52,23 +77,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   if (!game.roundActive) {
     return (
       <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
-        <div className="relative">
-          {message && <MessageAbove>{message}</MessageAbove>}
-          <button
-            onClick={() => { tap(10); onCollect(); }}
-            className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
-          >
-            Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
-          </button>
-        </div>
-        {canChangeSeats(game) && (
-          <button
-            onClick={() => { tap(6); onSeatChanges(); }}
-            className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
-          >
-            Chi entra, chi esce?
-          </button>
-        )}
+        <AnteControls message={message} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
       </div>
     );
   }

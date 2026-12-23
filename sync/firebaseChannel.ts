@@ -14,6 +14,7 @@ import {
   type DataSnapshot,
 } from 'firebase/database';
 import type { SyncChannel } from './channel';
+import { parseMove, parsePrivateCard, type ReceivedMove } from './cardMove';
 import { parseProposal, type Proposal } from './proposal';
 
 const APP_NAME = '7-e-mezzo-sync';
@@ -163,6 +164,70 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
   // be written again after a dropped line; `hurry` tries at once one that is waiting to be tried again
   const claiming = new Map<string, { settled: Promise<void>; hurry: () => void }>();
 
+  /** Writes this phone's own node under `tree`: the rules ask that it holds `playerId`. */
+  async function writeFor(roomId: string, playerId: string, tree: string, value: Record<string, unknown>): Promise<void> {
+    const uid = await signIn();
+    const claim = claiming.get(`claims/${roomId}/${playerId}`);
+    // Refused earlier, its next try may be a minute away: the tap does not wait for it
+    claim?.hurry();
+    // The rules want the claim first: one still on its way must not be overtaken
+    const before = claim?.settled;
+    await before;
+    const write = () => set(ref(db(), `${tree}/${roomId}/${uid}`), { ...value, at: serverTimestamp() });
+    try {
+      await write();
+    } catch (error) {
+      // The line dropped with the write on its way, and the database had freed the player when it was
+      // sent again: once more, after the claim
+      if (!claim || claim.settled === before) throw error;
+      await claim.settled;
+      await write();
+    }
+  }
+
+  /** Keeps a time at `path` for as long as this phone is connected, until the returned stop. */
+  // `shared`: every page of this phone writes the same node, so the line of an older one (reloaded, or another
+  // tab) can take it away long after. It is then written again: who reads it would lock up for nothing.
+  function announce(path: (uid: string) => string, shared = false) {
+    return whenSignedIn((uid) => {
+      const node = ref(db(), path(uid));
+      const page = typeof document === 'undefined' ? null : document;
+      let present = true;
+      let connected = false;
+      let refused = false; // on this line: without a room it must not be tried over and over
+      // The removal on a dropped line is arranged first, the node written only afterwards
+      const write = () => {
+        if (!present || !connected) return;
+        onDisconnect(node)
+          .remove()
+          .then(() => (present ? set(node, serverTimestamp()) : undefined))
+          .catch(() => { refused = true; });
+      };
+      const onVisible = () => {
+        if (page?.visibilityState === 'visible') quietly(write);
+      };
+      const offNode = shared
+        ? onValue(node, (snap) => { if (!snap.exists() && !refused) quietly(write); }, ignore)
+        : ignore;
+      // Fires now and at every reconnection, when the database has already dropped the node
+      const offLine = onValue(ref(db(), '.info/connected'), (snap) => {
+        connected = snap.val() === true;
+        refused = false;
+        quietly(write);
+      });
+      page?.addEventListener('visibilitychange', onVisible);
+      return () => {
+        present = false;
+        offLine();
+        offNode();
+        page?.removeEventListener('visibilitychange', onVisible);
+        // In this order: if the line drops in between, the arranged removal still takes place
+        remove(node).catch(ignore);
+        onDisconnect(node).cancel().catch(ignore);
+      };
+    });
+  }
+
   return {
     async publish(roomId, json) {
       const uid = await signIn();
@@ -174,24 +239,23 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
     },
     async closeRoom(roomId) {
       await signIn();
-      const deleting = (trees: string[]) =>
-        update(ref(db()), Object.fromEntries(trees.map((tree) => [`${tree}/${roomId}`, null])));
-      try {
-        // One update: once the room is gone, the right to delete the rest goes with it
-        await deleting(['rooms', 'proposals', 'viewers', 'claims']);
-      } catch {
-        // Rules published before claims existed refuse the whole update...
+      const trees = ['rooms', 'proposals', 'viewers', 'claims', 'hands', 'moves', 'hosts'];
+      // One update: once the room is gone, the right to delete the rest goes with it. Published rules that
+      // do not know some of these yet refuse the whole update: those from before the app's cards know four,
+      // those from before claims three, those from before proposals the room alone, which must still go.
+      for (const known of [trees.length, 4, 3]) {
         try {
-          await deleting(['rooms', 'proposals', 'viewers']);
+          await update(ref(db()), Object.fromEntries(trees.slice(0, known).map((tree) => [`${tree}/${roomId}`, null])));
+          return;
         } catch {
-          // ...and those from before proposals refuse this one too: the room must still go
-          try {
-            await remove(ref(db(), `rooms/${roomId}`));
-          } catch (error) {
-            // Refused: the room is someone else's, and closing it does nothing
-            if ((error as { code?: unknown }).code !== 'PERMISSION_DENIED') throw error;
-          }
+          // fewer
         }
+      }
+      try {
+        await remove(ref(db(), `rooms/${roomId}`));
+      } catch (error) {
+        // Refused: the room is someone else's, and closing it does nothing
+        if ((error as { code?: unknown }).code !== 'PERMISSION_DENIED') throw error;
       }
     },
     watchConnection(onStatus) {
@@ -276,26 +340,8 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         () => onCount(null),
       );
     },
-    async sendProposal(roomId, draft) {
-      const uid = await signIn();
-      const { playerId, amountCents, seq } = draft; // nothing else may be written
-      const claim = claiming.get(`claims/${roomId}/${playerId}`);
-      // Refused earlier, its next try may be a minute away: the tap does not wait for it
-      claim?.hurry();
-      // The rules want the claim first: one still on its way must not be overtaken
-      const before = claim?.settled;
-      await before;
-      const write = () =>
-        set(ref(db(), `proposals/${roomId}/${uid}`), { playerId, amountCents, seq, at: serverTimestamp() });
-      try {
-        await write();
-      } catch (error) {
-        // The line dropped with the write on its way, and the database had freed the player when it was
-        // sent again: once more, after the claim
-        if (!claim || claim.settled === before) throw error;
-        await claim.settled;
-        await write();
-      }
+    sendProposal(roomId, { playerId, amountCents, seq }) {
+      return writeFor(roomId, playerId, 'proposals', { playerId, amountCents, seq });
     },
     watchOwnProposal(roomId, onProposal) {
       return listen(
@@ -303,39 +349,7 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
         (snap, uid) => onProposal(parseProposal(uid, snap.val())),
       );
     },
-    announceViewer(roomId) {
-      return whenSignedIn((uid) => {
-        const node = ref(db(), `viewers/${roomId}/${uid}`);
-        const page = typeof document === 'undefined' ? null : document;
-        let present = true;
-        let connected = false;
-        // The removal on a dropped line is arranged first, the node written only afterwards
-        const write = () => {
-          if (!present || !connected) return;
-          onDisconnect(node)
-            .remove()
-            .then(() => (present ? set(node, serverTimestamp()) : undefined))
-            .catch(ignore);
-        };
-        const onVisible = () => {
-          if (page?.visibilityState === 'visible') quietly(write);
-        };
-        // Fires now and at every reconnection, when the database has already dropped the node
-        const offLine = onValue(ref(db(), '.info/connected'), (snap) => {
-          connected = snap.val() === true;
-          quietly(write);
-        });
-        page?.addEventListener('visibilitychange', onVisible);
-        return () => {
-          present = false;
-          offLine();
-          page?.removeEventListener('visibilitychange', onVisible);
-          // In this order: if the line drops in between, the arranged removal still takes place
-          remove(node).catch(ignore);
-          onDisconnect(node).cancel().catch(ignore);
-        };
-      });
-    },
+    announceViewer: (roomId) => announce((uid) => `viewers/${roomId}/${uid}`),
 
     claimPlayer(roomId, playerId, onState) {
       const path = `claims/${roomId}/${playerId}`;
@@ -459,6 +473,60 @@ export function createFirebaseChannel(config: FirebaseOptions, options: Firebase
           onTaken(taken);
         },
         () => onTaken([]),
+      );
+    },
+
+    watchHolders(roomId, onHolders) {
+      return listen(
+        () => `claims/${roomId}`,
+        (snap) => {
+          const holders: Record<string, string> = {};
+          snap.forEach((child) => {
+            const uid: unknown = child.val();
+            if (typeof uid === 'string' && child.key !== null) holders[child.key] = uid;
+          });
+          onHolders(holders);
+        },
+        () => onHolders({}),
+      );
+    },
+    async sendHand(roomId, uid, { handId, playerId, card }) {
+      await signIn();
+      await set(ref(db(), `hands/${roomId}/${uid}`), { handId, playerId, card });
+    },
+    async clearHand(roomId, uid) {
+      await signIn();
+      await remove(ref(db(), `hands/${roomId}/${uid}`));
+    },
+    watchOwnHand(roomId, onCard) {
+      return listen(
+        (uid) => `hands/${roomId}/${uid}`,
+        (snap) => onCard(parsePrivateCard(snap.val())),
+        () => onCard(null),
+      );
+    },
+    sendMove(roomId, { playerId, step, kind, amountCents }) {
+      return writeFor(roomId, playerId, 'moves', { playerId, step, kind, ...(amountCents === undefined ? {} : { amountCents }) });
+    },
+    watchMoves(roomId, onMoves) {
+      return listen(
+        () => `moves/${roomId}`,
+        (snap) => {
+          const list: ReceivedMove[] = [];
+          snap.forEach((child) => {
+            const move = parseMove(child.key, child.val());
+            if (move) list.push(move);
+          });
+          onMoves(list);
+        },
+      );
+    },
+    announceHost: (roomId) => announce(() => `hosts/${roomId}`, true),
+    watchHost(roomId, onHost) {
+      return listen(
+        () => `hosts/${roomId}`,
+        (snap) => onHost(snap.exists()),
+        () => onHost(null),
       );
     },
   };

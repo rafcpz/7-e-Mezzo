@@ -1,4 +1,5 @@
 import type { ChannelStatus, ClaimState, SyncChannel } from './channel';
+import { parseMove, parsePrivateCard, type PrivateCard, type ReceivedMove } from './cardMove';
 import { parseProposal, type Proposal } from './proposal';
 
 export interface LocalBackend {
@@ -14,6 +15,9 @@ const KEY_PREFIX = '7-e-mezzo:canale-locale:';
 const proposalPrefix = (roomId: string): string => `${KEY_PREFIX}proposte:${roomId}:`;
 const viewerPrefix = (roomId: string): string => `${KEY_PREFIX}telefoni:${roomId}:`;
 const claimPrefix = (roomId: string): string => `${KEY_PREFIX}posti:${roomId}:`;
+const handPrefix = (roomId: string): string => `${KEY_PREFIX}coperte:${roomId}:`;
+const movePrefix = (roomId: string): string => `${KEY_PREFIX}mosse:${roomId}:`;
+const hostKey = (roomId: string): string => `${KEY_PREFIX}banco:${roomId}`;
 
 /** In-memory backend; channels sharing one instance see each other synchronously. */
 export function memoryBackend(): LocalBackend {
@@ -151,14 +155,48 @@ export function createLocalChannel(opts: {
   const roomExists = (roomId: string) => readRoom(backend, roomId) !== null;
   const ownsRoom = (roomId: string) => readRoom(backend, roomId)?.owner === deviceId;
 
-  function readProposal(roomId: string, uid: string): Proposal | null {
-    const raw = backend.get(proposalPrefix(roomId) + uid);
+  function read<T>(key: string, parse: (raw: unknown) => T | null): T | null {
+    const raw = backend.get(key);
     if (raw === null) return null;
     try {
-      return parseProposal(uid, JSON.parse(raw));
+      return parse(JSON.parse(raw));
     } catch {
       return null;
     }
+  }
+  const readProposal = (roomId: string, uid: string): Proposal | null =>
+    read(proposalPrefix(roomId) + uid, (raw) => parseProposal(uid, raw));
+
+  // As the database rules: a phone writes only for the player it holds, in a room that is there
+  function mayWriteFor(roomId: string, playerId: string): void {
+    if (!roomExists(roomId)) throw new Error('La stanza non esiste');
+    if (backend.get(claimPrefix(roomId) + playerId) !== viewerId) throw new Error('Il posto non è di questo telefono');
+  }
+
+  /** Keeps `key` while this page is open and online and `may` allows it, until the returned stop. */
+  function present(key: string, may: () => boolean): () => void {
+    let active = true;
+    const show = () =>
+      quietly(() => {
+        if (active && !offline() && may()) backend.set(key, String(now()));
+      });
+    const hide = () => quietly(() => backend.remove(key));
+    const stopListening = listenToPage(
+      [
+        ['pagehide', hide],
+        ['offline', hide],
+        ['pageshow', show],
+        ['online', show],
+      ],
+      show,
+    );
+    show();
+    return () => {
+      if (!active) return; // a second call must not remove a newer announcement
+      active = false;
+      stopListening();
+      hide();
+    };
   }
 
   /**
@@ -207,9 +245,10 @@ export function createLocalChannel(opts: {
       const existing = readRoom(backend, roomId);
       if (existing && existing.owner !== deviceId) return;
       // Leftovers of a room that is already gone are cleared too, as with the real database
-      for (const key of [...backend.keys(proposalPrefix(roomId)), ...backend.keys(viewerPrefix(roomId))]) {
-        backend.remove(key);
+      for (const prefix of [proposalPrefix, viewerPrefix, handPrefix, movePrefix]) {
+        for (const key of backend.keys(prefix(roomId))) backend.remove(key);
       }
+      backend.remove(hostKey(roomId));
       backend.remove(KEY_PREFIX + roomId);
       // After the room: a claim removed while the room is there would be taken again
       for (const key of backend.keys(claimPrefix(roomId))) backend.remove(key);
@@ -264,10 +303,8 @@ export function createLocalChannel(opts: {
       );
     },
     async sendProposal(roomId, draft) {
-      if (!roomExists(roomId)) throw new Error('La stanza non esiste');
       const { playerId, amountCents, seq } = draft;
-      // As the database rules: a phone proposes only for the player it holds
-      if (backend.get(claimPrefix(roomId) + playerId) !== viewerId) throw new Error('Il posto non è di questo telefono');
+      mayWriteFor(roomId, playerId);
       backend.set(proposalPrefix(roomId) + viewerId, JSON.stringify({ playerId, amountCents, seq, at: now() }));
     },
     watchOwnProposal(roomId, onProposal) {
@@ -278,31 +315,7 @@ export function createLocalChannel(opts: {
         onProposal,
       );
     },
-    announceViewer(roomId) {
-      const key = viewerPrefix(roomId) + viewerId;
-      let active = true;
-      const show = () =>
-        quietly(() => {
-          if (active && !offline() && roomExists(roomId)) backend.set(key, String(now()));
-        });
-      const hide = () => quietly(() => backend.remove(key));
-      const stopListening = listenToPage(
-        [
-          ['pagehide', hide],
-          ['offline', hide],
-          ['pageshow', show],
-          ['online', show],
-        ],
-        show,
-      );
-      show();
-      return () => {
-        if (!active) return; // a second call must not remove a newer announcement
-        active = false;
-        stopListening();
-        hide();
-      };
-    },
+    announceViewer: (roomId) => present(viewerPrefix(roomId) + viewerId, () => roomExists(roomId)),
 
     claimPlayer(roomId, playerId, onState) {
       const room = KEY_PREFIX + roomId;
@@ -392,6 +405,54 @@ export function createLocalChannel(opts: {
             .sort(),
         onTaken,
       );
+    },
+
+    watchHolders(roomId, onHolders) {
+      const prefix = claimPrefix(roomId);
+      return observe(
+        (key) => key.startsWith(prefix),
+        () =>
+          Object.fromEntries(
+            backend.keys(prefix).sort().map((key) => [key.slice(prefix.length), backend.get(key) ?? '']),
+          ),
+        onHolders,
+      );
+    },
+    async sendHand(roomId, uid, { handId, playerId, card }) {
+      if (!ownsRoom(roomId)) throw new Error('La stanza appartiene a un altro dispositivo');
+      const hand: PrivateCard = { handId, playerId, card };
+      backend.set(handPrefix(roomId) + uid, JSON.stringify(hand));
+    },
+    async clearHand(roomId, uid) {
+      if (!ownsRoom(roomId)) throw new Error('La stanza appartiene a un altro dispositivo');
+      backend.remove(handPrefix(roomId) + uid);
+    },
+    watchOwnHand(roomId, onCard) {
+      const own = handPrefix(roomId) + viewerId;
+      return observe((key) => key === own, () => read(own, parsePrivateCard), onCard);
+    },
+    async sendMove(roomId, { playerId, step, kind, amountCents }) {
+      mayWriteFor(roomId, playerId);
+      // An `amountCents` that is not there leaves no trace in the JSON
+      backend.set(movePrefix(roomId) + viewerId, JSON.stringify({ playerId, step, kind, amountCents, at: now() }));
+    },
+    watchMoves(roomId, onMoves) {
+      const room = KEY_PREFIX + roomId;
+      const prefix = movePrefix(roomId);
+      return observe(
+        (key) => key === room || key.startsWith(prefix),
+        () => {
+          if (!ownsRoom(roomId)) return undefined;
+          const list = backend.keys(prefix).map((key) => read(key, (raw) => parseMove(key.slice(prefix.length), raw)));
+          return list.filter((move): move is ReceivedMove => move !== null);
+        },
+        onMoves,
+      );
+    },
+    announceHost: (roomId) => present(hostKey(roomId), () => ownsRoom(roomId)),
+    watchHost(roomId, onHost) {
+      const key = hostKey(roomId);
+      return observe((changed) => changed === key, () => backend.get(key) !== null, onHost);
     },
   };
 }

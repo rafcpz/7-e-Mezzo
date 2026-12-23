@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { createGameState, DEFAULT_RULES } from '../gameState';
+import type { GameState } from '../types';
+import { act, deal, newCards, voidHand } from './hand';
+import { cardChallengerId, whoDecides } from './turn';
+import { listOf, outcomeText, sum, to, waitingFor } from './words';
+
+const game = (extra: Partial<GameState> = {}): GameState => {
+  let n = 0;
+  return { ...createGameState(['Anna', 'Bruno', 'Carla', 'Dario'], 0.2, DEFAULT_RULES, () => `p${++n}`), roundActive: true, ...extra };
+};
+
+describe('cardChallengerId', () => {
+  const cards = newCards(() => 0);
+
+  it('proposes who comes next in the order of the seats, after the last who played', () => {
+    expect(cardChallengerId(game(), cards, null)).toBe('p2');
+    expect(cardChallengerId(game({ playersPlayedThisRound: ['p3'] }), cards, null)).toBe('p4');
+    expect(cardChallengerId(game({ playersPlayedThisRound: ['p3', 'p4'] }), cards, null)).toBe('p2');
+    expect(cardChallengerId(game({ roundActive: false }), cards, null)).toBe('');
+  });
+
+  it('a tapped seat stands only for the hand it was tapped for, and only if it can play', () => {
+    expect(cardChallengerId(game(), cards, { step: 0, id: 'p4' })).toBe('p4');
+    expect(cardChallengerId(game(), { ...cards, step: 1 }, { step: 0, id: 'p4' })).toBe('p2');
+    expect(cardChallengerId(game({ playersPlayedThisRound: ['p4'] }), cards, { step: 0, id: 'p4' })).toBe('p2');
+    expect(cardChallengerId(game(), cards, { step: 0, id: 'p1' })).toBe('p2');
+  });
+
+  it('while a hand is open it is the one playing it', () => {
+    const open = deal(cards, { handId: 'h', dealerId: 'p1', challengerId: 'p3' }, () => 0);
+    expect(cardChallengerId(game(), open, { step: open.step, id: 'p4' })).toBe('p3');
+    expect(cardChallengerId(game(), voidHand(open), null)).toBe('p2');
+  });
+});
+
+it('whoDecides follows the phase', () => {
+  let c = deal(newCards(() => 0), { handId: 'h', dealerId: 'p1', challengerId: 'p3' }, () => 0);
+  expect(whoDecides(c.hand!)).toBe('p3');
+  c = act(c, 'p3', { kind: 'bet', cents: 20 }, () => 0);
+  expect(whoDecides(c.hand!)).toBe('p3');
+  c = act(c, 'p3', { kind: 'stand' }, () => 0);
+  expect(whoDecides(c.hand!)).toBe('p1');
+  c = act(c, 'p1', { kind: 'stand' }, () => 0);
+  expect(whoDecides(c.hand!)).toBeNull();
+});
+
+it('words', () => {
+  expect([to('Anna'), to('Àlex'), to('Bruno'), to('Elena')]).toEqual(['ad Anna', 'ad Àlex', 'a Bruno', 'a Elena']);
+  expect([listOf(['Anna']), listOf(['Anna', 'Bruno']), listOf(['Anna', 'Bruno', 'Carla'])]).toEqual(['Anna', 'Anna e Bruno', 'Anna, Bruno e Carla']);
+  expect(waitingFor(['Anna', 'Bruno'])).toBe('Aspettiamo Anna e Bruno');
+  expect([sum(13), sum(16)]).toEqual(['6 e mezzo', '8, sballato']);
+});
+
+it('outcomeText speaks to who reads it', () => {
+  const nameOf = (id: string | null) => (id === 'p2' ? 'Anna' : 'Marco');
+  const won = { outcome: 'player' as const, challengerId: 'p2', betCents: 40 };
+  expect(outcomeText(won, nameOf, 'p2')).toBe('Vinci tu: +0,40 €');
+  expect(outcomeText(won, nameOf, null)).toBe('Vince Anna: +0,40 €');
+  expect(outcomeText({ ...won, outcome: 'dealer' }, nameOf, 'p2')).toBe('Vince il banco: −0,40 €');
+  expect(outcomeText({ ...won, outcome: 'dealer' }, nameOf, 'p1')).toBe('Vince il banco: Anna −0,40 €');
+});

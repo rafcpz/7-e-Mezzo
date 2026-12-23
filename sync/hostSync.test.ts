@@ -4,6 +4,8 @@ import { parseSnapshot, ViewSnapshot } from './snapshot';
 import { ChannelStatus, SyncChannel } from './channel';
 import { createGameState, DEFAULT_RULES } from '../gameState';
 import { createGameStore } from '../gameStore';
+import { newCards } from '../carte/hand';
+import { CardDesk } from './cardDesk';
 import { Proposal, ProposalResult, SEQ_SPAN } from './proposal';
 import type { AcceptedBet } from './proposalDesk';
 import { GameState } from '../types';
@@ -61,6 +63,14 @@ const fakeChannel = (): FakeChannel => {
     announceViewer: () => () => {},
     claimPlayer: () => () => {},
     watchClaims: () => () => {},
+    watchHolders: () => () => {},
+    sendHand: async () => {},
+    clearHand: async () => {},
+    watchOwnHand: () => () => {},
+    sendMove: async () => {},
+    watchMoves: () => () => {},
+    announceHost: () => () => {},
+    watchHost: () => () => {},
   };
   return ch;
 };
@@ -594,5 +604,68 @@ describe('HostSync, proposals and connected phones', () => {
       expect(t.accepted).toHaveLength(1);
       await settle(); // an unhandled rejection would fail the run
     }
+  });
+});
+
+describe("HostSync with the app's cards", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const start = (withCards = true) => {
+    const ch = fakeChannel();
+    const seen = { holders: vi.fn(() => () => {}), host: vi.fn(() => () => {}), proposals: vi.fn(() => () => {}) };
+    let holders: (h: Record<string, string>) => void = () => {};
+    ch.watchHolders = (_room, cb) => { holders = cb; seen.holders(); return () => {}; };
+    ch.announceHost = seen.host;
+    ch.watchProposals = seen.proposals;
+    let n = 0;
+    const initial = { version: 1 as const, state: createGameState(['Anna', 'Bruno'], 0.2, DEFAULT_RULES, () => `p${++n}`), history: [], cards: newCards(() => 0) };
+    const store = createGameStore(initial, { save: () => {} });
+    store.getState().collectAntes();
+    const onMissing = vi.fn();
+    const host = new HostSync({
+      channel: ch, roomId: 'room-1', now: () => 5000, throttleMs: 300,
+      current: () => ({ state: store.getState().state, challengerId: 'p2' }), onAccepted: () => {},
+      ...(withCards ? { cards: { CardDesk, store, challengerId: () => 'p2', ownPlayerId: () => null, onMissing, onRefused: () => {} } } : {}),
+    });
+    const update = () => host.update(store.getState().state, 'p2', null, withCards ? store.getState().cards : null);
+    return { ch, host, store, seen, onMissing, update, holders: (h: Record<string, string>) => holders(h) };
+  };
+
+  it('publishes the table, and who has no phone as soon as it changes', async () => {
+    const t = start();
+    t.update();
+    expect(snap(t.ch.published[0])).toMatchObject({ v: 2, table: { phase: 'deal', challengerId: 'p2', missing: ['p1', 'p2'], left: 40 } });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(t.onMissing).toHaveBeenLastCalledWith(['p1', 'p2']);
+    t.holders({ p1: 'u1', p2: 'u2' });
+    expect(t.onMissing).toHaveBeenLastCalledWith([]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(snap(t.ch.published[t.ch.published.length - 1]).table!.missing).toEqual([]);
+    expect(t.host.play('p1', 'deal')).toBe(true);
+    expect(t.store.getState().cards!.hand).not.toBeNull();
+    t.host.stop();
+    expect(t.host.play('p1', 'deal')).toBe(false);
+  });
+
+  it('listens to the moves and not to the proposals, only once the room is there', async () => {
+    const t = start();
+    expect(t.seen.holders).not.toHaveBeenCalled();
+    expect(t.host.play('p1', 'deal')).toBe(false);
+    t.update();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.seen.holders).toHaveBeenCalledTimes(1);
+    expect(t.seen.host).toHaveBeenCalledTimes(1);
+    expect(t.seen.proposals).not.toHaveBeenCalled();
+  });
+
+  it('with a real deck none of it starts', async () => {
+    const t = start(false);
+    t.update();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.seen.holders).not.toHaveBeenCalled();
+    expect(t.seen.host).not.toHaveBeenCalled();
+    expect(t.seen.proposals).toHaveBeenCalledTimes(1);
+    expect(snap(t.ch.published[0]).v).toBe(1);
   });
 });

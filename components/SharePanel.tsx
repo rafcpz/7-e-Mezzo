@@ -9,6 +9,7 @@ interface Props {
   roomId: string | null;
   status: 'off' | HostStatus;
   viewers: number | null; // connected phones; null when not known
+  cards?: boolean; // the app deals: the cards travel too, and bets need no confirmation
   onStart: () => void;
   onStop: () => void;
   onClose: () => void;
@@ -23,7 +24,7 @@ const STATUS_TEXT: Record<HostStatus, string> = {
 
 const btn = 'min-h-[44px] px-4 rounded-xl font-semibold';
 
-export const SharePanel: React.FC<Props> = ({ roomId, status, viewers, onStart, onStop, onClose }) => {
+export const SharePanel: React.FC<Props> = ({ roomId, status, viewers, cards = false, onStart, onStop, onClose }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -67,7 +68,7 @@ export const SharePanel: React.FC<Props> = ({ roomId, status, viewers, onStart, 
           {!on ? (
             <>
               <p className="text-sm text-felt-soft">
-                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati. Chi ha il link può anche proporre puntate: le confermi sempre tu.
+                I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati. {cards ? 'Anche le carte passano da Google Firebase.' : 'Chi ha il link può anche proporre puntate: le confermi sempre tu.'}
               </p>
               <div className="mt-4 flex gap-3 justify-end">
                 <button onClick={onClose} className={`${btn} text-felt-soft ring-1 ring-white/20`}>Annulla</button>

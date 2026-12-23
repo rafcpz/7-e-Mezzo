@@ -37,6 +37,7 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
                 <span aria-hidden="true" className="text-lg leading-none">🃏</span>
                 Mazziere: <strong className="font-display text-white">{dealer?.name ?? '—'}</strong>
               </p>
+              {game.cards && <p className="mt-2 text-sm text-felt-muted">Con le carte dell'app</p>}
               <p className="flex items-start gap-2 text-sm text-felt-muted mt-2">
                 <History size={16} className="text-felt-faint shrink-0 mt-0.5" />
                 <span>

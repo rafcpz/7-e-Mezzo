@@ -63,6 +63,13 @@ const proposalsRef = (db: Database, path = '') => ref(db, `proposals/${ROOM}${pa
 const viewersRef = (db: Database, path = '') => ref(db, `viewers/${ROOM}${path}`);
 const claimsRef = (db: Database, path = '') => ref(db, `claims/${ROOM}${path}`);
 
+const handsRef = (db: Database, path = '') => ref(db, `hands/${ROOM}${path}`);
+const movesRef = (db: Database, path = '') => ref(db, `moves/${ROOM}${path}`);
+const hostRef = (db: Database) => ref(db, `hosts/${ROOM}`);
+
+const covered = (extra: Record<string, unknown> = {}) => ({ handId: 'h1', playerId: 'p1', card: 'denari-7', ...extra });
+const move = (extra: Record<string, unknown> = {}) => ({ playerId: 'p1', step: 4, kind: 'card', at: serverTimestamp(), ...extra });
+
 const openRoom = () => set(roomRef(owner), room());
 const propose = (db: Database, uid: string, extra: Record<string, unknown> = {}) =>
   set(proposalsRef(db, `/${uid}`), proposal(extra));
@@ -89,6 +96,14 @@ async function busyRoom() {
   await claim(viewer, 'viewer');
   await propose(viewer, 'viewer');
   await announce(viewer, 'viewer');
+}
+
+/** The same, in the middle of a hand with the app's cards. */
+async function busyTable() {
+  await busyRoom();
+  await set(handsRef(owner, '/viewer'), covered());
+  await set(movesRef(viewer, '/viewer'), move({ kind: 'bet', amountCents: 40 }));
+  await set(hostRef(owner), serverTimestamp());
 }
 
 /** What is stored at `path`, read with the rules off. */
@@ -539,13 +554,126 @@ describe('claims', () => {
   });
 });
 
+describe('covered cards', () => {
+  beforeEach(openSeatedRoom);
+
+  it('the owner writes one, only its phone reads it', async () => {
+    await assertSucceeds(set(handsRef(owner, '/viewer'), covered()));
+    await assertSucceeds(get(handsRef(viewer, '/viewer')));
+    for (const db of [other, anon]) await assertFails(get(handsRef(db, '/viewer')));
+    for (const db of [viewer, other, anon]) await assertFails(get(handsRef(db)));
+    await assertFails(get(ref(viewer, 'hands')));
+    await assertSucceeds(remove(handsRef(owner, '/viewer')));
+  });
+
+  it('nobody else writes or removes one, not even the owner of another room', async () => {
+    await set(handsRef(owner, '/viewer'), covered());
+    await set(ref(other, `rooms/${ROOM.slice(0, -1)}0`), room('other'));
+    for (const db of [viewer, other, anon]) {
+      await assertFails(set(handsRef(db, '/viewer'), covered({ card: 'coppe-1' })));
+      await assertFails(set(handsRef(db, '/other'), covered()));
+      await assertFails(remove(handsRef(db, '/viewer')));
+    }
+  });
+
+  it.each([
+    ['a card that does not exist', covered({ card: 'denari-11' })],
+    ['a zero', covered({ card: 'denari-0' })],
+    ['two cards in one', covered({ card: 'denari-1 coppe-2' })],
+    ['a missing hand', { playerId: 'p1', card: 'denari-7' }],
+    ['a long hand id', covered({ handId: 'x'.repeat(65) })],
+    ['a long player id', covered({ playerId: 'x'.repeat(65) })],
+    ['anything more', covered({ deck: 'coppe-1' })],
+    ['a bare value', 'denari-7'],
+  ])('refuses %s', async (_, value) => {
+    await assertFails(set(handsRef(owner, '/viewer'), value));
+  });
+});
+
+describe('moves', () => {
+  beforeEach(openSeatedRoom);
+
+  it('a phone writes its own for the player it holds; the owner reads them all', async () => {
+    await assertSucceeds(set(movesRef(viewer, '/viewer'), move()));
+    await assertSucceeds(set(movesRef(viewer, '/viewer'), move({ kind: 'bet', amountCents: 40, step: 5 })));
+    await assertSucceeds(get(movesRef(owner)));
+    await assertSucceeds(get(movesRef(viewer, '/viewer')));
+    for (const db of [viewer, other, anon]) await assertFails(get(movesRef(db)));
+    await assertFails(get(movesRef(other, '/viewer')));
+    await assertSucceeds(remove(movesRef(viewer, '/viewer')));
+  });
+
+  it('not for a player of someone else, a free one, or as another phone', async () => {
+    await claim(other, 'other', 'p2');
+    await assertFails(set(movesRef(other, '/other'), move()));
+    await assertFails(set(movesRef(viewer, '/viewer'), move({ playerId: 'p2' })));
+    await assertFails(set(movesRef(viewer, '/viewer'), move({ playerId: 'p3' })));
+    for (const db of [owner, other, anon]) await assertFails(set(movesRef(db, '/viewer'), move()));
+  });
+
+  it('a phone that has let its player go moves no more', async () => {
+    await assertSucceeds(set(movesRef(viewer, '/viewer'), move()));
+    await remove(claimsRef(viewer, '/p1'));
+    await assertFails(set(movesRef(viewer, '/viewer'), move({ step: 5 })));
+  });
+
+  it.each([
+    ['another kind', move({ kind: 'steal' })],
+    ['a bet without amount', move({ kind: 'bet' })],
+    ['an amount without bet', move({ amountCents: 40 })],
+    ['a zero bet', move({ kind: 'bet', amountCents: 0 })],
+    ['a fraction of a cent', move({ kind: 'bet', amountCents: 0.5 })],
+    ['a huge bet', move({ kind: 'bet', amountCents: 10_000_001 })],
+    ['a negative step', move({ step: -1 })],
+    ['half a step', move({ step: 1.5 })],
+    ['no step', { playerId: 'p1', kind: 'card', at: serverTimestamp() }],
+    ['a future time', move({ at: Date.now() + 60_000 })],
+    ['anything more', move({ note: 'x' })],
+  ])('refuses %s', async (_, value) => {
+    await assertFails(set(movesRef(viewer, '/viewer'), value));
+  });
+
+  it('the owner can only clear them', async () => {
+    await set(movesRef(viewer, '/viewer'), move());
+    await assertSucceeds(remove(movesRef(owner)));
+  });
+});
+
+describe('the dealing phone', () => {
+  beforeEach(openRoom);
+
+  it('says it is there; any signed-in phone reads it', async () => {
+    await assertSucceeds(set(hostRef(owner), serverTimestamp()));
+    for (const db of [owner, viewer]) await assertSucceeds(get(hostRef(db)));
+    await assertFails(get(hostRef(anon)));
+    await assertSucceeds(remove(hostRef(owner)));
+  });
+
+  it('nobody else says it, or removes it, and it holds only a time that is not in the future', async () => {
+    await set(hostRef(owner), serverTimestamp());
+    for (const db of [viewer, anon]) {
+      await assertFails(set(hostRef(db), serverTimestamp()));
+      await assertFails(remove(hostRef(db)));
+    }
+    for (const value of ['x', true, Date.now() + 60_000, { at: 1 }]) await assertFails(set(hostRef(owner), value));
+  });
+
+  it('goes when the line drops', async () => {
+    await assertSucceeds(onDisconnect(hostRef(owner)).remove());
+    await set(hostRef(owner), serverTimestamp());
+    goOffline(owner);
+    await vi.waitFor(async () => expect(await stored(`hosts/${ROOM}`)).toBeNull(), { timeout: 5000 });
+    goOnline(owner);
+  });
+});
+
 describe('closing a room', () => {
-  const trees = ['rooms', 'proposals', 'viewers', 'claims'];
+  const trees = ['rooms', 'proposals', 'viewers', 'claims', 'hands', 'moves', 'hosts'];
   const closeAll = (db: Database) =>
     update(ref(db), Object.fromEntries(trees.map((tree) => [`${tree}/${ROOM}`, null])));
 
-  it('the owner deletes the room, proposals, presence and claims with a single update', async () => {
-    await busyRoom();
+  it('the owner deletes the room and all that goes with it in a single update', async () => {
+    await busyTable();
     await assertSucceeds(closeAll(owner));
     for (const tree of trees) expect(await stored(`${tree}/${ROOM}`)).toBeNull();
   });
@@ -555,21 +683,21 @@ describe('closing a room', () => {
   });
 
   it('nobody else can, and nothing is removed', async () => {
-    await busyRoom();
+    await busyTable();
     await assertFails(closeAll(other));
     await assertFails(closeAll(anon));
     for (const tree of trees) expect(await stored(`${tree}/${ROOM}`)).not.toBeNull();
   });
 
   it('deleting the room first loses the right to read what is left', async () => {
-    await busyRoom();
+    await busyTable();
     await remove(roomRef(owner));
     await assertFails(get(proposalsRef(owner)));
     await assertFails(get(viewersRef(owner)));
   });
 
   it('what is left without a room can only be deleted, by anyone signed in who knows the code', async () => {
-    await busyRoom();
+    await busyTable();
     await remove(roomRef(owner));
     for (const db of [owner, other]) {
       await assertFails(get(proposalsRef(db)));
@@ -584,6 +712,11 @@ describe('closing a room', () => {
     await assertFails(claim(viewer, 'viewer', 'p2'));
     await assertFails(claim(other, 'other'));
     await assertFails(remove(claimsRef(anon)));
+    await assertFails(set(handsRef(owner, '/viewer'), covered()));
+    await assertFails(set(movesRef(viewer, '/viewer'), move()));
+    await assertFails(set(hostRef(owner), serverTimestamp()));
+    for (const node of [handsRef(anon), movesRef(anon), hostRef(anon)]) await assertFails(remove(node));
+    for (const node of [handsRef(other), movesRef(other), hostRef(other)]) await assertSucceeds(remove(node));
     await assertSucceeds(remove(proposalsRef(other)));
     await assertSucceeds(remove(viewersRef(other)));
     await assertSucceeds(remove(claimsRef(other)));
@@ -627,9 +760,21 @@ describe('priorities', () => {
     ['the list of phones', () => setPriority(viewersRef(owner), big)],
     ['a connected phone', () => setWithPriority(viewersRef(viewer, '/viewer'), serverTimestamp(), big)],
     ['the list of claims', () => setPriority(claimsRef(owner), big)],
+    ['the list of covered cards', () => setPriority(handsRef(owner), big)],
+    ['a covered card', () => setWithPriority(handsRef(owner, '/viewer'), covered(), big)],
+    ['the card itself', () => setPriority(handsRef(owner, '/viewer/card'), big)],
+    ['the hand of a covered card', () => setPriority(handsRef(owner, '/viewer/handId'), big)],
+    ['the player of a covered card', () => setPriority(handsRef(owner, '/viewer/playerId'), big)],
+    ['a move', () => setWithPriority(movesRef(viewer, '/viewer'), move(), big)],
+    ['the player of a move', () => setPriority(movesRef(viewer, '/viewer/playerId'), big)],
+    ['the step of a move', () => setPriority(movesRef(viewer, '/viewer/step'), big)],
+    ['the kind of a move', () => setPriority(movesRef(viewer, '/viewer/kind'), big)],
+    ['the amount of a move', () => setPriority(movesRef(viewer, '/viewer/amountCents'), big)],
+    ['the time of a move', () => setPriority(movesRef(viewer, '/viewer/at'), big)],
+    ['the dealing phone', () => setWithPriority(hostRef(owner), serverTimestamp(), big)],
     ['a claim', () => setWithPriority(claimsRef(viewer, '/p1'), 'viewer', big)],
   ] as const)('cannot be hidden on %s', async (node, write) => {
-    if (node !== 'a new room') await busyRoom();
+    if (node !== 'a new room') await busyTable();
     await assertFails(write());
   });
 });

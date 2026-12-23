@@ -52,6 +52,45 @@
           ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && newData.isNumber() && newData.val() <= now && newData.getPriority() === null"
         }
       }
+    },
+    "hands": {
+      "$room": {
+        ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (!newData.exists() && !root.child('rooms').child($room).exists()))",
+        ".validate": "newData.hasChildren() && newData.getPriority() === null",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && $uid.length <= 128 && newData.hasChildren(['handId','playerId','card']) && newData.getPriority() === null",
+          "handId": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.getPriority() === null" },
+          "playerId": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.getPriority() === null" },
+          "card": { ".validate": "newData.isString() && newData.val().matches(/^(denari|coppe|spade|bastoni)-([1-9]|10)$/) && newData.getPriority() === null" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "moves": {
+      "$room": {
+        ".read": "auth != null && root.child('rooms').child($room).child('owner').val() === auth.uid",
+        ".write": "auth != null && !newData.exists() && (root.child('rooms').child($room).child('owner').val() === auth.uid || !root.child('rooms').child($room).exists())",
+        ".validate": "newData.hasChildren() && newData.getPriority() === null",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (root.child('rooms').child($room).exists() && root.child('claims').child($room).child(newData.child('playerId').val()).val() === auth.uid))",
+          ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && newData.hasChildren(['playerId','step','kind','at']) && newData.hasChild('amountCents') === (newData.child('kind').val() === 'bet') && newData.getPriority() === null",
+          "playerId": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.getPriority() === null" },
+          "step": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && newData.getPriority() === null" },
+          "kind": { ".validate": "newData.isString() && newData.val().matches(/^(deal|bet|card|stand)$/) && newData.getPriority() === null" },
+          "amountCents": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && newData.getPriority() === null" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now && newData.getPriority() === null" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "hosts": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('rooms').child($room).child('owner').val() === auth.uid || (!newData.exists() && !root.child('rooms').child($room).exists()))",
+        ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && newData.isNumber() && newData.val() <= now && newData.getPriority() === null"
+      }
     }
   }
 }

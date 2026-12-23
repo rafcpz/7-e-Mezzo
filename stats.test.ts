@@ -5,6 +5,8 @@ import { createGameState, DEFAULT_RULES } from './gameState';
 import { anteMovements, handMovements, collectMovements } from './balances';
 import { GameLog, GameState, Movement, SavedGame } from './types';
 import { STORAGE_KEY, loadGame } from './storage';
+import { cryptoInt } from './carte/deck';
+import { newCards } from './carte/hand';
 
 const NAMES = ['Anna', 'Bruno', 'Carla'];
 
@@ -648,4 +650,20 @@ describe('old saves (no dealerId, rules or firstDealerId)', () => {
     expect(s.rules).toEqual(DEFAULT_RULES);
     expect(s.firstDealerId).toBe('p1');
   });
+});
+
+it('a skipped player counts for the giri as one who played', () => {
+  const run = (skip: boolean) => {
+    const cards = newCards(cryptoInt);
+    let k = 0;
+    const store = createGameStore({ version: 1, state: baseState(), history: [], cards }, { save: vi.fn(), newId: () => `id${++k}` });
+    store.getState().collectAntes();
+    if (skip) expect(store.getState().skipPlayer('p2')).toBe(true);
+    else store.getState().playHand('p2', 0.2, 'dealer');
+    store.getState().playHand('p3', 0.2, 'dealer');
+    store.getState().closeBank();
+    return giriOf(statsOf(store));
+  };
+  expect(run(true)).toEqual([2, 1, 0]);
+  expect(run(true)).toEqual(run(false));
 });

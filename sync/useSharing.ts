@@ -4,7 +4,9 @@
 // the same stored room.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameState } from '../types';
-import type { HostStatus, HostSync } from './hostSync';
+import type { GameStore } from '../gameStore';
+import type { MoveKind } from './cardMove';
+import type { HostCards, HostStatus, HostSync } from './hostSync';
 import type { AcceptedBet, TableNow } from './proposalDesk';
 import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './room';
 import { loadChannel, withChannel } from './loadChannel';
@@ -23,6 +25,8 @@ export interface SharingOptions {
   betChange?: ViewBetChange | null; // the same object for as long as it stands: it is published when it changes
   own?: string | null; // the player this phone is («Io sono»): claimed, so no other phone can be them
   onTurnedAway?: (playerId: string) => void; // another phone had that player first
+  /** Only for a game with the app's own cards (it never changes during a game). */
+  cards?: { store: GameStore; challengerId: () => string };
 }
 
 export interface Sharing {
@@ -31,6 +35,9 @@ export interface Sharing {
   status: 'off' | HostStatus;
   viewers: number | null; // connected phones; null when not sharing, not live or unknown
   taken: string[]; // the players other phones hold
+  missing: string[] | null; // the app's cards: the players with no phone; null while that is not known
+  refused: boolean; // the app's cards: the database refuses them, its rules are old
+  play(playerId: string, kind: MoveKind, amountCents?: number): boolean; // this phone's own tap
   start(): Promise<void>;
   stop(): Promise<void>;
 }
@@ -38,12 +45,18 @@ export interface Sharing {
 export function useSharing(
   state: GameState,
   challengerId: string,
-  { table, betChange = null, own = null, onTurnedAway }: SharingOptions = {},
+  { table, betChange = null, own = null, onTurnedAway, cards }: SharingOptions = {},
 ): Sharing {
   const [available] = useState(() => syncAvailable());
   // The latest bridge, so that the HostSync need not be created again when it changes
   const tableRef = useRef(table);
   tableRef.current = table;
+  const cardsRef = useRef(cards);
+  cardsRef.current = cards;
+  const ownRef = useRef(own);
+  ownRef.current = own;
+  const [missing, setMissing] = useState<string[] | null>(null);
+  const [refused, setRefused] = useState(false);
   const [viewers, setViewers] = useState<number | null>(null);
   // A room stored on this device is resumed without a new warning: consent was given for this game
   const [roomId, setRoomId] = useState<string | null>(() => (syncAvailable() ? loadHostedRoom() : null));
@@ -58,14 +71,23 @@ export function useSharing(
     let cancelled = false;
     let created: HostSync | null = null;
     // The sync code loads together with the channel, so it stays out of the main chunk
-    Promise.all([loadChannel(), import('./hostSync')]).then(
-      ([channel, { HostSync }]) => {
+    const desk = cardsRef.current ? import('./cardDesk') : null;
+    Promise.all([loadChannel(), import('./hostSync'), desk]).then(
+      ([channel, { HostSync }, desk]) => {
         if (cancelled) return; // unmounted while the channel loaded: nothing may stay live
         if (!channel) { setStatus('error'); return; }
         const bridge = tableRef.current && {
           current: () => tableRef.current!.current(),
           onAccepted: (bet: AcceptedBet) => tableRef.current!.onAccepted(bet),
         };
+        const dealing: HostCards | undefined = desk && cardsRef.current ? {
+          CardDesk: desk.CardDesk,
+          store: cardsRef.current.store,
+          challengerId: () => cardsRef.current!.challengerId(),
+          ownPlayerId: () => ownRef.current,
+          onMissing: ids => { if (!cancelled) setMissing(ids); },
+          onRefused: is => { if (!cancelled) setRefused(is); },
+        } : undefined;
         try {
           created = new HostSync({
             channel,
@@ -73,6 +95,7 @@ export function useSharing(
             onStatus: s => { if (!cancelled) setStatus(s); },
             onViewers: n => { if (!cancelled) setViewers(n); },
             ...bridge,
+            cards: dealing,
           });
         } catch {
           setStatus('error');
@@ -86,18 +109,24 @@ export function useSharing(
       cancelled = true;
       created?.stop();
       setViewers(null);
+      setMissing(null);
+      setRefused(false);
     };
   }, [roomId, attempt]);
 
   // Publishes the current state; also runs once the HostSync exists, so a resume publishes promptly
+  const cardsNow = cards ? cards.store.getState().cards : null;
   useEffect(() => {
-    host?.update(state, challengerId, betChange);
+    host?.update(state, challengerId, betChange, cardsNow);
     // A failed load is tried again on the next change of the game
     if (host === null && roomId !== null && status === 'error') {
       setStatus('starting');
       setAttempt(a => a + 1);
     }
-  }, [host, state, challengerId, betChange]);
+  }, [host, state, challengerId, betChange, cardsNow]);
+
+  // The player this phone is needs no other: who is missing, and where the covered cards go, change
+  useEffect(() => host?.refreshCards(), [host, own]);
 
   // Who holds which player. Only once the room is there: the database refuses a claim before that
   const published = host !== null && status !== 'starting';
@@ -157,5 +186,10 @@ export function useSharing(
     }
   }, [roomId, host]);
 
-  return { available, roomId, status, viewers: status === 'live' ? viewers : null, taken, start, stop };
+  const play = useCallback(
+    (playerId: string, kind: MoveKind, amountCents?: number) => host?.play(playerId, kind, amountCents) ?? false,
+    [host],
+  );
+
+  return { missing, refused, play, available, roomId, status, viewers: status === 'live' ? viewers : null, taken, start, stop };
 }

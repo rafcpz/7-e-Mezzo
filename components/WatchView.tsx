@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { CardsBoundary } from './CardsBoundary';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
@@ -18,6 +19,9 @@ import type { ViewSnapshot } from '../sync/snapshot';
 // The page of someone watching a shared game: it can only propose its own bet. One player is on one
 // phone at a time. It must not import the game store, the coin sounds or the coin plate: it draws the
 // snapshot it receives.
+
+// The app's own cards, with their drawings: only for a game that uses them
+const CardPlay = lazy(() => import('./CardPlay'));
 
 const noop = () => {};
 const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -101,6 +105,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
 
   return (
     <Table
+      roomId={roomId}
       snapshot={snapshot}
       meId={me.id}
       watch={watch}
@@ -129,6 +134,7 @@ const NewerMessage: React.FC = () => (
 );
 
 const Table: React.FC<{
+  roomId: string;
   snapshot: ViewSnapshot;
   meId: string;
   watch: ReturnType<typeof useWatch>;
@@ -136,7 +142,7 @@ const Table: React.FC<{
   onChange: () => void;
   sound: boolean;
   onSound: () => void;
-}> = ({ snapshot, meId, watch, link, onChange, sound, onSound }) => {
+}> = ({ roomId, snapshot, meId, watch, link, onChange, sound, onSound }) => {
   const me = snapshot.players.find(p => p.id === meId)!;
   const stale = staleSeconds(watch, watch.now);
   const seated: Player[] = snapshot.players
@@ -157,6 +163,78 @@ const Table: React.FC<{
           ? 'Questa pagina è vecchia: aggiornala per vedere la partita.'
           : 'In diretta';
 
+  // The same on both pages, with a real deck and with the app's cards
+  const identityRow = (
+    <div className="mt-1 flex items-center justify-center">
+      <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
+        Non sei tu?
+      </button>
+      <button
+        type="button"
+        aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
+        aria-pressed={sound}
+        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-felt-text cursor-pointer"
+        onClick={onSound}
+      >
+        {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+      </button>
+    </div>
+  );
+  const statusLine = (
+    <p data-testid="watch-status" className="text-center text-sm text-felt-text">
+      {status} · {timeFormat.format(new Date(snapshot.at))}
+      {watch.phase === 'newer' && (
+        <>
+          {' '}
+          <button type="button" className="min-h-[44px] px-3 underline cursor-pointer" onClick={() => location.reload()}>
+            Aggiorna
+          </button>
+        </>
+      )}
+    </p>
+  );
+  const rest = (
+    <>
+      <section>
+        <PlayerStrip players={seated} dealerId={snapshot.dealerId} meId={me.id} balances={balances} played={played} cardRef={noop} />
+        {left.length > 0 && (
+          <p className="mt-2 text-sm text-felt-text">
+            Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="font-display text-lg text-white mb-1">Ultime mani</h2>
+        <ul className="flex flex-col gap-1 text-sm">
+          {snapshot.recent.map(l => (
+            <li key={l.id} className="flex justify-between gap-3">
+              <span className="min-w-0">{l.message}</span>
+              {l.amount !== undefined && <span className="shrink-0 tabular-nums">{formatBalance(l.amount)}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+
+  if (snapshot.table) {
+    return (
+      <main className="card-page mx-auto flex min-h-screen max-w-md flex-col gap-4 px-4 pb-6 pt-1.5 font-sans text-felt-text">
+        <CardsBoundary>
+          <Suspense fallback={<div className="min-h-[600px]" />}>
+            <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={snapshot.table} me={me} phase={watch.phase} chime={sound} />
+          </Suspense>
+        </CardsBoundary>
+        {rest}
+        <div>
+          {statusLine}
+          {identityRow}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen px-4 py-6 font-sans text-felt-text max-w-md mx-auto flex flex-col gap-5">
       <section className="text-center">
@@ -168,33 +246,10 @@ const Table: React.FC<{
         >
           {formatBalance(me.balance)}
         </p>
-        <div className="mt-1 flex items-center justify-center">
-          <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
-            Non sei tu?
-          </button>
-          <button
-            type="button"
-            aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
-            aria-pressed={sound}
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-felt-text cursor-pointer"
-            onClick={onSound}
-          >
-            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
-          </button>
-        </div>
+        {identityRow}
       </section>
 
-      <p data-testid="watch-status" className="text-center text-sm text-felt-text">
-        {status} · {timeFormat.format(new Date(snapshot.at))}
-        {watch.phase === 'newer' && (
-          <>
-            {' '}
-            <button type="button" className="min-h-[44px] px-3 underline cursor-pointer" onClick={() => location.reload()}>
-              Aggiorna
-            </button>
-          </>
-        )}
-      </p>
+      {statusLine}
 
       <section className="rounded-2xl bg-black/20 px-4 py-3 text-center">
         <p className="text-sm text-felt-soft">Piatto</p>
@@ -217,26 +272,7 @@ const Table: React.FC<{
         chime={sound}
       />
 
-      <section>
-        <PlayerStrip players={seated} dealerId={snapshot.dealerId} meId={me.id} balances={balances} played={played} cardRef={noop} />
-        {left.length > 0 && (
-          <p className="mt-2 text-sm text-felt-text">
-            Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}
-          </p>
-        )}
-      </section>
-
-      <section>
-        <h2 className="font-display text-lg text-white mb-1">Ultime mani</h2>
-        <ul className="flex flex-col gap-1 text-sm">
-          {snapshot.recent.map(l => (
-            <li key={l.id} className="flex justify-between gap-3">
-              <span className="min-w-0">{l.message}</span>
-              {l.amount !== undefined && <span className="shrink-0 tabular-nums">{formatBalance(l.amount)}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {rest}
     </main>
   );
 };
