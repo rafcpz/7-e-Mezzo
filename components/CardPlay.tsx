@@ -10,7 +10,6 @@ import { whoDecides } from '../carte/turn';
 import { outcomeText, sum, to, waitingFor } from '../carte/words';
 import { formatBalance, formatEuro } from '../balances';
 import { haptic } from '../haptics';
-import { loadSettings } from '../settings';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
 import type { TableView } from '../sync/tableView';
 import { useCardLink } from '../sync/useCardLink';
@@ -29,12 +28,13 @@ interface Props {
   me: ViewPlayer;
   phase: WatchPhase;
   chime: boolean;
+  skin: string;
 }
 
-export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, chime }) => {
+export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, chime, skin: skinId }) => {
   const link = useCardLink(roomId, me.id, table.step);
   const settled = useSettled(table.step);
-  const [skin] = React.useState(() => skinOf(loadSettings().cardSkin));
+  const skin = skinOf(skinId);
   const nameOf = (id: string | null) => snapshot.players.find(p => p.id === id)?.name ?? '';
 
   const open = table.phase === 'bet' || table.phase === 'challenger' || table.phase === 'dealer';

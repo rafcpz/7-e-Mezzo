@@ -1,9 +1,11 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { CardsBoundary } from './CardsBoundary';
+import { SharePanelBoundary } from './SharePanelBoundary';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
+import { loadSettings, saveCardSkin } from '../settings';
 import { giroText } from '../sync/giroText';
 import { loadIdentity, loadTurnSound, saveIdentity, saveTurnSound } from '../sync/room';
 import { unlockChime } from '../sync/turnChime';
@@ -22,6 +24,7 @@ import type { ViewSnapshot } from '../sync/snapshot';
 
 // The app's own cards, with their drawings: only for a game that uses them
 const CardPlay = lazy(() => import('./CardPlay'));
+const DeckPicker = lazy(() => import('./DeckPicker'));
 
 const noop = () => {};
 const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -144,6 +147,8 @@ const Table: React.FC<{
   onSound: () => void;
 }> = ({ roomId, snapshot, meId, watch, link, onChange, sound, onSound }) => {
   const me = snapshot.players.find(p => p.id === meId)!;
+  const [skin, setSkin] = useState(() => loadSettings().cardSkin);
+  const [pickingDeck, setPickingDeck] = useState(false);
   const stale = staleSeconds(watch, watch.now);
   const seated: Player[] = snapshot.players
     .filter(p => !p.away)
@@ -169,6 +174,11 @@ const Table: React.FC<{
       <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
         Non sei tu?
       </button>
+      {snapshot.table && (
+        <button type="button" aria-haspopup="dialog" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={() => setPickingDeck(true)}>
+          Mazzo
+        </button>
+      )}
       <button
         type="button"
         aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
@@ -223,7 +233,7 @@ const Table: React.FC<{
       <main className="card-page mx-auto flex min-h-screen max-w-md flex-col gap-4 px-4 pb-6 pt-1.5 font-sans text-felt-text">
         <CardsBoundary>
           <Suspense fallback={<div className="min-h-[600px]" />}>
-            <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={snapshot.table} me={me} phase={watch.phase} chime={sound} />
+            <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={snapshot.table} me={me} phase={watch.phase} chime={sound} skin={skin} />
           </Suspense>
         </CardsBoundary>
         {rest}
@@ -231,6 +241,13 @@ const Table: React.FC<{
           {statusLine}
           {identityRow}
         </div>
+        {pickingDeck && (
+          <SharePanelBoundary title="Mazzo" message="Non riesco a caricare i mazzi. Controlla la connessione e ricarica la pagina." onClose={() => setPickingDeck(false)}>
+            <Suspense fallback={null}>
+              <DeckPicker chosen={skin} onChoose={id => { saveCardSkin(id); setSkin(id); }} onClose={() => setPickingDeck(false)} />
+            </Suspense>
+          </SharePanelBoundary>
+        )}
       </main>
     );
   }
