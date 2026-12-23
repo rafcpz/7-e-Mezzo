@@ -45,15 +45,37 @@ Funzionalità discusse e rimandate (dicembre 2026).
 
 ## Condivisione (Firebase) da tenere d'occhio
 
+Esaminate il 23 dicembre 2026 stanze abbandonate, abusi e limiti: **per ora non si cambia nulla**. Se un giorno
+serve, il consiglio è 1A + 2B + 3A (niente carta né piano a pagamento).
+
 - **Stanze abbandonate:** quelle non chiuse con "Esci" o "Smetti di condividere" restano nel database, insieme
   alle proposte (`proposals/<codice>`; le presenze in `viewers` e i posti in `claims` spariscono da soli quando il
-  telefono si scollega, ma non quelli presi da un'app modificata). Oggi si cancellano a mano da Realtime Database
-  (`rooms`, `proposals`, `viewers`, `claims`); decidere se serve una pulizia o una scadenza automatica.
-- **Limiti del piano gratuito (Spark):** non ancora verificati (connessioni contemporanee, dati scaricati); ora
-  si collegano e accedono anche i telefoni che guardano. Controllarli nella documentazione di Firebase e
-  impostare un avviso di quota.
+  telefono si scollega, ma non quelli presi da un'app modificata). Resta anche una stanza chiusa senza rete se poi
+  si chiude la pagina: l'app ne dimentica il codice prima che la cancellazione riesca. Oggi si cancellano a mano da
+  Realtime Database (`rooms`, `proposals`, `viewers`, `claims`, `hands`, `moves`, `hosts`). Lo spazio non è un problema (circa 3 KB a stanza);
+  il fastidio è che nomi e saldi restano leggibili a chi ha il link. Possibilità:
+  - **1A (consigliata), pulizia fatta dall'app:** ricordare le chiusure non riuscite e riprovarle; all'avvio
+    cancellare la stanza di una partita ferma da più di 12 ore (chi guarda la vede già finita; riprendendo la
+    partita si ripubblica con lo stesso link). Non copre un telefono che non riapre mai l'app;
+  - 1B, in più una scadenza nelle regole: dopo 7 giorni chiunque riapra il vecchio link la fa cancellare;
+  - 1C, pulizia quotidiana sul server (Cloud Functions): richiede il piano a pagamento (Blaze) e una carta.
+- **Limiti del piano gratuito (Spark),** letti nella documentazione ufficiale il 23 dicembre 2026
+  ([prezzi](https://firebase.google.com/pricing),
+  [limiti](https://firebase.google.com/docs/database/usage/limits),
+  [consumi](https://firebase.google.com/docs/database/usage/billing),
+  [piani](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)): 100 connessioni insieme, 1 GB
+  archiviato, 10 GB scaricati al mese. Una serata con 8 giocatori (stima: istantanee misurate da circa 3 KB,
+  400-600 aggiornamenti, 8 telefoni che guardano) scarica 10-20 MB e usa 9 connessioni: circa 500 serate al mese, o
+  11 tavoli insieme. Oltre le 100 connessioni le nuove sono rifiutate e le altre continuano; oltre i dati la
+  condivisione si ferma fino al mese dopo. La partita sul telefono del banco va avanti comunque. Contano nei
+  consumi anche le richieste negate dalle regole. Possibilità:
+  - **3A (consigliata), restare su Spark** e attivare le email che avvisano prima del limite (console Firebase →
+    campanella → impostazioni → Realtime Database; quella a limite raggiunto è già attiva). Correggere allora il
+    passo 7 di `firebase/SETUP.md`: il budget di Google Cloud che indica serve solo con il piano a pagamento;
+  - 3B, piano a pagamento: toglie il blocco, ma serve una carta e un abuso può costare denaro. Sconsigliato.
 - **Con le carte dell'app si scrive di più:** ogni mossa è una scrittura del giocatore, una nuova istantanea e a volte una
-  carta privata. Da misurare una serata vera contro i limiti del piano gratuito.
+  carta privata. La stima qui sopra vale per il mazzo vero: con le carte dell'app è da misurare. Anche consumando
+  dieci volte tanto (200 MB a serata) resterebbero circa 50 serate al mese.
 - **Limiti dell'accesso anonimo:**
   - con le carte dell'app pesa di più: chi ha il link e prende il nome di un giocatore non collegato riceve le sue carte
     coperte. Il link va dato solo a chi gioca;
@@ -69,7 +91,18 @@ Funzionalità discusse e rimandate (dicembre 2026).
     li trovano "già su un altro telefono". Rimedio: "Smetti di condividere" e condividi di nuovo, con un link
     nuovo;
   - gli account anonimi si accumulano in Authentication → "Utenti";
-  - se serve proteggersi di più: App Check.
+  - se serve proteggersi di più:
+    - **2B (consigliata), una regola più stretta** sui posti, solo per i giocatori che compaiono nell'istantanea:
+      in `claims/$room/$player`, `.validate` con in più
+      `root.child('rooms').child($room).child('snapshot').val().contains('\"id\":\"' + $player + '\",\"name\":')`
+      (scritta come va nel JSON). Provata sull'emulatore prima delle carte dell'app (da riprovare): blocca i posti inventati e non richiede modifiche
+      all'app. Le stanze finte dei test vanno riempite con dei giocatori, e 4 test di `rules.emulator.ts` che usano
+      giocatori inventati vanno aggiornati. Le regole vanno poi ripubblicate a mano. Non impedisce di occupare i
+      nomi veri;
+    - 2C, App Check con reCAPTCHA Enterprise: gratis fino a 10.000 verifiche al mese (circa 130 serate), ma
+      aggiunge un servizio di Google al sito, può bloccare amici in regola e non ferma chi usa il sito vero con il
+      link;
+    - gli account anonimi si possono lasciar stare: il limite è 100 milioni.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
   chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano. Condividono anche il
   posto: possono essere lo stesso giocatore, e per il database sono un telefono solo. Con le carte dell'app ricevono la
