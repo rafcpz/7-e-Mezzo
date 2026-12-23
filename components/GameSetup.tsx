@@ -1,18 +1,57 @@
 import React, { useState } from 'react';
 import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../balances';
 import type { GameRules } from '../types';
-import { loadSettings } from '../settings';
+import { loadSettings, type DeckChoice } from '../settings';
+import { syncAvailable } from '../sync/syncConfig';
 import { SETUP_DEFAULT_RULES } from '../gameState';
 import { isNameTaken } from '../names';
 import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface GameSetupProps {
-  onStartGame: (players: string[], ante: number, rules: GameRules) => void;
+  onStartGame: (players: string[], ante: number, rules: GameRules, deck: DeckChoice) => void;
 }
 
 const ANTE_PRESETS = [0.2, 0.5, 1] as const;
 const GIRI_OPTIONS: (number | null)[] = [1, 2, 3, 4, null];
 const NAME_TAKEN = "C'è già un giocatore con questo nome.";
+
+const DECKS: Array<{ value: DeckChoice; label: string; note: string }> = [
+  { value: 'nostro', label: 'Con il nostro mazzo', note: "L'app tiene il piatto e i conti" },
+  { value: 'app', label: "Con le carte dell'app", note: 'Serve un telefono con internet per ogni giocatore' },
+];
+
+/** One tab stop, and the arrows move the choice, as radios do. */
+const DeckChoiceRow: React.FC<{ deck: DeckChoice; onChoose: (deck: DeckChoice) => void }> = ({ deck, onChoose }) => (
+  <div
+    role="radiogroup"
+    aria-label="Con quali carte si gioca"
+    className="setup-deck grid grid-cols-2 gap-2 border-b border-white/10 p-3"
+    onKeyDown={e => {
+      if (!e.key.startsWith('Arrow')) return;
+      e.preventDefault();
+      const i = DECKS.findIndex(d => d.value !== deck);
+      onChoose(DECKS[i].value);
+      e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i].focus();
+    }}
+  >
+    {DECKS.map(({ value, label, note }) => (
+      <button
+        key={value}
+        type="button"
+        role="radio"
+        aria-checked={deck === value}
+        tabIndex={deck === value ? 0 : -1}
+        aria-describedby={`mazzo-${value}`}
+        aria-label={label}
+        onClick={() => onChoose(value)}
+        className={`min-h-[64px] rounded-xl px-3 py-2 text-left ${deck === value ? 'bg-gold text-ink' : 'bg-black/25 text-white hover:bg-black/40'}`}
+      >
+        <span className="block font-bold leading-tight">{label}</span>
+        <span id={`mazzo-${value}`} className={`mt-0.5 block text-[13px] leading-tight ${deck === value ? 'text-ink' : 'text-felt-soft'}`}>{note}</span>
+      </button>
+    ))}
+  </div>
+);
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
@@ -21,6 +60,9 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [anteInput, setAnteInput] = useState<string>(last ? formatAmountInput(last.ante) : '0,20');
   const [allowAllIn, setAllowAllIn] = useState<boolean>((last?.rules ?? SETUP_DEFAULT_RULES).allowAllInFirstGiro);
   const [giri, setGiri] = useState<number | null>((last?.rules ?? SETUP_DEFAULT_RULES).giriPerDealer);
+  // The app's cards travel to the players' phones: without sharing there is nothing to choose
+  const [canDeal] = useState(() => syncAvailable());
+  const [deck, setDeck] = useState<DeckChoice>(canDeal && last?.deck === 'app' ? 'app' : 'nostro');
   const ante = parseAmount(anteInput);
   const anteError =
     validateAmount(anteInput) ??
@@ -90,7 +132,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
   const handleStart = () => {
     if (names.length >= 2 && !anteError) {
-      onStartGame(names, ante, { allowAllInFirstGiro: allowAllIn, giriPerDealer: giri });
+      onStartGame(names, ante, { allowAllInFirstGiro: allowAllIn, giriPerDealer: giri }, deck);
     }
   };
 
@@ -136,6 +178,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
       </div>
 
       <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
+        {canDeal && <DeckChoiceRow deck={deck} onChoose={setDeck} />}
         <div className="setup-players p-5">
           <div className="flex justify-between items-end mb-4">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">

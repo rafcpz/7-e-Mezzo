@@ -36,6 +36,26 @@ interface Props {
   onSeatChanges: () => void;
 }
 
+/** Between two banks: the antes, and who comes and goes. */
+export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'>> = ({ game, sound, onCollect, onSeatChanges }) => (
+  <>
+    <button
+      onClick={() => { haptic(10, sound); onCollect(); }}
+      className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
+    >
+      Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
+    </button>
+    {canChangeSeats(game) && (
+      <button
+        onClick={() => { haptic(6, sound); onSeatChanges(); }}
+        className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
+      >
+        Chi entra, chi esce?
+      </button>
+    )}
+  </>
+);
+
 export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
@@ -44,20 +64,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   if (!game.roundActive) {
     return (
       <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
-        <button
-          onClick={() => { tap(10); onCollect(); }}
-          className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
-        >
-          Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
-        </button>
-        {canChangeSeats(game) && (
-          <button
-            onClick={() => { tap(6); onSeatChanges(); }}
-            className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
-          >
-            Chi entra, chi esce?
-          </button>
-        )}
+        <AnteControls game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
       </div>
     );
   }
