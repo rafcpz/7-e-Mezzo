@@ -12,6 +12,14 @@ Funzionalità discusse e rimandate (dicembre 2026).
   audio in diretta (WebRTC), quindi nessun server in più. Da valutare: un formato audio che si senta sia su iPhone sia su
   Android, consenso al microfono, primo tocco per far partire l'audio, peso sul piano gratuito, regole nuove, spenta quando
   si è allo stesso tavolo.
+- **Mazzi regionali per le carte dell'app:** oltre alle napoletane, che ci sono già, le romagnole, le piacentine e magari
+  altre (siciliane, trevisane…), da scegliere nel menu. Il codice prevede già più mazzi (`carte/skin.ts`,
+  `settings.cardSkin`), ma ne ha uno solo e nessuna voce di menu. Disegni originali, non copiati dai mazzi in commercio.
+- **Giocatori guidati dall'app («IA»),** con le carte dell'app: per giocare da soli, senza altri utenti, o per riempire il
+  tavolo insieme ad altri. Li fa giocare il telefono che dà le carte, quindi non serve un telefono per loro; da soli
+  dovrebbe bastare anche senza internet e senza condividere. Da decidere: quanto rischiano e quanto puntano (magari più
+  caratteri), come tengono il banco, le pause prima di una mossa e come si riconoscono al tavolo. Ognuno decide solo con le
+  carte che un giocatore vedrebbe al suo posto, mai con il mazzo o le carte coperte degli altri.
 
 ## Prima di pubblicare
 
