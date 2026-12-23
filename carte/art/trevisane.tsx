@@ -242,7 +242,7 @@ const shield: Hat = (k) => (
 );
 /** A bare head: only the hair on the forehead. */
 const fringe: Hat = (k) => p('M-11 -2 C-14 -16 14 -16 11 -2 C7 -8 2 -7 0 -9 C-2 -7 -7 -8 -11 -2Z', k.red);
-/** A staff with a lily, and the orb in the hand before the chest. */
+/** A staff with a lily. */
 const sceptre: Hat = (k) => (
   <>
     {line('M85 32 L70 92', 4)}
@@ -250,17 +250,9 @@ const sceptre: Hat = (k) => (
     {p('M86 14 C92 20 91 25 88 29 L93 27 L92 34 L80 32 L81 25 L84 28 C81 23 82 18 86 14Z', k.yellow)}
   </>
 );
-const orb: Hat = (k) => at(56, 63, 1, (
-  <>
-    {c(0, 0, 9.4, k.blue)}
-    {line('M-9 -1 Q0 3 9 -1 M0 -9 L0 1', 2, k.yellow)}
-    {p('M-1.4 -18 L1.4 -18 L1.4 -15.4 L4 -15.4 L4 -12.6 L1.4 -12.6 L1.4 -9 L-1.4 -9 L-1.4 -12.6 L-4 -12.6 L-4 -15.4 L-1.4 -15.4Z', k.yellow)}
-  </>
-));
-
 const KINGS: Record<Suit, Bust> = {
   denari: { main: 'yellow', under: 'blue', trim: 'red', cloak: 'blue', sleeve: 'yellow', hair: 'white', hat: crown, extra: sceptre, beard: 'full' },
-  coppe: { main: 'blue', under: 'yellow', trim: 'green', cloak: 'blue', sleeve: 'red', hair: 'brown', hat: closedCrown, extra: orb, beard: 'moustache', flip: true },
+  coppe: { main: 'blue', under: 'yellow', trim: 'green', cloak: 'blue', sleeve: 'red', hair: 'brown', hat: closedCrown, beard: 'moustache', flip: true },
   spade: { main: 'blue', under: 'red', trim: 'green', cloak: 'red', sleeve: 'yellow', hair: 'ink', hat: crownedHelm, extra: spear, beard: 'full' },
   bastoni: { main: 'red', under: 'yellow', trim: 'blue', cloak: 'yellow', sleeve: 'blue', hair: 'brown', hat: crownedTurban, extra: shield, beard: 'moustache', flip: true },
 };

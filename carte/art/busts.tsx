@@ -137,7 +137,7 @@ export function mounted(suit: Suit, look: Mounted, k: SkinColors, { pips, flower
       {flowered && flowers(k, [[51, 60], [55, 67]], k[look.trim === look.sleeve ? 'red' : look.trim])}
       {hand(54, 77, k)}
       {look.extra?.(k)}
-      {raised(suit, 14, 47, k, pips)}
+      {isLong(suit) ? raised(suit, 14, 47, k, pips) : at(11.4, 32, 0.6, pips[suit](k))}
       {p('M31 53 C24 54 23 60 22 63 L20.4 55 L8 55 C5 70 10 81 21 79 C29 77 33 69 34 62Z', sleeve)}
       {flowered && flowers(k, [[14, 63], [18, 72], [27, 67]], k[look.trim === look.sleeve ? 'red' : look.trim])}
       {arm(14, 47, k, flowered ? k.red : k.white)}

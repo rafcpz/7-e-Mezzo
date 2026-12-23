@@ -7,7 +7,7 @@ import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
 import { singleEagle } from './eagle';
 import { belfry, humpedBridge, palazzo, poplar } from './emblems';
-import { beret, closedCrown, crown, crownedHelm, crownedTurban, featheredCap, features, plumedHat, turban, type Hat } from './figures';
+import { beret, closedCrown, crown, crownedHelm, crownedTurban, featheredCap, features, hand, plumedHat, turban, type Hat } from './figures';
 import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
 
@@ -134,11 +134,12 @@ function cherub(k: SkinColors) {
     <>
       {line(garland, 9)}
       {line(garland, 7, k.green)}
-      {p('M26 72 C8 72 2 58 6 44 C14 46 26 54 32 66Z', k.red)}
-      {p('M44 72 C54 70 60 60 58 48 C50 50 44 56 40 66Z', k.red)}
+      {p('M30 78 C18 92 4 88 0 74 C-2 64 0 54 4 48 C8 58 20 64 32 70Z', k.red)}
+      {line('M4 66 Q12 78 24 78 M2 76 Q10 84 20 82', 1)}
+      {p('M40 72 C50 70 58 62 59 52 C52 56 46 60 40 68Z', k.red)}
       {/* The sabre, point up */}
-      {p('M58 104 C61 72 62 42 54 12 C70 34 74 72 69 104Z', k.blue)}
-      {line('M62 32 C67 56 67 80 64 102', 0.9)}
+      {p('M60 104 C62 76 63 50 58 27 C71 46 74 76 70 104Z', k.blue)}
+      {line('M64 46 C67 64 67 84 65 102', 0.9)}
       {/* One leg straight, the other bent */}
       {limb('M29 106 C24 118 28 128 27 142 L19 146', 11)}
       {limb('M41 106 C50 114 50 122 42 130 L44 144 L52 147', 11)}
@@ -149,7 +150,8 @@ function cherub(k: SkinColors) {
       {p('M53 104 C58 101 70 101 76 104 L76 110 C70 107 59 107 53 110Z', k.yellow)}
       {p('M61 108 L68 108 L67 130 L62 130Z', k.yellow)}
       {c(64.6, 133, 4, k.yellow)}
-      {limb('M44 78 C54 82 58 94 63 115', 8)}
+      {limb('M44 80 C48 92 52 106 61 118', 8)}
+      {at(65, 119, 1.5, hand(0, 0, k))}
       {p('M21 60 C15 44 25 34 35 35 C46 34 55 44 49 60Z', k.brown)}
       {at(35, 57, 1.24, (
         <>
