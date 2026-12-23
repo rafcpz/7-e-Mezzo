@@ -46,7 +46,8 @@ Funzionalità discusse e rimandate (dicembre 2026).
 - **Le carte dell'app, con tre o più telefoni veri,** anche su reti diverse, per una serata intera: fluidità dei voli su un
   telefono meno recente, carte leggibili al sole e da seduti. Già provato il 23 dicembre 2026 con il Firebase vero (un
   telefono al centro e un browser come secondo giocatore): 10 mani, risposte in circa 0,3 s, la propria carta tenuta
-  premuta, il telefono al centro scollegato per 18 secondi e per 2 minuti a metà mano e poi ripreso da dov'era.
+  premuta, il telefono al centro scollegato per 18 secondi e per 2 minuti a metà mano e poi ripreso da dov'era, il passaggio
+  da Wi-Fi a 5G.
 
 ## Interfaccia, da sistemare
 
