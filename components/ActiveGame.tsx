@@ -469,6 +469,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 sharing={sharing.status}
                 missing={sharing.missing}
                 refused={sharing.refused}
+                undone={toast}
                 skin={settings.cardSkin}
                 sound={settings.sound}
                 moves={settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion)}
@@ -488,6 +489,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             challengerId={selectedChallengerId}
             bet={betAmount}
             error={errorMsg}
+            undone={toast}
             proposal={proposed && proposed.bet}
             mode={proposed?.mode}
             mine={mine}
@@ -508,11 +510,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         )}
       </div>
 
-      {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[45] pointer-events-none bg-black/80 text-white text-sm px-4 py-2 rounded-full shadow-lg max-w-[90vw] text-center">
-          {toast}
-        </div>
-      )}
       {showSeats && (
         <SeatChanges
           players={gameState.players}

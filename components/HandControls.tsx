@@ -20,6 +20,7 @@ interface Props {
   challengerId: string;
   bet: string;
   error: string | null;
+  undone: string | null;      // what «Annulla» has just undone, said for a few seconds
   proposal?: { name: string; amountCents: number } | null; // a gold pill in the place of the bet's label
   mode?: BetMode;
   mine?: boolean;             // the challenger is whoever holds this phone
@@ -37,15 +38,23 @@ interface Props {
 }
 
 /** Between two banks: the antes, and who comes and goes. */
-export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'> & { disabled?: boolean }> = ({ disabled, game, sound, onCollect, onSeatChanges }) => (
+export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'> & { undone: string | null; disabled?: boolean }> = ({ undone, disabled, game, sound, onCollect, onSeatChanges }) => (
   <>
-    <button
-      disabled={disabled}
-      onClick={() => { haptic(10, sound); onCollect(); }}
-      className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
-    >
-      Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
-    </button>
+    <div className="relative">
+      {/* Over the empty room above the button: it moves nothing and covers nothing */}
+      {undone && (
+        <p role="status" className="absolute inset-x-0 bottom-full mb-2 mx-auto w-fit max-w-full rounded-xl bg-black/60 px-3 py-1.5 text-center text-sm leading-5 text-white text-balance">
+          {undone}
+        </p>
+      )}
+      <button
+        disabled={disabled}
+        onClick={() => { haptic(10, sound); onCollect(); }}
+        className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
+      >
+        Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
+      </button>
+    </div>
     {canChangeSeats(game) && (
       <button
         disabled={disabled}
@@ -58,7 +67,7 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' |
   </>
 );
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, undone, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
   const betField = useState(false);
   const tap = (ms: number) => haptic(ms, sound);
@@ -66,7 +75,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
   if (!game.roundActive) {
     return (
       <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
-        <AnteControls game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
+        <AnteControls undone={undone} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
       </div>
     );
   }
@@ -100,8 +109,13 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
 
   // Always mounted, so that screen readers announce the proposal (or your turn) when it arrives;
   // empty, the pill takes no room
-  const notice = (
-    <span className={proposal || myTurn ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
+  // «Annulla» empties the bet, so for a few seconds its message takes the label's place; a proposal comes first
+  const undoNote = proposal ? null : undone;
+  const notice = (<>
+    {undoNote && (
+      <span role="status" className="min-w-0 self-center rounded-lg bg-black/60 px-2 text-xs leading-4 text-white text-balance line-clamp-2">{undoNote}</span>
+    )}
+    <span className={proposal || (myTurn && !undoNote) ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
       <span role="status" className="min-w-0 flex">
         {myTurn && 'Tocca a te'}
         {proposal && (
@@ -126,7 +140,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         </button>
       )}
     </span>
-  );
+  </>);
 
   return (
     <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
@@ -140,7 +154,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         sound={sound}
         field={betField}
         notice={notice}
-        noticed={!!proposal || myTurn}
+        noticed={!!proposal || myTurn || !!undoNote}
         collapsed={settled}
         action={
           <button
@@ -176,6 +190,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
       {playHint && !limitReached && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
       {/* With the keys out it stays at the bottom: the hint that comes and goes moves nothing */}
+      {/* Neither outcome is the one to press: they look the same */}
       <div className={`grid grid-cols-2 gap-2.5 ${settled ? '' : 'mt-auto'}`}>
         <button
           onClick={() => { tap(14); onPlay('dealer'); }}
@@ -188,10 +203,10 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         <button
           onClick={() => { tap(14); onPlay('player'); }}
           disabled={!canPlayHand || locked}
-          className="outcome-btn rounded-2xl bg-felt-dark text-white font-bold text-[17px] leading-tight flex flex-col items-center justify-center shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40"
+          className="outcome-btn rounded-2xl bg-porcelain text-ink font-bold text-[17px] leading-tight flex flex-col items-center justify-center disabled:opacity-40"
         >
           <span className="truncate max-w-full px-1">{mine ? 'Vinci tu' : `Vince ${challenger ? challenger.name : 'lo sfidante'}`}</span>
-          <small className="font-semibold text-[12px] opacity-85">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
+          <small className="font-semibold text-[12px] opacity-80">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
         </button>
       </div>
 
@@ -201,7 +216,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
         disabled={hasError}
         className={limitReached
           ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold leading-tight flex flex-col items-center justify-center disabled:opacity-50'
-          : 'self-center text-sm font-medium text-felt-text underline underline-offset-4 px-2 py-1 disabled:opacity-50'}
+          : 'close-link self-center min-h-[44px] px-4 text-sm font-medium text-felt-text underline underline-offset-4 disabled:opacity-50'}
       >
         Chiudi banco e passa il mazzo
         {limitReached && <small className="font-semibold text-[12px] opacity-80">{game.rules.giriPerDealer}° giro finito</small>}

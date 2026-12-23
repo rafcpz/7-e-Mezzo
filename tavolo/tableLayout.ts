@@ -21,6 +21,15 @@ export const RIM_SHARE = .15;
 /** The room the pot total takes under a plate of this width (it grows with the plate). */
 export const potSize = (d: number) => ({ w: Math.min(136, 40 + d * 0.4), h: Math.min(36, 20 + d * 0.1) });
 
+/** Space between a seat's edge and its text, on each side. */
+export const SEAT_PAD = 2;
+/** The size of a balance (px): as large as the seat takes without cutting it. */
+export function balanceSize(text: string, seatW: number, compact: boolean): number {
+  // Widths in Figtree bold, in em: digits, signs and € are wide, commas, dots and spaces narrow
+  const em = [...text].reduce((sum, c) => sum + (/[,.\s]/.test(c) ? .27 : .65), 0);
+  return Math.max(11, Math.min(compact ? 13 : 15, Math.floor((seatW - SEAT_PAD * 2) / em)));
+}
+
 // Whether two seats touch
 const touch = (p: SeatSpot, q: SeatSpot, seatH: number) =>
   Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 2 && Math.abs(p.y - q.y) < seatH + 2;
