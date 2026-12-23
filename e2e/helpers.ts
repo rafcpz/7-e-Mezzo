@@ -1,11 +1,11 @@
 // Shared by the browser tests of the sharing feature. The local channel (localStorage + the `storage`
 // event between pages of one context) stands in for Firebase: each page is one phone.
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 
 export const APP = '/7-e-Mezzo/';
 
-export async function newContext(browser: Browser): Promise<BrowserContext> {
-  const context = await browser.newContext();
+export async function newContext(browser: Browser, options?: BrowserContextOptions): Promise<BrowserContext> {
+  const context = await browser.newContext(options);
   await context.addInitScript(() => localStorage.setItem('7-e-mezzo:canale', 'locale'));
   return context;
 }

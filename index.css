@@ -124,7 +124,8 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 
 /* ---- The app's own cards (components/CardRow.tsx) ----
    --w is the width of a card, --next what goes between one and the following (negative: they overlap) */
-.card-row { container-type: inline-size; width: 100%; }
+.card-row { container-type: inline-size; width: 100%; position: relative; }
+.card-gone { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .playing-card { display: block; width: 100%; height: auto; filter: drop-shadow(-1px 2px 2px rgba(0,0,0,.35)); }
 .card-slot, .card-place { display: block; flex: none; width: var(--w); aspect-ratio: 100 / 166; }
 .card-slot + .card-slot { margin-left: var(--next); }
@@ -132,4 +133,39 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 .card-panel { padding: 10px 11px 8px; }
 @media (max-height: 560px) { .card-panel { padding: 4px 9px 3px; } }
 /* Held down to look at the card: no text selection, no menu, no scrolling under the finger */
-.card-peek { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 7%; }
+.card-peek { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 7%; }
+/* The page of a player: the hands above, the keys of the phase below; side by side on a phone lying down */
+.card-play { display: grid; gap: .625rem; }
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 560px) {
+  .card-page { max-width: 860px; padding-top: 4px; }
+  .card-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.25rem; align-items: center; }
+  .card-play > header { grid-column: 1 / -1; }
+}
+/* Under a finger both are at least 44px, also where they are drawn smaller */
+.card-peek::after { content: ''; position: absolute; inset: -6px 0 -6px -8px; }
+.game-layout:has(.card-controls) [data-testid=seat]::after { content: ''; position: absolute; inset: -4px 0; }
+.card-turned { display: block; }
+.deck-pile { position: relative; display: inline-block; width: 11px; height: 16px; }
+.deck-pile i { position: absolute; inset: 0; border-radius: 2px; background: #C8322B; box-shadow: 0 0 0 1px #FFFDF5; }
+.deck-pile i + i { transform: translate(2px, -2px); }
+
+/* How they move: dealt from above one at a time, turned over, taken away; nothing waits for them.
+   The central phone follows its own switch («Animazioni»), the players' phones the system's setting. */
+@keyframes card-in { from { opacity: 0; transform: translate(90px, -120px) rotate(24deg); } 30% { opacity: 1; } }
+@keyframes card-turn { from { transform: perspective(500px) rotateY(88deg); } }
+@keyframes card-out { from { opacity: 1; } to { opacity: 0; transform: translate(-60px, -70px) rotate(-14deg); } }
+@keyframes card-shuffle { 25% { transform: translate(-7px, -1px) rotate(-14deg); } 60% { transform: translate(8px, -3px) rotate(12deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-cards-move=auto] .card-slot { animation: card-in .36s cubic-bezier(.2,.75,.3,1) backwards; }
+  [data-cards-move=auto] .card-turned { animation: card-turn .3s ease-out backwards; }
+  [data-cards-move=auto] .card-gone { animation: card-out .34s ease-in; }
+  [data-cards-move=auto] .card-gone :is(.card-slot, .card-turned) { animation: none; }
+  [data-cards-move=auto] .deck-shuffled i { animation: card-shuffle .32s ease-in-out 3; }
+  [data-cards-move=auto] .deck-shuffled i + i { animation-direction: reverse; }
+}
+[data-cards-move=true] .card-slot { animation: card-in .36s cubic-bezier(.2,.75,.3,1) backwards; }
+[data-cards-move=true] .card-turned { animation: card-turn .3s ease-out backwards; }
+[data-cards-move=true] .card-gone { animation: card-out .34s ease-in; }
+[data-cards-move=true] .card-gone :is(.card-slot, .card-turned) { animation: none; }
+[data-cards-move=true] .deck-shuffled i { animation: card-shuffle .32s ease-in-out 3; }
+[data-cards-move=true] .deck-shuffled i + i { animation-direction: reverse; }
