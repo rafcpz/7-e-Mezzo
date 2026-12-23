@@ -1,6 +1,8 @@
 import { SavedGame } from './types';
 import { DEFAULT_RULES } from './gameState';
 import { backfillDealerIds } from './stats';
+import { cryptoInt } from './carte/deck';
+import { isHandOpen, newCards, parseCards, type CardsState } from './carte/hand';
 
 export const STORAGE_KEY = '7-e-mezzo:partita';
 
@@ -42,8 +44,23 @@ const withDealerIds = (state: SavedGame['state']): SavedGame['state'] =>
     ? { ...state, logs: backfillDealerIds(state.players, state.logs, state.players[0].id) }
     : state;
 
+// Unreadable cards never cost the game: a fresh deck, no hand, the money as it was. The step starts
+// above any the lost ones had reached, so that a phone's late move cannot match it.
+const loadCards = (raw: unknown, state: SavedGame['state']): CardsState => {
+  const cards = parseCards(raw);
+  const known = (id: string) => state.players.some((p) => p.id === id);
+  const fits = (c: CardsState): boolean => {
+    if (!c.hand) return true;
+    if (!known(c.hand.dealerId) || !known(c.hand.challengerId)) return false;
+    if (!isHandOpen(c)) return true;
+    return state.roundActive && c.hand.dealerId === state.currentDealerId && !state.playersPlayedThisRound.includes(c.hand.challengerId);
+  };
+  return cards && fits(cards) ? cards : { ...newCards(cryptoInt), step: Date.now() };
+};
+
 const normalize = (game: SavedGame): SavedGame => ({
   ...game,
+  ...(game.cards === undefined ? {} : { cards: loadCards(game.cards, game.state) }),
   state: withRules(withDealerIds(game.state)),
   history: game.history.map((h) => ({ ...h, state: withRules(h.state) })),
 });

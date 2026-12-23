@@ -1,6 +1,7 @@
 // Thin interface between the game and whatever carries the snapshot to the viewers, and their bet
 // proposals and presence back to the dealer's phone. It also keeps each player to one phone.
 // Implementations: Firebase Realtime Database (production) and a local channel (tests, development).
+import type { CardMove, PrivateCard, ReceivedMove } from './cardMove';
 import type { Proposal, ProposalDraft, ProposalResult } from './proposal';
 
 export type ChannelStatus = 'connecting' | 'live' | 'offline';
@@ -21,8 +22,8 @@ export interface SyncChannel {
    */
   publish(roomId: string, json: string): Promise<void>;
   /**
-   * Deletes the room with its proposals, presence and claims (does nothing if it is not the caller's
-   * or does not exist); viewers get `null`.
+   * Deletes the room with its proposals, presence, claims, covered cards and moves (does nothing if it is
+   * not the caller's or does not exist); viewers get `null`.
    */
   closeRoom(roomId: string): Promise<void>;
   /**
@@ -66,4 +67,23 @@ export interface SyncChannel {
   claimPlayer(roomId: string, playerId: string, onState: (state: ClaimState) => void): () => void;
   /** The players OTHER phones hold, at once and on every change; none while that cannot be read. */
   watchClaims(roomId: string, onTaken: (playerIds: string[]) => void): () => void;
+
+  // The app's own cards. The same promises as above; none of this is used with a real deck.
+
+  /** Dealing phone: who holds each player, its own included; `{}` while that cannot be read. */
+  watchHolders(roomId: string, onHolders: (uidByPlayer: Record<string, string>) => void): () => void;
+  /** Dealing phone: a covered card, readable only by `uid`. Rejects when it cannot be written. */
+  sendHand(roomId: string, uid: string, card: PrivateCard): Promise<void>;
+  /** Dealing phone: `uid` has no covered card any more. */
+  clearHand(roomId: string, uid: string): Promise<void>;
+  /** Player: this phone's covered card, `null` when it has none. */
+  watchOwnHand(roomId: string, onCard: (card: PrivateCard | null) => void): () => void;
+  /** Player: writes (replaces) this phone's move. Rejects as `sendProposal` does. */
+  sendMove(roomId: string, move: CardMove): Promise<void>;
+  /** Dealing phone: the last move of each phone, at once and on every change. */
+  watchMoves(roomId: string, onMoves: (moves: ReceivedMove[]) => void): () => void;
+  /** Dealing phone: it is there, until the returned function is called or the line drops. */
+  announceHost(roomId: string): () => void;
+  /** Player: whether the dealing phone is there; `null` when that cannot be known. */
+  watchHost(roomId: string, onHost: (present: boolean | null) => void): () => void;
 }

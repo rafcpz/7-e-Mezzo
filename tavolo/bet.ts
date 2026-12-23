@@ -1,4 +1,5 @@
 import { formatAmountInput, formatEuro, isApproximatelyZero, parseAmount, toCurrency, validateAmount } from '../balances';
+import type { GameState } from '../types';
 import { toCoins, type Denom } from './coinPhysics';
 
 /** What the bet field's text is worth: 0 while it is empty or not a number. */
@@ -38,3 +39,14 @@ export const piecesFor = (cents: number): Denom[] => toCoins(Math.round(cents), 
 
 /** Short label of a piece: "20c", "1 €", "5 €". */
 export const pieceLabel = (d: Denom): string => (d >= 100 ? `${d / 100} €` : `${d}c`);
+
+export const isCents = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0;
+
+/** Whether this bet from a phone is allowed: the selected challenger's own, within the table's limits. */
+export function isValidBet(playerId: string, amountCents: number, state: GameState, challengerId: string): boolean {
+  if (!state.roundActive || playerId !== challengerId || playerId === state.currentDealerId) return false;
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player || player.away || state.playersPlayedThisRound.includes(playerId)) return false;
+  if (!isCents(amountCents) || validateAmount(formatAmountInput(amountCents / 100)) !== null) return false;
+  return isAtLeastMinimum(amountCents / 100, state.ante, state.pot) && amountCents <= Math.round(state.pot * 100);
+}

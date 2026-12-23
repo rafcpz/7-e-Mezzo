@@ -6,16 +6,22 @@ export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
 /** 'auto' (until the user touches the switch) follows prefers-reduced-motion; 'full' and 'none' are their choice. */
 export type Motion = 'auto' | 'full' | 'none';
 export type TableLight = 'alogena' | 'diffusa';
+/** «Con il nostro mazzo» or «Con le carte dell'app». */
+export type DeckChoice = 'nostro' | 'app';
+
+// The skins this version knows (carte/skin.ts, not imported: it is not in the main bundle)
+const CARD_SKINS = ['gioco'];
 
 export interface Settings {
   sound: boolean;
   motion: Motion;
   motionNoticeDismissed: boolean; // the user chose "Va bene così" on the reduced-motion notice
   light: TableLight; // the lamp over the table, in the WebGPU drawing only
-  lastGame: { ante: number; rules: GameRules } | null; // the setup proposes these next time
+  cardSkin: string; // how this phone draws the app's cards; ids in carte/skin.ts
+  lastGame: { ante: number; rules: GameRules; deck: DeckChoice } | null; // the setup proposes these next time
 }
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', lastGame: null };
+export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: CARD_SKINS[0], lastGame: null };
 
 // Some browsers (private mode, blocked storage) throw just for touching localStorage.
 const defaultStorage = (): Storage | undefined => {
@@ -28,13 +34,13 @@ const defaultStorage = (): Storage | undefined => {
 
 const parseLastGame = (v: unknown): Settings['lastGame'] => {
   if (typeof v !== 'object' || v === null) return null;
-  const { ante, rules } = v as { ante?: unknown; rules?: unknown };
+  const { ante, rules, deck } = v as { ante?: unknown; rules?: unknown; deck?: unknown };
   if (typeof ante !== 'number' || !Number.isFinite(ante) || ante <= 0) return null;
   if (typeof rules !== 'object' || rules === null) return null;
   const { allowAllInFirstGiro, giriPerDealer } = rules as Record<string, unknown>;
   if (typeof allowAllInFirstGiro !== 'boolean') return null;
   if (giriPerDealer !== null && !(typeof giriPerDealer === 'number' && Number.isInteger(giriPerDealer) && giriPerDealer >= 1)) return null;
-  return { ante, rules: { allowAllInFirstGiro, giriPerDealer } };
+  return { ante, rules: { allowAllInFirstGiro, giriPerDealer }, deck: deck === 'app' ? 'app' : 'nostro' };
 };
 
 // Never throws: missing, unreadable or wrongly typed data gives the defaults.
@@ -53,7 +59,9 @@ export const loadSettings = (storage: Pick<Storage, 'getItem'> | undefined = def
       const { sound, motion, motionNoticeDismissed } = data as Partial<Settings> & Pick<Settings, 'sound' | 'motion'>;
       // Settings saved before the notice existed simply have not dismissed it
       const light = (data as { light?: unknown }).light === 'diffusa' ? 'diffusa' : 'alogena';
-      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, light, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
+      const skin = (data as { cardSkin?: unknown }).cardSkin;
+      const cardSkin = typeof skin === 'string' && CARD_SKINS.includes(skin) ? skin : CARD_SKINS[0];
+      return { sound, motion, motionNoticeDismissed: motionNoticeDismissed ?? false, light, cardSkin, lastGame: parseLastGame((data as { lastGame?: unknown }).lastGame) };
     }
   } catch {
     // fall through: use the defaults

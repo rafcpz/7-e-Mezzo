@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Players play with a real deck; the app only tracks antes, bets against the dealer, and the pot. All UI text is in Italian. Static React 19 + TypeScript + Vite + Tailwind 3 app (originally exported from Google AI Studio). `CLAUDE.md` contains the same detailed architecture reference; keep both in sync if you change rules.
+Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Players use a real deck and the app tracks antes, bets against the dealer, and the pot; or, with «Con le carte dell'app», the app deals too and each player sees their covered card on their own phone. All UI text is in Italian. Static React 19 + TypeScript + Vite + Tailwind 3 app (originally exported from Google AI Studio). `CLAUDE.md` contains the same detailed architecture reference; keep both in sync if you change rules.
 
 ## Commands
 
@@ -24,6 +24,7 @@ Pot ("piatto") and betting tracker for the Italian card game Sette e Mezzo. Play
 - Logs are newest-first prepended, never edited or removed. Undo snapshots (`HistoryEntry`) omit `logs` and restore them by `logCount`; each user move records exactly one history entry after validation guards and before mutating state. `undo()` restores state and returns a message.
 - `storage.ts` (key `7-e-mezzo:partita`, versioned `SavedGame` v1) and `settings.ts` (key `7-e-mezzo:impostazioni`) validate their own data and must never throw (private mode / corrupted data). "Esci" clears the saved game.
 - `tavolo/` is purely visual: coin and banknote physics, painting, sound, and `plateDirector.ts` turning log `movements` into piece flights. Rules/balances/log/undo/save must never read animation state or wait for animations. Undo/load only sync the plate. No ancestor of `CoinPlate` may create a stacking context (its pot-total child at z-6 sits above the z-5 canvas, on the plate's bottom rim so it never covers pieces). `tavolo/gpu/` is the WebGPU drawing of the whole table (shaders in `shaders.js`), loaded only where the device can; the 2D drawing stays as the start and the fallback. Never show the lights' Kelvin values to the user. The table keeps one shape in every phase: `.hand-controls` reserves the keys' height (`--keys` in `index.css`).
+- `carte/` (pure rules of the app's own cards, on only when `SavedGame.cards` exists): a covered card or the deck must never reach the snapshot, a log, or a phone it does not belong to. Money still moves only in `gameStore.ts` (`dealCards`, `playCard`, `voidHand`, `skipPlayer`); cards live outside `GameState`, so undo never gives cards back, and every move bumps a `step` that never repeats. `sync/cardDesk.ts` hands out the covered cards and applies the moves; `sync/tableView.ts` is the public hand (snapshot `v: 2`). Cards, drawings and their network code load with `import()` only when used, and move with CSS only. After changing `firebase/database.rules.json` or `sync/firebaseChannel.ts` run `npm run test:rules`. Details in `CLAUDE.md`.
 
 ## Tailwind / deploy
 

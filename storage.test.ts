@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { SavedGame } from './types';
 import { createGameState, DEFAULT_RULES } from './gameState';
 import { STORAGE_KEY, loadGame, saveGame, clearGame } from './storage';
+import { cryptoInt, FULL_DECK } from './carte/deck';
+import { act, bankPassed, deal, newCards, voidHand, type CardsState } from './carte/hand';
 
 const fake = () => {
   const m = new Map<string, string>();
@@ -110,5 +112,60 @@ describe('storage', () => {
       s.setItem(STORAGE_KEY, JSON.stringify({ ...game, state: { ...game.state, firstDealerId: 5 } }));
       expect(loadGame(s)).toBeNull();
     });
+  });
+});
+
+describe("the app's own cards in a save", () => {
+  const cards = newCards(cryptoInt);
+  const [a, b] = game.state.players.map((p) => p.id);
+  const playing: SavedGame = { ...game, state: { ...game.state, roundActive: true, pot: 0.4 } };
+  const open = deal(cards, { handId: 'h', dealerId: a, challengerId: b }, cryptoInt);
+  const saved = (c: unknown, g: SavedGame = playing) => {
+    const s = fake();
+    s.setItem(STORAGE_KEY, JSON.stringify({ ...g, cards: c }));
+    return loadGame(s);
+  };
+
+  it('come back as they were, in every phase', () => {
+    let c = open;
+    const phases: CardsState[] = [cards, c];
+    for (const [id, action] of [[b, { kind: 'bet', cents: 20 }], [b, { kind: 'stand' }], [a, { kind: 'stand' }]] as const) {
+      c = act(c, id, action, cryptoInt);
+      phases.push(c);
+    }
+    expect(c.hand?.phase).toBe('done');
+    phases.push(bankPassed(c), voidHand(open));
+    for (const p of phases) expect(saved(p)?.cards).toEqual(p);
+  });
+
+  it('are absent from a game with a real deck', () => {
+    const s = fake();
+    saveGame(game, s);
+    expect('cards' in loadGame(s)!).toBe(false);
+  });
+
+  it('when damaged, leave the money alone and start from a fresh deck', () => {
+    const hand = open.hand!;
+    const bad: unknown[] = [
+      null, 'x', {},
+      { ...cards, deck: [cards.deck[0], cards.deck[0], ...cards.deck.slice(2)] },
+      { ...cards, deck: cards.deck.slice(1) },
+      { ...cards, deck: ['cuori-3', ...cards.deck.slice(1)] },
+      { ...cards, step: 'x' },
+      { ...open, hand: { ...hand, phase: 'boh' } },
+      { ...open, hand: { ...hand, phase: 'challenger' } }, // no bet
+      { ...open, hand: { ...hand, phase: 'done', betCents: 20 } }, // no outcome
+      { ...open, hand: { ...hand, dealerId: b, challengerId: a } }, // not the bank's
+      { ...open, hand: { ...hand, challengerId: 'nobody' } },
+    ];
+    for (const c of bad) {
+      const loaded = saved(c)!;
+      expect(loaded.state).toEqual(playing.state);
+      expect(loaded.cards).toMatchObject({ discards: [], reshuffle: false, voided: false, hand: null });
+      expect([...loaded.cards!.deck].sort()).toEqual([...FULL_DECK].sort());
+      // Above any step the lost cards had reached: a late move from before cannot match
+      expect(loaded.cards!.step).toBeGreaterThan(1_000_000);
+    }
+    expect(saved(open, game)?.cards?.hand).toBeNull(); // a hand open with no round active
   });
 });
