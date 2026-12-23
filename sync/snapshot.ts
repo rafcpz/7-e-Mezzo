@@ -22,6 +22,7 @@ export interface ViewPlayer {
   isDealer: boolean;
   away: boolean;
   played: boolean; // already played against the current dealer in this giro
+  bot?: true; // moved by the app; their character is never told
 }
 
 export interface ViewLog {
@@ -87,6 +88,7 @@ export function buildSnapshot(
       isDealer: p.id === state.currentDealerId,
       away: p.away === true,
       played: state.playersPlayedThisRound.includes(p.id),
+      ...(p.bot ? { bot: true as const } : {}),
     })),
     recent: state.logs.slice(0, RECENT_LOGS).map((l) => {
       const log: ViewLog = { id: l.id, type: l.type, message: l.message, timestamp: l.timestamp };
@@ -117,9 +119,9 @@ const isStrOrNull = (x: unknown): x is string | null => x === null || isStr(x);
 
 function parsePlayer(x: unknown): ViewPlayer | null {
   if (!isObj(x)) return null;
-  const { id, name, balance, isDealer, away, played } = x;
+  const { id, name, balance, isDealer, away, played, bot } = x;
   if (!isStr(id) || !isStr(name) || !isNum(balance) || !isBool(isDealer) || !isBool(away) || !isBool(played)) return null;
-  return { id, name, balance, isDealer, away, played };
+  return { id, name, balance, isDealer, away, played, ...(bot === true ? { bot } : {}) };
 }
 
 function parseLog(x: unknown): ViewLog | null {

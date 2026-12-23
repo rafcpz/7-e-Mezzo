@@ -8,6 +8,7 @@ import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
 import type { Motion, TableLight } from '../settings';
 import { SEAT_PAD, balanceSize, tableLayout } from '../tavolo/tableLayout';
 import { balanceTone } from './PlayerStrip';
+import { BotMark } from './BotMark';
 
 interface Props {
   players: Player[];           // who is seated, in table order
@@ -104,8 +105,9 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
           const narrow = spot.w < 100;
           const long = p.name.length > 7 && spot.w < 108;
           const size = long ? (spot.w < 80 ? 'text-[11px]' : 'text-[13px]') : t.compact ? 'text-sm' : 'text-base';
-          const marks = (dealer || done) && (
+          const marks = (dealer || done || p.bot) && (
             <span className={narrow ? 'absolute -top-2 -right-1 flex items-center gap-0.5' : 'flex shrink-0 items-center gap-0.5'}>
+              {p.bot && <BotMark size={narrow ? 14 : 15} className={narrow ? 'rounded-full bg-felt-dark p-px text-felt-text' : ''} />}
               {dealer && <span role="img" aria-label="Mazziere (banco)" className="text-sm leading-none">🃏</span>}
               {done && <Check size={12} className={narrow ? 'rounded-full bg-felt-dark p-px text-win' : 'text-win'} aria-label="già giocato in questo giro" />}
             </span>
@@ -145,7 +147,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
                 {formatBalance(balance)}
               </span>
               <span id={about} className="sr-only">
-                {me && 'sei tu, '}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}
+                {me && 'sei tu, '}{p.bot && "giocatore dell'app, "}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}
               </span>
             </button>
           );

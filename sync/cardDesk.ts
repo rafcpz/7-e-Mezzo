@@ -1,5 +1,6 @@
 // The dealing phone's side of the cards: it applies the moves of the other phones to the store, and
-// keeps each covered card where its player can read it, and nobody else. The rules are the store's.
+// keeps each covered card where its player can read it, and nobody else. The rules are the store's. The
+// app's own players are moved here (carte/pilot.ts): no phone gets their card or plays for them.
 import type { GameStore } from '../gameStore';
 import { seatedPlayers } from '../gameState';
 import { isHandOpen } from '../carte/hand';
@@ -67,7 +68,7 @@ export class CardDesk {
     this.refresh();
   }
 
-  /** The seated players with no phone. */
+  /** The people at the table with no phone. */
   missing(): string[] {
     return seatedPlayers(this.options.store.getState().state.players)
       .map((p) => p.id)
@@ -104,7 +105,11 @@ export class CardDesk {
   }
 
   private hasPhone(playerId: string): boolean {
-    return playerId === this.options.ownPlayerId() || this.holders[playerId] !== undefined;
+    return this.isBot(playerId) || playerId === this.options.ownPlayerId() || this.holders[playerId] !== undefined;
+  }
+
+  private isBot(playerId: string): boolean {
+    return this.options.store.getState().state.players.some((p) => p.id === playerId && p.bot === true);
   }
 
   private step(): number {
@@ -119,6 +124,7 @@ export class CardDesk {
       if (this.judged.get(move.uid) === key) continue;
       if (move.step === this.step() && this.holders[move.playerId] !== move.uid) continue; // not theirs, or not yet
       this.judged.set(move.uid, key);
+      if (this.isBot(move.playerId)) continue;
       const { currentDealerId } = this.options.store.getState().state;
       if (move.kind !== 'deal' || move.playerId === currentDealerId) this.apply(move);
     }
@@ -145,7 +151,7 @@ export class CardDesk {
     const { id: handId, dealerId, challengerId, dealer, challenger } = cards.hand;
     for (const [playerId, card] of [[dealerId, dealer[0]], [challengerId, challenger[0]]] as const) {
       const uid = this.holders[playerId];
-      if (uid !== undefined && playerId !== this.options.ownPlayerId()) wanted.set(uid, { handId, playerId, card });
+      if (uid !== undefined && playerId !== this.options.ownPlayerId() && !this.isBot(playerId)) wanted.set(uid, { handId, playerId, card });
     }
     return wanted;
   }
