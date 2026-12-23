@@ -3,12 +3,15 @@ import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../b
 import type { GameRules } from '../types';
 import { loadSettings, type DeckChoice } from '../settings';
 import { syncAvailable } from '../sync/syncConfig';
-import { SETUP_DEFAULT_RULES } from '../gameState';
+import { SETUP_DEFAULT_RULES, type Seat } from '../gameState';
+import { freeBotName } from '../carte/bots';
+import { cryptoInt } from '../carte/deck';
+import { BotMark } from './BotMark';
 import { isNameTaken } from '../names';
-import { Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
+import { Bot, Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
 interface GameSetupProps {
-  onStartGame: (players: string[], ante: number, rules: GameRules, deck: DeckChoice) => void;
+  onStartGame: (seats: Seat[], ante: number, rules: GameRules, deck: DeckChoice) => void;
 }
 
 const ANTE_PRESETS = [0.2, 0.5, 1] as const;
@@ -17,7 +20,7 @@ const NAME_TAKEN = "C'è già un giocatore con questo nome.";
 
 const DECKS: Array<{ value: DeckChoice; label: string; note: string }> = [
   { value: 'nostro', label: 'Con il nostro mazzo', note: "L'app tiene il piatto e i conti" },
-  { value: 'app', label: "Con le carte dell'app", note: 'Serve un telefono con internet per ogni giocatore' },
+  { value: 'app', label: "Con le carte dell'app", note: "Un telefono a testa, o da soli contro l'app" },
 ];
 
 /** One tab stop, and the arrows move the choice, as radios do. */
@@ -54,15 +57,24 @@ const DeckChoiceRow: React.FC<{ deck: DeckChoice; onChoose: (deck: DeckChoice) =
 );
 
 export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
-  const [names, setNames] = useState<string[]>(['Giocatore 1', 'Giocatore 2']);
+  const [seats, setSeats] = useState<{ name: string; bot?: boolean }[]>([{ name: 'Giocatore 1' }, { name: 'Giocatore 2' }]);
+  const names = seats.map(s => s.name);
+  // The app's players only play with the app's cards: meanwhile they wait here, each with its place
+  const [aside, setAside] = useState<{ at: number; name: string }[]>([]);
   // What the last game used, proposed again (read once when the setup opens)
   const [last] = useState(() => loadSettings().lastGame);
   const [anteInput, setAnteInput] = useState<string>(last ? formatAmountInput(last.ante) : '0,20');
   const [allowAllIn, setAllowAllIn] = useState<boolean>((last?.rules ?? SETUP_DEFAULT_RULES).allowAllInFirstGiro);
   const [giri, setGiri] = useState<number | null>((last?.rules ?? SETUP_DEFAULT_RULES).giriPerDealer);
-  // The app's cards travel to the players' phones: without sharing there is nothing to choose
-  const [canDeal] = useState(() => syncAvailable());
-  const [deck, setDeck] = useState<DeckChoice>(canDeal && last?.deck === 'app' ? 'app' : 'nostro');
+  // The app's cards travel to the other people's phones: without sharing only one person can play with them
+  const [canShare] = useState(() => syncAvailable());
+  const [deck, setDeck] = useState<DeckChoice>(last?.deck ?? 'nostro');
+  const people = seats.filter(s => !s.bot).length;
+  const seatsError =
+    seats.length < 2 ? null // said in the list
+    : people === 0 ? 'Serve almeno una persona.'
+    : deck === 'app' && people > 1 && !canShare ? "Qui con le carte dell'app può giocare una persona sola, contro i giocatori dell'app."
+    : null;
   const ante = parseAmount(anteInput);
   const anteError =
     validateAmount(anteInput) ??
@@ -75,6 +87,24 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
 
+  const chooseDeck = (next: DeckChoice) => {
+    if (next === deck) return;
+    setDeck(next);
+    cancelEdit();
+    if (next === 'nostro') {
+      setAside(seats.flatMap((s, at) => (s.bot ? [{ at, name: s.name }] : [])));
+      setSeats(seats.filter(s => !s.bot));
+    } else {
+      const back = [...seats];
+      for (const { at, name } of aside) {
+        const taken = back.map(s => s.name);
+        back.splice(at, 0, { name: isNameTaken(taken, name) ? freeBotName(taken, cryptoInt) : name, bot: true });
+      }
+      setSeats(back);
+      setAside([]);
+    }
+  };
+
   const addPlayer = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -82,21 +112,21 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
       setNameError(NAME_TAKEN);
       return;
     }
-    setNames([...names, newName.trim()]);
+    setSeats([...seats, { name: newName.trim() }]);
     setNewName('');
     setNameError(null);
   };
 
   const removePlayer = (index: number) => {
-    setNames(names.filter((_, i) => i !== index));
+    setSeats(seats.filter((_, i) => i !== index));
   };
 
   const movePlayer = (index: number, dir: -1 | 1) => {
     const target = index + dir;
     if (target < 0 || target >= names.length) return;
-    const updated = [...names];
+    const updated = [...seats];
     [updated[index], updated[target]] = [updated[target], updated[index]];
-    setNames(updated);
+    setSeats(updated);
     if (editingIndex === index) setEditingIndex(target);
     else if (editingIndex === target) setEditingIndex(index);
   };
@@ -115,9 +145,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         return;
       }
       setNameError(null);
-      const updatedNames = [...names];
-      updatedNames[editingIndex] = editValue.trim();
-      setNames(updatedNames);
+      setSeats(seats.map((s, i) => (i === editingIndex ? { ...s, name: editValue.trim() } : s)));
       setEditingIndex(null);
     } else {
       cancelEdit();
@@ -131,8 +159,8 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   };
 
   const handleStart = () => {
-    if (names.length >= 2 && !anteError) {
-      onStartGame(names, ante, { allowAllInFirstGiro: allowAllIn, giriPerDealer: giri }, deck);
+    if (seats.length >= 2 && !seatsError && !anteError) {
+      onStartGame(seats, ante, { allowAllInFirstGiro: allowAllIn, giriPerDealer: giri }, deck);
     }
   };
 
@@ -162,11 +190,11 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === targetIndex) return;
 
-    const updatedNames = [...names];
-    const [movedItem] = updatedNames.splice(draggedIndex, 1);
-    updatedNames.splice(targetIndex, 0, movedItem);
+    const updated = [...seats];
+    const [moved] = updated.splice(draggedIndex, 1);
+    updated.splice(targetIndex, 0, moved);
 
-    setNames(updatedNames);
+    setSeats(updated);
     setDraggedIndex(null);
   };
 
@@ -178,7 +206,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
       </div>
 
       <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
-        {canDeal && <DeckChoiceRow deck={deck} onChoose={setDeck} />}
+        <DeckChoiceRow deck={deck} onChoose={chooseDeck} />
         <div className="setup-players p-5 max-[374px]:p-4">
           <div className="flex justify-between items-end mb-4">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
@@ -188,7 +216,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             <span className="text-xs text-felt-faint uppercase tracking-wide font-medium">Ordine di gioco</span>
           </div>
 
-          <form onSubmit={addPlayer} className="flex gap-2 mb-6">
+          <form onSubmit={addPlayer} className={`flex gap-2 ${deck === 'app' ? 'mb-2' : 'mb-6'}`}>
             <input
               type="text"
               value={newName}
@@ -205,6 +233,15 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <Plus size={24} />
             </button>
           </form>
+          {deck === 'app' && (
+            <button
+              type="button"
+              onClick={() => setSeats([...seats, { name: freeBotName(names, cryptoInt), bot: true }])}
+              className="mb-6 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] hover:bg-white/10"
+            >
+              <Bot size={18} aria-hidden="true" /> Aggiungi un giocatore dell'app
+            </button>
+          )}
           {nameError && <p role="alert" className="-mt-4 mb-4 text-sm text-loss">{nameError}</p>}
 
           <div className="space-y-2">
@@ -259,6 +296,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         aria-label={`Modifica ${name}`}
                       >
                         <span className="font-display text-white select-none truncate">{name}</span>
+                        {seats[idx].bot && <BotMark className="text-felt-text" />}
                         <Edit2 size={14} className="shrink-0" aria-hidden="true" />
                       </button>
                       {idx === 0 && (
@@ -315,6 +353,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <p className="text-center text-gold text-sm py-2">Serve almeno un altro giocatore.</p>
             )}
           </div>
+          {seatsError && <p role="alert" className="text-center text-gold text-sm py-2">{seatsError}</p>}
           <p className="text-xs text-center text-felt-faint mt-2">
             Usa le frecce (o trascina i nomi) per cambiare l'ordine dei turni.
           </p>
@@ -409,7 +448,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         <div className="setup-footer p-4 bg-black/20">
           <button
             onClick={handleStart}
-            disabled={names.length < 2 || editingIndex !== null || !!anteError}
+            disabled={names.length < 2 || !!seatsError || editingIndex !== null || !!anteError}
             className="w-full min-h-[56px] bg-porcelain text-ink rounded-xl font-bold text-lg disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3"
           >
             <PlayCircle size={24} />

@@ -4,6 +4,9 @@ import { defineConfig } from '@playwright/test';
 // Uses Playwright's Chromium (run `npx playwright install chromium` once); to use the
 // system Chrome instead, set PLAYWRIGHT_CHANNEL=chrome; for any other Chromium, its path in PLAYWRIGHT_CHROMIUM_PATH.
 const port = 5180;
+// The built app, for e2e/offline.spec.ts: only there is a service worker
+const builtDir = 'node_modules/.cache/e2e-dist';
+export const BUILT = 'http://localhost:5181/7-e-Mezzo/';
 
 export default defineConfig({
   testDir: './e2e',
@@ -20,10 +23,18 @@ export default defineConfig({
     storageState: { cookies: [], origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: '7-e-mezzo:grafica', value: '2d' }] }] },
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
-    url: `http://localhost:${port}/7-e-Mezzo/`,
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npm run dev -- --port ${port} --strictPort`,
+      url: `http://localhost:${port}/7-e-Mezzo/`,
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+    {
+      command: `npx vite build --outDir ${builtDir} && npx vite preview --outDir ${builtDir} --port 5181 --strictPort`,
+      url: BUILT,
+      reuseExistingServer: false, // always today's code
+      timeout: 60_000,
+    },
+  ],
 });

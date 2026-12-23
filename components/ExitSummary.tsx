@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Copy } from 'lucide-react';
+import { BotMark } from './BotMark';
 import { Player } from '../types';
 import { formatBalance, formatEuro, isApproximatelyZero, rankPlayers } from '../balances';
 import { GameStats } from '../stats';
@@ -115,7 +116,7 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
                 <li key={p.id} className="flex items-center justify-between py-2 gap-3">
                   <span className="flex items-center gap-3 min-w-0">
                     <span className="text-felt-faint tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
-                    <span className="font-display text-white truncate">{p.name}</span>
+                    <span className="font-display text-white truncate">{p.name}{p.bot && <BotMark className="ml-1.5 text-felt-text" />}</span>
                     {p.away && <span className="shrink-0 text-xs text-felt-faint">uscito</span>}
                   </span>
                   <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
