@@ -2,10 +2,19 @@
 // software GPU, small and quick ('prova'); how it looks and how fast it is are checked on real phones.
 import { test, expect, type Page } from '@playwright/test';
 
-test.use({ launchOptions: {
-  executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined,
-  args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--use-webgpu-adapter=swiftshader'],
-} });
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
+test.use({
+  // The headless shell, Playwright's default, may lose the device when WebGPU draws on the page: the full one does not
+  channel: process.env.PLAYWRIGHT_CHANNEL || (chromiumPath ? undefined : 'chromium'),
+  launchOptions: {
+    executablePath: chromiumPath,
+    args: [
+      '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader',
+      // On Windows the page is put together with Direct3D: with this the device is lost at the first drawing
+      ...(process.platform === 'win32' ? [] : ['--use-angle=vulkan']),
+    ],
+  },
+});
 
 const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le puntate/ }).click();
 const surface = (page: Page) => page.getByTestId('table-canvas');
