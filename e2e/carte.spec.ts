@@ -56,7 +56,7 @@ test.describe('setup', () => {
     const real = host.getByRole('radio', { name: 'Con il nostro mazzo' });
     const app = host.getByRole('radio', { name: /Con le carte dell'app/ });
     await expect(real).toHaveAttribute('aria-checked', 'true');
-    await expect(host.getByText('Serve un telefono con internet per ogni giocatore')).toBeVisible();
+    await expect(host.getByText("Un telefono a testa, o da soli contro l'app")).toBeVisible();
     await app.click();
     await expect(real).toHaveAttribute('aria-checked', 'false');
     await host.getByRole('button', { name: 'Inizia Partita' }).click();

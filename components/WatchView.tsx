@@ -53,7 +53,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   };
 
   const snapshot = watch.snapshot;
-  const me = snapshot?.players.find(p => p.id === identity) ?? null;
+  const me = snapshot?.players.find(p => p.id === identity && !p.bot) ?? null;
   // The phone takes part (it is counted, and may propose) also while "Chi sei?" is up, and offline
   const link = useViewerLink(roomId, snapshot !== null && watch.phase !== 'ended', me?.id ?? null, playerId => {
     setTurnedAwayFrom(playerId);
@@ -79,7 +79,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
           </p>
         )}
         <ul className="flex flex-col gap-2">
-          {snapshot.players.map(p => {
+          {snapshot.players.filter(p => !p.bot).map(p => {
             const held = link.taken.includes(p.id);
             return (
               <li key={p.id}>
@@ -152,7 +152,7 @@ const Table: React.FC<{
   const stale = staleSeconds(watch, watch.now);
   const seated: Player[] = snapshot.players
     .filter(p => !p.away)
-    .map(p => ({ id: p.id, name: p.name, isDealer: p.isDealer, roundsPlayed: 0 }));
+    .map(p => ({ id: p.id, name: p.name, isDealer: p.isDealer, roundsPlayed: 0, bot: p.bot }));
   const left = snapshot.players.filter(p => p.away);
   const dealer = snapshot.players.find(p => p.id === snapshot.dealerId);
   const challenger = snapshot.players.find(p => p.id === snapshot.challengerId);

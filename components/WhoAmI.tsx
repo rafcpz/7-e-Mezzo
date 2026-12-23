@@ -3,7 +3,7 @@ import { Check, X } from 'lucide-react';
 import { Player } from '../types';
 
 interface Props {
-  players: Player[];          // who is seated
+  players: Player[];          // the people who are seated
   meId: string | null;
   taken: string[];            // the players other phones hold
   onChoose: (playerId: string | null) => void;
