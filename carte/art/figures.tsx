@@ -113,8 +113,6 @@ export interface FigureStyle {
   pages: Record<Suit, Look>;
   riders: Record<Suit, Look & { coat: Color; mane: Color }>;
   ermine: boolean; // on the kings' shoulders and hem
-  /** What stands behind a figure, on the side its mark is not. */
-  beside?: (suit: Suit, rank: Rank) => React.ReactNode;
 }
 
 const KINGS: Record<Suit, Look> = {
@@ -136,23 +134,32 @@ const RIDERS: Record<Suit, Look & { coat: Color; mane: Color }> = {
   bastoni: { main: 'yellow', under: 'green', trim: 'red', cloak: 'red', hair: 'brown', hat: featheredCap, coat: 'brown', mane: 'ink', flip: true },
 };
 
-export const NAPOLETANE: FigureStyle = { pips: PIPS, kings: KINGS, pages: PAGES, riders: RIDERS, ermine: true };
+const NAPOLETANE: FigureStyle = { pips: PIPS, kings: KINGS, pages: PAGES, riders: RIDERS, ermine: true };
 
 // ---- Parts shared by the figures ----
 
-/** Eyes, brows, nose, cheeks and mouth on a face centred on 0,0. */
-export const features = (k: SkinColors) => (
-  <>
-    <g stroke="none">
-      {c(-6.2, 2.6, 1.7, k.red)}
-      {c(6.2, 2.6, 1.7, k.red)}
-      {c(-3.4, -0.6, 1.15, k.ink)}
-      {c(3.4, -0.6, 1.15, k.ink)}
-    </g>
-    {line('M-5.6 -3.4 Q-3.4 -5 -1.6 -3.4 M1.6 -3.4 Q3.4 -5 5.6 -3.4 M0 -1 L-1 2.6 L.7 2.8', 0.85)}
-    {line('M-2 5 Q0 6.2 2 5', 1.4, k.red)}
-  </>
-);
+/** Eyes, brows, nose, cheeks and mouth on a face centred on 0,0. The same face never comes twice in a
+ *  rank: open, stern, with a sidelong look, laughing. */
+export const features = (k: SkinColors, face = 0) => {
+  const look = [0, 0, 1.1, 0][face];
+  const brows = ['M-5.6 -3.4 Q-3.4 -5 -1.6 -3.4 M1.6 -3.4 Q3.4 -5 5.6 -3.4', 'M-6.4 -5 L-1.4 -2.8 M6.4 -5 L1.4 -2.8', 'M-6 -3 Q-3.6 -4 -1.6 -3 M1.6 -4.6 Q4 -6.8 6.2 -4.4', 'M-6 -4.6 Q-3.6 -7 -1.4 -5 M1.4 -5 Q3.6 -7 6 -4.6'][face];
+  const nose = ['M0 -1 L-1 2.6 L.7 2.8', 'M0 -2 L-1.8 3 L1.2 3.2', 'M0 -1 Q3 1.4 1.6 3 L-.6 2.8', 'M-1.4 2.4 Q0 4 1.4 2.4'][face];
+  return (
+    <>
+      <g stroke="none">
+        {face !== 1 && c(-6.2, 2.6, 1.7, k.red)}
+        {face !== 1 && c(6.2, 2.6, 1.7, k.red)}
+        {face !== 3 && c(-3.4 + look, -0.6, 1.15, k.ink)}
+        {face !== 3 && c(3.4 + look, -0.6, 1.15, k.ink)}
+      </g>
+      {line(brows, face === 1 ? 1.5 : 0.85)}
+      {line(nose, 0.85)}
+      {face === 3 && line('M-5 0 Q-3.4 -2.2 -1.8 0 M1.8 0 Q3.4 -2.2 5 0', 1.1)}
+      {face === 3 ? p('M-3.4 4.8 L3.4 4.8 C2.6 8 -2.6 8 -3.4 4.8Z', k.red) : line(['M-2 5 Q0 6.2 2 5', 'M-2.4 5.8 L2.4 5.8', 'M-1.4 5.8 Q1.4 6 2.8 4.4'][face], 1.4, k.red)}
+    </>
+  );
+};
+export const faceOf = (suit: Suit, rank: Rank): number => (['denari', 'spade', 'bastoni', 'coppe'].indexOf(suit) + rank - 8) % 4;
 export const hand = (x: number, y: number, k: SkinColors) => (
   <>
     <ellipse cx={x} cy={y} rx="4.4" ry="4" fill={k.skin} />
@@ -208,7 +215,7 @@ function king(suit: Suit, k: SkinColors, { pips, kings, ermine }: FigureStyle) {
         ? p('M39.6 46 C40 57 45 63 50 64 C55 63 60 57 60.4 46 C58 51 54.4 48.6 50 48.2 C45.6 48.6 42 51 39.6 46Z', hair)
         : p('M39.4 45 C37.6 60 43 70 46 72 L47.4 68.6 L50 74 L52.6 68.6 L54 72 C57 70 62.4 60 60.6 45 C58 51 54.4 48.6 50 48.4 C45.6 48.6 42 51 39.4 45Z', hair)}
       {line('M45.6 56 Q46 62 47.4 65 M54.4 56 Q54 62 52.6 65', 0.7, look.hair === 'ink' ? k.white : undefined)}
-      {at(50, 43, 1, features(k))}
+      {at(50, 43, 1, features(k, faceOf(suit, 10)))}
       {at(50, 44, 1, look.hat(k))}
     </>
   );
@@ -249,7 +256,7 @@ function page(suit: Suit, k: SkinColors, { pips, pages }: FigureStyle) {
       {p('M37 61 L40 56 L60 56 L63 61 L59 65 L55 62 L50 66 L45 62 L41 65Z', k.white)}
       {p('M39 36 C33 45 34 55 38 58 L44 56 L56 56 L62 58 C66 55 67 45 61 36Z', k[look.hair])}
       <ellipse cx="50" cy="45" rx="9.8" ry="11.4" fill={k.skin} />
-      {at(50, 45, 1, features(k))}
+      {at(50, 45, 1, features(k, faceOf(suit, 8)))}
       {at(50, 45, 1, look.hat(k))}
     </>
   );
@@ -305,7 +312,7 @@ function rider(suit: Suit, k: SkinColors, { pips, riders }: FigureStyle) {
       {p('M48.6 53 L51 48 L68 48 L70.4 53 L66 56 L62 53.4 L59.6 57 L56 53.4 L53 56Z', k.white)}
       {p('M49 30 C44 38 45 47 49 50 L70 50 C74 47 75 38 70 30Z', k[look.hair])}
       <ellipse cx="59.4" cy="38" rx="8.9" ry="10.2" fill={k.skin} />
-      {at(59, 38, 0.92, features(k))}
+      {at(59, 38, 0.92, features(k, faceOf(suit, 9)))}
       {at(59.4, 38, 0.92, look.hat(k))}
     </>
   );
@@ -319,11 +326,5 @@ export function drawFigure(suit: Suit, rank: Rank, k: SkinColors, style: FigureS
       : rank === 9
         ? [rider(suit, k, style), style.riders[suit]]
         : [king(suit, k, style), style.kings[suit]];
-  const whole = (
-    <>
-      {style.beside?.(suit, rank)}
-      {drawing}
-    </>
-  );
-  return look.flip ? mirrored(whole) : whole;
+  return look.flip ? mirrored(drawing) : drawing;
 }

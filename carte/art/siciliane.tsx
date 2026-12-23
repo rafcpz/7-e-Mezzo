@@ -5,8 +5,8 @@ import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
 import { backFrame, medal } from './back';
 import { singleEagle } from './eagle';
-import { beside, cart, etna, pricklyPear, swordfish, trinacria, type Emblem } from './emblems';
-import { beret, closedCrown, crown, drawFigure, features, featheredCap, hand, plumedHat, type FigureStyle, type Hat, type Look } from './figures';
+import { cart, etna, pricklyPear, swordfish, trinacria } from './emblems';
+import { beret, closedCrown, crown, drawFigure, faceOf, features, featheredCap, hand, plumedHat, type FigureStyle, type Hat, type Look } from './figures';
 import { fourAround, isLong, spread, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
 
@@ -124,33 +124,22 @@ function standing(suit: Suit, look: Look, king: boolean, k: SkinColors) {
       <ellipse cx="50" cy="45" rx="9.6" ry="11.2" fill={k.skin} />
       {king && p('M40 47 C40 59 44 65 50 67 C56 65 60 59 60 47 C58 52 54.4 49.6 50 49.2 C45.6 49.6 42 52 40 47Z', k[look.hair])}
       {!king && p('M40 42 C40 33 60 33 60 42 C55 38 45 38 40 42Z', k[look.hair])}
-      {at(50, 45, 1, features(k))}
+      {at(50, 45, 1, features(k, faceOf(suit, king ? 10 : 8)))}
       {at(50, 45, 1, look.hat(k))}
     </>
   );
 }
-
-const BESIDE: Record<number, Record<Suit, Emblem>> = {
-  8: { denari: pricklyPear, coppe: etna, spade: cart, bastoni: etna },
-  9: { denari: etna, coppe: cart, spade: etna, bastoni: cart },
-  10: { denari: etna, coppe: pricklyPear, spade: pricklyPear, bastoni: swordfish },
-};
 
 function figure(suit: Suit, rank: Rank, k: SkinColors) {
   if (rank === 9)
     return (
       <>
         {ground(k.yellow)}
-        {drawFigure(suit, rank, k, { pips: PIPS, riders: RIDERS, pages: PAGES, kings: KINGS, ermine: true, beside: (s, r) => beside(BESIDE[r][s], k) })}
+        {drawFigure(suit, rank, k, { pips: PIPS, riders: RIDERS, pages: PAGES, kings: KINGS, ermine: true })}
       </>
     );
   const look = (rank === 8 ? PAGES : KINGS)[suit];
-  const drawing = (
-    <>
-      {beside(BESIDE[rank][suit], k)}
-      {standing(suit, look, rank === 10, k)}
-    </>
-  );
+  const drawing = standing(suit, look, rank === 10, k);
   return (
     <>
       {ground(rank === 8 ? k.red : k.green)}
@@ -206,9 +195,11 @@ const LAND = { denari: etna, coppe: cart, spade: swordfish, bastoni: pricklyPear
 
 function numbers(suit: Suit, rank: Rank, k: SkinColors) {
   const coin = PIPS.denari(k);
-  if (suit === 'denari' && rank === 3) return (<>{at(50, 29, 1.2, coin)}{c(50, 83, 28, k.yellow)}{at(50, 83, 1.24, trinacria(k))}{at(50, 137, 1.2, coin)}</>);
+  if (suit === 'denari' && rank === 3) return (<>{at(50, 29, 1.2, coin)}{c(50, 83, 28, k.yellow)}{at(50, 83, 1.2, trinacria(k))}{at(50, 137, 1.2, coin)}</>);
   if (suit === 'denari' && rank === 5)
     return (<>{each([[26, 28], [74, 28], [26, 138], [74, 138]], ([x, y]) => at(x, y, 1.1, coin))}{at(50, 83, 1.35, wreath(k))}</>);
+  // The swordfish leaps, clear of the blades
+  if (suit === 'spade' && rank === 4) return fourAround(suit, k, PIPS, at(1, 1, 0.8, swordfish(k), 68));
   if (rank === 4) return fourAround(suit, k, PIPS, LAND[suit](k));
   if (suit === 'spade' && rank === 5)
     return (
@@ -220,7 +211,7 @@ function numbers(suit: Suit, rank: Rank, k: SkinColors) {
       </>
     );
   if (suit === 'coppe' && rank === 6)
-    return (<>{each([20, 50, 80], (x) => each([30, 136], (y) => at(x, y, 0.94, PIPS.coppe(k))))}{at(50, 85, 1.3, ship(k))}</>);
+    return (<>{each([20, 50, 80], (x) => each([30, 136], (y) => at(x, y, 0.8, PIPS.coppe(k))))}{at(50, 85, 1.3, ship(k))}</>);
   if (suit === 'bastoni' && rank === 2)
     return (
       <>
@@ -232,11 +223,7 @@ function numbers(suit: Suit, rank: Rank, k: SkinColors) {
         {at(50, 146, 0.9, house(k))}
       </>
     );
-  return (
-    <>
-      {spread(suit, rank, k, PIPS)}
-    </>
-  );
+  return spread(suit, rank, k, PIPS);
 }
 
 function ace(suit: Suit, k: SkinColors) {
@@ -264,18 +251,8 @@ function ace(suit: Suit, k: SkinColors) {
         {at(26, 104, 1.2, house(k))}
       </>
     );
-  return (
-    <>
-      {at(42, 80, 2.2, PIPS.bastoni(k), 10)}
-      {p('M66 92 L84 78 L80 66 L86 64 L91 78 L92 90 L72 104Z', k.yellow)}
-      <ellipse cx="69" cy="98" rx="4" ry="6.6" transform="rotate(-30 69 98)" fill={k.red} />
-      {p('M83 64 C74 62 72 54 74 50 C82 50 86 56 83 64Z', k.green)}
-      {p('M85 62 C84 54 88 48 94 48 C95 56 92 61 85 62Z', k.green)}
-    </>
-  );
+  return at(50, 83, 2.3, PIPS.bastoni(k), 12);
 }
-
-
 
 export const siciliane: CardArt = {
   face: (suit, rank, k) => (rank === 1 ? ace(suit, k) : rank < 8 ? numbers(suit, rank, k) : figure(suit, rank, k)),
@@ -299,6 +276,6 @@ export const siciliane: CardArt = {
           ))),
         )}
       </>,
-      medal(k, k.yellow, at(50, 83, 1.24, trinacria(k))),
+      medal(k, k.yellow, at(50, 83, 1.1, trinacria(k))),
     ),
 };

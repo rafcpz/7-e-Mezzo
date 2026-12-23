@@ -23,6 +23,11 @@ Giocare con le carte della propria zona. Cinque mazzi: **napoletane** (quelle di
   - Trevisane: gondola (anche dorso), mulino, uva bianca sul quattro di spade, radicchio sul due di spade; il quattro
     di bastoni non ha posto, perché i bastoni si incrociano al centro.
 
+- **Dopo la critica** (un revisore che ha visto solo le immagini): niente simboli sospesi accanto alle teste delle
+  figure; restano in mano ai fanti e sugli scudi dei re romagnoli. Visi (`features`, quattro espressioni), barbe,
+  corone e verso delle figure cambiano da un seme all'altro. Le cornici di piacentine e trevisane non toccano né i
+  valori né le figure.
+
 Fuori: immagini proprie, mazzi oltre questi cinque, il nome del mazzo scelto dagli altri.
 
 ## Strade considerate
