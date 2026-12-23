@@ -14,6 +14,15 @@ Giocare con le carte della propria zona. Cinque mazzi: **napoletane** (quelle di
 - In tutti i mazzi restano valori negli angoli, «½» sulle figure e stella sul settebello.
 - Disegni originali in SVG: dalla tradizione si prende l'iconografia, mai il disegno di un mazzo in commercio.
 
+- **Elementi della zona** (chiesti dall'utente visti i disegni): uno al centro dei quattro e uno grande sul dorso. Solo
+  monumenti antichi, maschere e simboli tradizionali, piante e oggetti: niente che abbia un autore.
+  - Napoletane: Vesuvio, Pulcinella (anche dorso), cornetto, mandolino.
+  - Romagnole: Ponte di Tiberio, uva, vela dei pescherecci, caveja; sul dorso il gallo delle tele stampate.
+  - Piacentine: Palazzo Gotico (anche dorso), Ponte Gobbo di Bobbio, campanile del Duomo con l'angelo, pioppo del Po.
+  - Siciliane: Etna, carretto, pesce spada, fico d'India; trinacria sul tre di denari e sul dorso.
+  - Trevisane: gondola (anche dorso), mulino, uva bianca sul quattro di spade, radicchio sul due di spade; il quattro
+    di bastoni non ha posto, perché i bastoni si incrociano al centro.
+
 Fuori: immagini proprie, mazzi oltre questi cinque, il nome del mazzo scelto dagli altri.
 
 ## Strade considerate

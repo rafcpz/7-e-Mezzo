@@ -3,8 +3,9 @@
 import React from 'react';
 import type { Rank, Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
-import { backFrame } from './back';
+import { backFrame, medal } from './back';
 import { bust, mounted, twoHeads, type Bust, type Mounted } from './busts';
+import { gondola, mill, prosecco, radicchio } from './emblems';
 import { beret, crown, featheredCap, plumedHat, turban, type Hat } from './figures';
 import { spread, type Pips } from './pips';
 import { at, c, each, line, mirrored, p, range } from './shapes';
@@ -101,7 +102,7 @@ function sabres(rank: Rank, k: SkinColors) {
     <>
       {side(false)}
       {mirrored(side(true))}
-      {rank % 2 === 1 ? at(50, 83, 1.7, PIPS.spade(k)) : at(50, 83, 0.8, flower(k))}
+      {rank % 2 === 1 ? at(50, 83, 1.7, PIPS.spade(k)) : rank === 2 ? at(50, 83, 1.05, radicchio(k)) : at(50, 83, rank === 4 ? 1.1 : 0.8, rank === 4 ? prosecco(k) : flower(k))}
     </>
   );
 }
@@ -285,8 +286,8 @@ export const trevisane: CardArt = {
         : rank < 8
           ? at(7.4, 12.4, 0.85, suit === 'bastoni' ? staves(rank, k) : suit === 'spade' ? sabres(rank, k) : (
               <>
-                {suit === 'denari' && rank === 4 && at(50, 83, 0.7, crest(k))}
-                {suit === 'coppe' && (rank === 2 || rank === 4) && at(50, 83, 0.66, flower(k))}
+                {rank === 4 && at(50, 83, 1, (suit === 'denari' ? gondola : mill)(k))}
+                {suit === 'coppe' && rank === 2 && at(50, 83, 0.66, flower(k))}
                 {spread(suit, rank, k, PIPS)}
               </>
             ))
@@ -307,16 +308,6 @@ export const trevisane: CardArt = {
           )),
         )}
       </>,
+      medal(k, k.paper, at(51.6, 84, 0.84, gondola(k))),
     ),
 };
-
-/** The arms of the city, a white cross on red, under a crown. */
-function crest(k: SkinColors) {
-  return (
-    <>
-      {p('M-14 -12 L14 -12 L14 6 C14 16 6 20 0 24 C-6 20 -14 16 -14 6Z', k.red)}
-      {p('M-3 -12 L3 -12 L3 -1 L14 -1 L14 5 L3 5 L3 22 L0 24 L-3 22 L-3 5 L-14 5 L-14 -1 L-3 -1Z', k.white)}
-      {p('M-13 -14 L-16 -25 L-7 -19 L0 -27 L7 -19 L16 -25 L13 -14Z', k.yellow)}
-    </>
-  );
-}

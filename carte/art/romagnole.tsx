@@ -3,9 +3,10 @@
 // figures on the grass.
 import type { Suit } from '../deck';
 import type { CardArt, SkinColors } from '../skin';
-import { backFrame } from './back';
+import { backFrame, medal } from './back';
+import { caveja, cockerel, sail, sangiovese, tiberius } from './emblems';
 import { beret, crown, crownedHelm, crownedTurban, drawFigure, featheredCap, hood, morion, plumedHat, turban, type FigureStyle } from './figures';
-import { spread, sprig, type Pips } from './pips';
+import { fourAround, spread, sprig, type Pips } from './pips';
 import { at, c, each, line, p, range } from './shapes';
 
 const PIPS: Pips = {
@@ -86,12 +87,16 @@ const grass = (k: SkinColors) => (
   </>
 );
 
+const LAND = { denari: tiberius, coppe: sangiovese, spade: sail, bastoni: caveja };
+
 const ACE_SIZE: Record<Suit, number> = { denari: 2, coppe: 2.2, spade: 1.95, bastoni: 1.95 };
 
 export const romagnole: CardArt = {
   face: (suit, rank, k) =>
     rank === 1 ? (
       at(50, 83, ACE_SIZE[suit], PIPS[suit](k), suit === 'spade' ? 180 : 0)
+    ) : rank === 4 ? (
+      fourAround(suit, k, PIPS, LAND[suit](k))
     ) : rank < 8 ? (
       <>
         {suit === 'spade' && rank === 5 && sprig(k, k.yellow)}
@@ -117,5 +122,7 @@ export const romagnole: CardArt = {
           </>
         ))),
       ),
+      // The cockerel in the same rust, as on the cloths
+      medal(k, k.paper, at(50, 84, 1.12, cockerel(k.brown, k.brown, k.brown, k.paper))),
     ),
 };

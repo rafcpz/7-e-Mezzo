@@ -188,6 +188,14 @@ export function spread(suit: Suit, rank: Rank, k: SkinColors, pips: Pips): React
   return each((isLong(suit) ? TALL : ROUND)[rank], ([x, y]) => at(x, y, size, pips[suit](k)));
 }
 
+/** The four round what its land is known for: the long marks make room for it. */
+export const fourAround = (suit: Suit, k: SkinColors, pips: Pips, middle: React.ReactNode): React.ReactNode => (
+  <>
+    {at(50, 83, 1, middle)}
+    {isLong(suit) ? each([20, 80], (x) => each([46, 120], (y) => at(x, y, LONG_SIZE[4], pips[suit](k)))) : spread(suit, 4, k, pips)}
+  </>
+);
+
 /** The sprig round the middle sword of the northern fives. */
 export const sprig = (k: SkinColors, flower: string) => {
   const half = (
@@ -205,8 +213,9 @@ export const sprig = (k: SkinColors, flower: string) => {
   );
 };
 /** Ace to seven. */
-export function drawPips(suit: Suit, rank: Rank, k: SkinColors): React.ReactNode {
+export function drawPips(suit: Suit, rank: Rank, k: SkinColors, middle: React.ReactNode): React.ReactNode {
   if (rank === 1) return ace(suit, k);
+  if (rank === 4) return fourAround(suit, k, PIPS, middle);
   if (rank === 3 && suit === 'bastoni') return mask(k);
   return spread(suit, rank, k, PIPS);
 }
