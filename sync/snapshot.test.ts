@@ -1,4 +1,3 @@
-import { createGameState } from '../gameState';
 import { describe, it, expect, vi } from 'vitest';
 import {
   buildSnapshot,
