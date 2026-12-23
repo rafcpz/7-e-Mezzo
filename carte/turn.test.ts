@@ -3,7 +3,7 @@ import { createGameState, DEFAULT_RULES } from '../gameState';
 import type { GameState } from '../types';
 import { act, deal, newCards, voidHand } from './hand';
 import { cardChallengerId, whoDecides } from './turn';
-import { listOf, sum, to, waitingFor } from './words';
+import { listOf, outcomeText, sum, to, waitingFor } from './words';
 
 const game = (extra: Partial<GameState> = {}): GameState => {
   let n = 0;
@@ -50,4 +50,13 @@ it('words', () => {
   expect([listOf(['Anna']), listOf(['Anna', 'Bruno']), listOf(['Anna', 'Bruno', 'Carla'])]).toEqual(['Anna', 'Anna e Bruno', 'Anna, Bruno e Carla']);
   expect(waitingFor(['Anna', 'Bruno'])).toBe('Aspettiamo Anna e Bruno');
   expect([sum(13), sum(16)]).toEqual(['6 e mezzo', '8, sballato']);
+});
+
+it('outcomeText speaks to who reads it', () => {
+  const nameOf = (id: string | null) => (id === 'p2' ? 'Anna' : 'Marco');
+  const won = { outcome: 'player' as const, challengerId: 'p2', betCents: 40 };
+  expect(outcomeText(won, nameOf, 'p2')).toBe('Vinci tu: +0,40 €');
+  expect(outcomeText(won, nameOf, null)).toBe('Vince Anna: +0,40 €');
+  expect(outcomeText({ ...won, outcome: 'dealer' }, nameOf, 'p2')).toBe('Vince il banco: −0,40 €');
+  expect(outcomeText({ ...won, outcome: 'dealer' }, nameOf, 'p1')).toBe('Vince il banco: Anna −0,40 €');
 });

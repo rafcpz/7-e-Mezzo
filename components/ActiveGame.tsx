@@ -471,6 +471,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 refused={sharing.refused}
                 skin={settings.cardSkin}
                 sound={settings.sound}
+                moves={settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion)}
                 onShare={() => setShowShare(true)}
                 onPlay={sharing.play}
                 onVoid={voidHand}

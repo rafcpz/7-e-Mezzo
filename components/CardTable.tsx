@@ -9,8 +9,8 @@ import { PlayingCard } from '../carte/PlayingCard';
 import { points } from '../carte/score';
 import { skinOf, type CardSkin } from '../carte/skin';
 import { whoDecides } from '../carte/turn';
-import { cardsLeft, sum, to, waitingFor } from '../carte/words';
-import { formatBalance, formatEuro } from '../balances';
+import { cardsLeft, outcomeText, sum, to, waitingFor } from '../carte/words';
+import { formatEuro } from '../balances';
 import { giroLimitReached, isAllInAllowed } from '../gameState';
 import { haptic } from '../haptics';
 import type { MoveKind } from '../sync/cardMove';
@@ -19,6 +19,7 @@ import { buildTable } from '../sync/tableView';
 import { AnteControls } from './HandControls';
 import { CardActions } from './CardActions';
 import { CardRow } from './CardRow';
+import { DeckCount } from './DeckCount';
 
 interface Props {
   game: GameState;
@@ -30,6 +31,7 @@ interface Props {
   refused: boolean; // the database refuses the cards
   skin: string;
   sound: boolean;
+  moves: boolean; // the cards fly, or just appear
   onShare: () => void;
   onPlay: (playerId: string, kind: MoveKind, amountCents?: number) => boolean;
   onVoid: () => void;
@@ -73,7 +75,7 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
   </button>
 );
 
-export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, skin: skinId, sound, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
+export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
   const [confirming, setConfirming] = useState(false);
   const [heldStep, setHeldStep] = useState<number | null>(null); // the step the own card is being looked at in
   const skin = skinOf(skinId);
@@ -135,14 +137,8 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
     );
   };
 
-  const outcome = () => {
-    const won = view.outcome === 'player';
-    const amount = formatBalance(((won ? 1 : -1) * (view.betCents ?? 0)) / 100);
-    if (won) return `${view.challengerId === me?.id ? 'Vinci tu' : `Vince ${nameOf(view.challengerId)}`}: ${amount}`;
-    return `Vince il banco: ${nameOf(view.challengerId)} ${amount}`;
-  };
   const said = view.phase === 'done'
-    ? outcome()
+    ? outcomeText(view, nameOf, me?.id ?? null)
     : open
       ? decider !== null && missing?.includes(decider)
         ? `Il telefono di ${nameOf(decider)} non è collegato`
@@ -206,7 +202,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
   // Between two banks, with no hand to show, the antes stand alone as with a real deck
   const alone = !game.roundActive && view.phase === 'deal';
   return (
-    <div className="hand-controls card-controls mt-auto flex flex-col justify-center">
+    <div data-cards-move={moves || undefined} className="hand-controls card-controls mt-auto flex flex-col justify-center">
       {refused && (
         <p role="alert" className="rounded-xl bg-black/30 px-3 py-2 text-center text-sm font-semibold text-loss">
           Non riesco a dare le carte: le regole di Firebase vanno aggiornate.
@@ -225,7 +221,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
         <p role="status" data-testid="card-status" className={said ? 'font-display text-[22px] leading-tight text-white' : undefined}>{said}</p>
         {!open && game.roundActive && nextMissing.length > 0
           ? <p className="text-[15px] font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
-          : !mine && !alone && <p className="text-sm text-felt-text">{cardsLeft(view.left)}</p>}
+          : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
       </div>
       {actions}
       {confirming && open && (
