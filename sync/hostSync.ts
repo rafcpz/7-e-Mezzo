@@ -243,9 +243,9 @@ export class HostSync {
     this.subscribe(() => this.channel.announceHost(this.roomId));
   }
 
-  // Nobody is known to be there before the desk has started
+  // No person is known to be there before the desk has started
   private missing(state: GameState): string[] {
-    return this.cardDesk?.missing() ?? seatedPlayers(state.players).map((p) => p.id);
+    return this.cardDesk?.missing() ?? seatedPlayers(state.players).filter((p) => !p.bot).map((p) => p.id);
   }
 
   private subscribe(watch: () => () => void): void {

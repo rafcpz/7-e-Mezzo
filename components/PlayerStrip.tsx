@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { Player } from '../types';
+import { BotMark } from './BotMark';
 import { formatBalance, formatEuro, isApproximatelyZero } from '../balances';
 
 export const balanceTone = (value: number): string =>
@@ -84,6 +85,7 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, meId, balances
           )}
           <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
             <span className="font-display text-[15px] leading-tight text-white truncate">{p.name}</span>
+            {p.bot && <BotMark size={14} className="text-felt-text" />}
             {p.id === dealerId && <span role="img" aria-label="Mazziere (banco)" className="shrink-0 text-xs">🃏</span>}
           </span>
           <span data-testid="card-balance" className={`text-sm leading-tight tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>

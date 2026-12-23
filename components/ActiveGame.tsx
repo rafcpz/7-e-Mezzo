@@ -27,6 +27,7 @@ const CardTable = lazy(() => import('./CardTable'));
 import { CardsBoundary } from './CardsBoundary';
 import { isHandOpen } from '../carte/hand';
 import { cardChallengerId, whoDecides, type PickedSeat } from '../carte/turn';
+import type { MoveKind } from '../sync/cardMove';
 import { useSharing } from '../sync/useSharing';
 import { turnKey } from '../sync/proposal';
 import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
@@ -53,6 +54,8 @@ interface Proposed {
   before: string; // the field as it was at «Modifica», for «Lascia com'era»
   change: ViewBetChange | null; // the field holds what «Fatto» kept instead: the proposer's phone is told
 }
+
+const NOBODY: string[] = [];
 
 // Who should play next in this giro (none when no round is active)
 const proposeChallenger = (state: GameState) =>
@@ -112,8 +115,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
-  // The cards need the other phones: a game that uses them starts from the consent to share
-  const [showShare, setShowShare] = useState(() => !!initialGame.cards && loadHostedRoom() === null);
+  // The cards need the other people's phones: with some, the game starts from the consent to share
+  const [showShare, setShowShare] = useState(
+    () => !!initialGame.cards && loadHostedRoom() === null && !seatedPlayers(initialGame.state.players).every(p => p.bot || p.id === loadMe()),
+  );
   const [showWho, setShowWho] = useState(false);
   // The player this phone belongs to, if it is not only the table
   const [meId, setMeId] = useState(() => loadMe());
@@ -190,6 +195,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // Dropped, not just hidden, at the first change of turn: an undo brings the same turn key back, and
   // the old notice must not come back with it
   if (proposed && proposed.bet.turn !== turnKey(gameState, selectedChallengerId)) setProposed(null);
+
+  // Every other player is the app's: the hand is played here, with no phones and no network
+  const alone = !!cards && seatedPlayers(gameState.players).every(p => p.bot || p.id === meId);
+  const playHere = (playerId: string, kind: MoveKind, amountCents = 0) => {
+    const now = store.getState();
+    if (kind === 'deal') return now.dealCards(challengerNow());
+    return now.playCard(playerId, kind === 'bet' ? { kind, cents: amountCents } : { kind });
+  };
 
   useWakeLock(true);
 
@@ -462,19 +475,22 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           <CardsBoundary>
             <Suspense fallback={<div className="hand-controls card-controls" />}>
               <CardTable
+                store={store}
+                challengerNow={challengerNow}
+                alone={alone}
                 game={gameState}
                 cards={cards}
                 challengerId={selectedChallengerId}
                 me={me}
                 sharing={sharing.status}
-                missing={sharing.missing}
+                missing={alone ? NOBODY : sharing.missing}
                 refused={sharing.refused}
                 message={toast}
                 skin={settings.cardSkin}
                 sound={settings.sound}
                 moves={settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion)}
                 onShare={() => setShowShare(true)}
-                onPlay={sharing.play}
+                onPlay={alone ? playHere : sharing.play}
                 onVoid={voidHand}
                 onSkip={id => { store.getState().skipPlayer(id); }}
                 onCollect={startRound}
@@ -514,7 +530,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         <SeatChanges
           players={gameState.players}
           balances={balances}
-          onAdd={name => store.getState().addPlayer(name)}
+          bots={!!cards}
+          onAdd={(name, bot) => store.getState().addPlayer(name, bot)}
           onRemove={id => store.getState().removePlayer(id)}
           onRejoin={id => store.getState().rejoinPlayer(id)}
           onClose={() => setShowSeats(false)}
@@ -537,7 +554,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       )}
       {showWho && (
         <WhoAmI
-          players={seatedPlayers(gameState.players)}
+          players={seatedPlayers(gameState.players).filter(p => !p.bot)}
           meId={me?.id ?? null}
           taken={sharing.taken}
           onChoose={id => { chooseMe(id); setShowWho(false); }}

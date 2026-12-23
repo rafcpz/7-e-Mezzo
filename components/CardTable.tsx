@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { GameState, Player } from '../types';
 import type { Card } from '../carte/deck';
 import type { CardsState } from '../carte/hand';
+import type { GameStore } from '../gameStore';
 import { PlayingCard } from '../carte/PlayingCard';
 import { points } from '../carte/score';
 import { skinOf, type CardSkin } from '../carte/skin';
@@ -17,18 +18,23 @@ import type { MoveKind } from '../sync/cardMove';
 import type { HostStatus } from '../sync/hostSync';
 import { buildTable } from '../sync/tableView';
 import { AnteControls } from './HandControls';
+import { BotMark } from './BotMark';
 import { CardActions } from './CardActions';
+import { useBots } from './useBots';
 import { useSettled } from './useSettled';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
 
 interface Props {
+  store: GameStore; // for the app's players, who are moved from here
+  challengerNow: () => string; // `challengerId` as it is right now, between two renders too
+  alone: boolean; // every other player is the app's: nobody to hide the own card from, or to share with
   game: GameState;
   cards: CardsState;
   challengerId: string;
   me: Player | null; // the player this phone is
   sharing: 'off' | HostStatus;
-  missing: string[] | null; // the players with no phone; null while that is not known
+  missing: string[] | null; // the people with no phone; null while that is not known
   refused: boolean; // the database refuses the cards
   message: string | null; // said for a few seconds: what «Annulla» undid, or that your name is on another phone
   skin: string;
@@ -75,13 +81,16 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
   </button>
 );
 
-export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, sharing, missing, refused, message, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
+export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single, game, cards, challengerId, me, sharing, missing, refused, message, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
   const [confirming, setConfirming] = useState<string | null>(null); // the hand it was asked about
   const [heldStep, setHeldStep] = useState<number | null>(null); // the step the own card is being looked at in
   const skin = skinOf(skinId);
   const view = buildTable(cards, game.currentDealerId, challengerId, missing ?? []);
-  const nameOf = (id: string | null) => game.players.find(p => p.id === id)?.name ?? '';
-  const connected = sharing !== 'off' && missing !== null;
+  const playerOf = (id: string | null) => game.players.find(p => p.id === id);
+  const nameOf = (id: string | null) => playerOf(id)?.name ?? '';
+  const connected = missing !== null;
+  const unshared = sharing === 'off' && !connected;
+  const bots = useBots(store, challengerNow, challengerId, missing);
 
   const settled = useSettled(cards.step);
 
@@ -103,7 +112,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
     const id = who === 'dealer' ? view.dealerId : view.challengerId;
     const shown = view[who];
     const own = me !== null && id === me.id && cards.hand && shown[0] === null ? cards.hand[who] : null;
-    const held = own !== null && heldStep === cards.step;
+    const held = own !== null && (single || heldStep === cards.step);
     const total = held ? points(own) : view[`${who}Points`];
     return (
       <div
@@ -112,7 +121,9 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
         className={`card-panel ${compact ? 'flex items-center gap-2' : ''} min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'shadow-[inset_0_0_0_2px_var(--color-gold)]' : ''}`}
       >
         <div className={compact ? 'min-w-0 flex-1' : 'mb-1.5 flex items-baseline justify-between gap-2'}>
-          <span className="block min-w-0 truncate font-display text-lg leading-tight text-white">{nameOf(id) || '—'}</span>
+          <span className="block min-w-0 truncate font-display text-lg leading-tight text-white">
+            {nameOf(id) || '—'}{playerOf(id)?.bot && <BotMark className="ml-1 text-felt-text" />}
+          </span>
           <span className={`shrink-0 text-sm font-bold ${who === 'challenger' && view.betCents !== null ? 'text-gold-text tabular-nums' : 'text-felt-text'}`}>
             {who === 'dealer' ? 'banco' : view.betCents !== null ? formatEuro(view.betCents / 100) : ''}
           </span>
@@ -123,7 +134,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
           skin={skin}
           width={compact ? 36 : 58}
           gap={-14}
-          cover={own && <Peek card={own[0]} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} />}
+          cover={own && (single ? <PlayingCard card={own[0]} skin={skin} /> : <Peek card={own[0]} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} />)}
         /></div>
         {!compact && <p className={`mt-1.5 min-h-[20px] truncate text-sm font-bold leading-5 ${total !== null && total > 15 ? 'text-loss' : 'text-gold-text'}`}>
           {total !== null ? sum(total) : own ? <span className="text-[13px] font-medium text-felt-text">Tieni premuto</span> : ''}
@@ -140,9 +151,11 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
         : mine ? '' : `${nameOf(decider)} sta decidendo`
       : view.voided ? 'Mano annullata' : '';
 
-  // The bank is on another connected phone: that is who deals, and here it is only a way out
-  const theirs = !open && game.roundActive && connected && game.currentDealerId !== me?.id && !missing?.includes(game.currentDealerId ?? '');
-  const limitReached = game.roundActive && giroLimitReached(game);
+  // One of the app's players has the bank: it deals, and passes it on, by itself. After «Annulla» it waits
+  const botBank = playerOf(game.currentDealerId)?.bot === true && !bots.held;
+  // The bank is on another connected phone, or the app's: that is who deals, and here it is only a way out
+  const theirs = !open && game.roundActive && connected && game.currentDealerId !== me?.id && !missing?.includes(game.currentDealerId ?? '') && !bots.held;
+  const limitReached = game.roundActive && !botBank && giroLimitReached(game);
   const dealButton = (className: string) => (
     <button type="button" className={className} disabled={!settled || !connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
       {theirs ? 'Dai tu le carte' : `Dai le carte ${to(nameOf(challengerId))}`}
@@ -156,7 +169,7 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
   if (open) {
     actions = (
       <>
-        {sharing === 'off' ? <ShareAgain onShare={onShare} /> : mine && (
+        {unshared ? <ShareAgain onShare={onShare} /> : mine && (
           <CardActions
             key={view.handId}
             phase={view.phase === 'bet' ? 'bet' : 'cards'}
@@ -184,14 +197,14 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
             <small className="block text-[12px] font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
           </button>
         )}
-        {sharing === 'off' ? <ShareAgain onShare={onShare} /> : dealButton(theirs ? small : limitReached ? secondary : primary)}
+        {unshared ? <ShareAgain onShare={onShare} /> : !bots.closing && dealButton(theirs ? small : limitReached ? secondary : primary)}
         <div className="flex flex-wrap items-center justify-center gap-x-2">
           {missing?.includes(challengerId) && (
             <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
               Salta {nameOf(challengerId)} per questo giro
             </button>
           )}
-          {!limitReached && (
+          {!limitReached && !botBank && (
             <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</button>
           )}
         </div>
@@ -222,7 +235,9 @@ export const CardTable: React.FC<Props> = ({ game, cards, challengerId, me, shar
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-[15px] font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : theirs
-          ? <p className="text-[17px] font-semibold text-white">Aspettiamo che {nameOf(game.currentDealerId)} dia le carte</p>
+          ? <p className="text-[17px] font-semibold text-white">
+              {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa il mazzo' : 'sta per dare le carte'}`}
+            </p>
           : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
       </div>
       {actions}
