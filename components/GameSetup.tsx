@@ -136,7 +136,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
       </div>
 
       <div className="setup-card bg-felt-deep text-felt-text rounded-2xl shadow-2xl overflow-hidden">
-        <div className="setup-players p-5">
+        <div className="setup-players p-5 max-[374px]:p-4">
           <div className="flex justify-between items-end mb-4">
             <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
               <Users className="text-gold" />
@@ -164,7 +164,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           </form>
           {nameError && <p role="alert" className="-mt-4 mb-4 text-sm text-loss">{nameError}</p>}
 
-          <div className="space-y-2 max-h-[min(300px,38vh)] overflow-y-auto pr-2">
+          <div className="space-y-2">
             {names.map((name, idx) => (
               <div
                 key={idx}
@@ -173,7 +173,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 onDragEnd={handleDragEnd}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, idx)}
-                className={`flex items-center justify-between p-3 bg-black/25 border border-white/10 rounded-lg group transition-all ${
+                className={`flex items-center justify-between py-1 pl-2 sm:pl-3 bg-black/25 border border-white/10 rounded-lg group transition-all ${
                   draggedIndex === idx ? 'opacity-40 border-dashed border-gold' : ''
                 } ${editingIndex === idx ? 'ring-2 ring-inset ring-gold' : 'cursor-move'}`}
               >
@@ -181,41 +181,45 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                   <div className={`hidden sm:block text-felt-faint ${editingIndex === idx ? 'opacity-30 cursor-not-allowed' : 'cursor-grab active:cursor-grabbing hover:text-white'}`}>
                     <GripVertical size={20} />
                   </div>
-                  <span className="w-8 h-8 rounded-full bg-porcelain text-ink font-display flex shrink-0 items-center justify-center text-sm font-bold select-none">
+                  <span className="w-7 h-7 rounded-full bg-porcelain text-ink font-display flex shrink-0 items-center justify-center text-sm font-bold select-none">
                     {idx + 1}
                   </span>
                   
                   {editingIndex === idx ? (
-                    <div className="flex items-center gap-2 flex-1 mr-2 animate-[fade-in_0.2s_ease-out]">
+                    <div className="flex items-center gap-2 flex-1 animate-[fade-in_0.2s_ease-out]">
                       <input
                         type="text"
                         value={editValue}
                         onChange={(e) => { setEditValue(e.target.value); setNameError(null); }}
-                        className="w-full px-2 min-h-[36px] bg-black/30 text-white rounded-md outline-none focus:ring-2 focus:ring-gold font-display"
+                        className="w-full px-2 min-h-[44px] bg-black/30 text-white rounded-md outline-none focus:ring-2 focus:ring-gold font-display"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') saveEdit();
                           if (e.key === 'Escape') cancelEdit();
                         }}
                       />
-                      <button onClick={saveEdit} className="text-win hover:bg-white/10 p-1 rounded transition-colors" title="Salva">
+                      <button onClick={saveEdit} className="text-win hover:bg-white/10 w-11 h-11 shrink-0 grid place-items-center rounded-lg transition-colors" title="Salva">
                         <Check size={18} />
                       </button>
-                      <button onClick={cancelEdit} className="text-loss hover:bg-white/10 p-1 rounded transition-colors" title="Annulla">
+                      <button onClick={cancelEdit} className="text-loss hover:bg-white/10 w-11 h-11 shrink-0 grid place-items-center rounded-lg transition-colors" title="Annulla">
                         <X size={18} />
                       </button>
                     </div>
                   ) : (
                     <div className="flex flex-col items-start min-w-0 flex-1">
-                      <span
-                        className="font-display text-white select-none truncate max-w-full cursor-text"
+                      {/* The name is the button that changes it, so the row has room for 44px targets */}
+                      <button
+                        type="button"
                         onClick={() => startEditing(idx)}
-                        title="Clicca per modificare"
+                        className="min-h-[44px] min-w-[44px] max-w-full flex items-center gap-1.5 text-felt-faint hover:text-white"
+                        title="Modifica"
+                        aria-label={`Modifica ${name}`}
                       >
-                        {name}
-                      </span>
+                        <span className="font-display text-white select-none truncate">{name}</span>
+                        <Edit2 size={14} className="shrink-0" aria-hidden="true" />
+                      </button>
                       {idx === 0 && (
-                        <span className="text-xs bg-gold/15 text-gold px-2 py-0.5 rounded-full font-bold uppercase tracking-wide border border-gold/40 whitespace-normal leading-tight text-left max-w-full">
+                        <span className="mb-1.5 text-[11px] bg-gold/15 text-gold px-1.5 py-0.5 rounded-full font-bold uppercase border border-gold/40 whitespace-normal leading-tight text-left max-w-full">
                           Primo Mazziere
                         </span>
                       )}
@@ -224,14 +228,14 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 </div>
 
                 {editingIndex !== idx && (
-                  <div className="flex items-center gap-0.5 sm:gap-1 ml-1 sm:ml-2 shrink-0">
+                  <div className="flex items-center shrink-0">
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); movePlayer(idx, -1); }}
                       disabled={idx === 0}
                       aria-label={`Sposta su ${name}`}
                       title="Sposta su"
-                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ArrowUp size={18} />
                     </button>
@@ -241,7 +245,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       disabled={idx === names.length - 1}
                       aria-label={`Sposta giù ${name}`}
                       title="Sposta giù"
-                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                       <ArrowDown size={18} />
                     </button>
@@ -249,21 +253,9 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        startEditing(idx);
-                      }}
-                      className="text-felt-faint hover:text-white p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-                      title="Modifica"
-                      aria-label={`Modifica ${name}`}
-                    >
-                      <Edit2 size={18} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
                         removePlayer(idx);
                       }}
-                      className="text-felt-faint hover:text-loss p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                      className="text-felt-faint hover:text-loss w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
                       title="Rimuovi"
                       aria-label={`Rimuovi ${name}`}
                     >
@@ -285,7 +277,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           </p>
         </div>
 
-        <div className="setup-ante p-5 border-t border-white/10">
+        <div className="setup-ante p-5 max-[374px]:p-4 border-t border-white/10">
           <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
             <Coins className="text-gold" />
             Impostazioni della partita
@@ -315,7 +307,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setAnteInput(label)}
-                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
+                    className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
                   >
                     {formatEuro(v)}
                   </button>
@@ -350,7 +342,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
 
           <div className="mt-5 flex flex-col gap-2">
             <h3 className="text-base font-bold text-white">Giri per mazziere</h3>
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-1.5 flex-wrap">
               {GIRI_OPTIONS.map((g) => {
                 const active = giri === g;
                 return (
@@ -359,7 +351,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setGiri(g)}
-                    className={`min-h-[36px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
+                    className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-semibold ${active ? 'bg-gold text-ink' : 'bg-black/25 text-felt-soft hover:bg-black/40'}`}
                   >
                     {g ?? 'Senza limite'}
                   </button>

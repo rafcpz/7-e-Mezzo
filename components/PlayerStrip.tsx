@@ -55,28 +55,38 @@ export function celebrateCard(el: Element | null | undefined, cents: number, red
 interface Props {
   players: Player[];
   dealerId: string | null;
+  meId: string;                // whoever is watching: their card stands out
   balances: Record<string, number>;
   played: string[];
   cardRef: (id: string, el: HTMLElement | null) => void;
 }
 
-export const PlayerStrip: React.FC<Props> = ({ players, dealerId, balances, played, cardRef }) => (
-  <div className="player-strip grid grid-cols-[repeat(auto-fit,minmax(70px,1fr))] gap-2 px-0.5 pt-2.5 pb-1">
+export const PlayerStrip: React.FC<Props> = ({ players, dealerId, meId, balances, played, cardRef }) => (
+  <div className="player-strip grid grid-cols-[repeat(auto-fit,minmax(84px,1fr))] gap-2 px-0.5 pt-2.5 pb-1">
     {players.map(p => {
       const balance = balances[p.id] ?? 0;
+      const me = p.id === meId;
       return (
         <div
           key={p.id}
           ref={el => cardRef(p.id, el)}
-          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl bg-black/25 px-2 py-1.5 ${
-            p.id === dealerId ? 'shadow-[inset_0_0_0_1.5px_var(--color-gold)]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
+          data-testid={me ? 'my-card' : undefined}
+          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl px-2 py-1.5 ${me ? 'bg-felt-dark' : 'bg-black/25'} ${
+            p.id === dealerId
+              ? (me ? 'shadow-[inset_0_0_0_1.5px_var(--color-gold),0_0_0_2px_var(--color-porcelain)]' : 'shadow-[inset_0_0_0_1.5px_var(--color-gold)]')
+              : me ? 'shadow-[0_0_0_2px_var(--color-porcelain)]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
           }`}
         >
+          {me && (
+            <span className="absolute -top-2.5 left-1.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink">
+              <span className="sr-only">sei </span>tu
+            </span>
+          )}
           <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
             <span className="font-display text-[15px] leading-tight text-white truncate">{p.name}</span>
             {p.id === dealerId && <span role="img" aria-label="Mazziere (banco)" className="shrink-0 text-xs">🃏</span>}
           </span>
-          <span className={`text-xs tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>
+          <span data-testid="card-balance" className={`text-sm leading-tight tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>
           {played.includes(p.id) && (
             <Check size={12} className="text-win absolute right-1.5 top-1.5" aria-label="già giocato in questo giro" />
           )}

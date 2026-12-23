@@ -36,7 +36,7 @@ async function plateColour(page: Page) {
   }, shot.toString('base64'));
 }
 
-for (const [width, height] of [[360, 590], [390, 780]]) {
+for (const [width, height] of [[360, 590], [390, 780], [320, 740]]) {
   test(`the table keeps its shape and its place through the game (${width} x ${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
