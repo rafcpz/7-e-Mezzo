@@ -223,3 +223,25 @@ Le tre parti si pubblicano insieme: la scelta «Con le carte dell'app» compare 
 Divisione dei file, nomi dei tipi, forma esatta di `table` e `cards`, ritentativi di rete (sul modello di quelli di oggi),
 durata e forma dei voli delle carte, suono delle carte. A fine lavoro si aggiornano `CLAUDE.md`, `AGENTS.md`,
 `firebase/SETUP.md` e `docs/todo.md`.
+
+## Scelte fatte in costruzione
+
+Prese mentre si costruiva, dove questo documento, il piano o il codice non dicevano o non erano d'accordo.
+
+- **Scelta del mazzo** solo dove la condivisione è disponibile: senza, le carte non potrebbero arrivare a nessuno. Alla
+  partenza il pannello di condivisione si apre da solo; se lo si chiude, resta il pulsante «Condividi la partita».
+- **Limiti della puntata** identici a oggi (`isValidBet`): la regola su «Tutto» al primo giro spegne solo il pulsante.
+- **Mosse** con nomi in inglese (`deal`, `bet`, `card`, `stand`) e senza id della mano: basta il passo, che non torna mai
+  uguale, nemmeno con Annulla. Con un salvataggio rovinato riparte da un numero più alto di ogni altro.
+- **`table` dice anche di chi è il banco della mano** in vista: dopo uno sbancato il banco è già passato.
+- **«Le regole di Firebase vanno aggiornate»** compare solo quando il database rifiuta, non quando cade la rete. Chi ha la
+  stanza può cancellare le mosse ma non scriverle.
+- **«Il telefono di Anna non è collegato»** invece di «Anna non è collegata»: l'app non sa il genere.
+- **Telefono al centro:** il tavolo tiene la stessa misura in ogni fase, perciò è un po' più basso che con il mazzo vero;
+  mentre punta chi tiene quel telefono, le carte dei riquadri sono piccole. Mentre si aspetta un telefono, «Aspettiamo Anna»
+  prende il posto delle carte rimaste. Un tocco ripetuto entro un terzo di secondo non pesca due carte.
+- **Mano annullata:** le carte nuove vanno alla stessa persona, anche se era stata scelta fuori turno.
+- **Bastoni marroni** con foglie, non verdi come nella bozza: con i nodi, verdi sembravano cactus.
+- **Giri finiti** sul telefono di chi ha il banco: lo dice soltanto. Il banco si chiude dal telefono al centro.
+- **Prove:** in sviluppo si può decidere l'ordine delle prime carte (`7-e-mezzo:mazzo`); non esiste nell'app pubblicata.
+- **Limite noto:** con Firebase due schede dello stesso browser sono un telefono solo e ricevono la stessa carta coperta.

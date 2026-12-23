@@ -32,6 +32,11 @@ Funzionalità discusse e rimandate (dicembre 2026).
   "già su un altro telefono"; il primo ricarica la pagina e tiene il nome; blocco dello schermo e ritorno, anche
   dopo qualche minuto, e passaggio da Wi-Fi a rete mobile (si riprende il posto, o torna "Chi sei?" se nel
   frattempo l'ha preso un altro).
+- **Le carte dell'app, con due o tre telefoni veri e il Firebase vero** (dopo aver ripubblicato le regole; qui sono provate
+  solo con il canale finto e l'emulatore), anche su reti diverse: una serata intera con un telefono a testa; una mano con
+  il telefono al centro che è anche di un giocatore, tenendo premuta la propria carta (su iPhone non deve comparire il menu
+  o la selezione); schermo bloccato e ritorno a metà mano, su chi gioca e sul telefono al centro; quanto passa tra il tocco
+  e la carta; fluidità dei voli su un telefono meno recente; carte leggibili al sole e da seduti.
 
 ## Interfaccia, da sistemare
 
@@ -58,7 +63,11 @@ Dalla revisione del design, ricontrollati il 22 dicembre 2026 sulla versione in 
 - **Limiti del piano gratuito (Spark):** non ancora verificati (connessioni contemporanee, dati scaricati); ora
   si collegano e accedono anche i telefoni che guardano. Controllarli nella documentazione di Firebase e
   impostare un avviso di quota.
+- **Con le carte dell'app si scrive di più:** ogni mossa è una scrittura del giocatore, una nuova istantanea e a volte una
+  carta privata. Da misurare una serata vera contro i limiti del piano gratuito.
 - **Limiti dell'accesso anonimo:**
+  - con le carte dell'app pesa di più: chi ha il link e prende il nome di un giocatore non collegato riceve le sue carte
+    coperte. Il link va dato solo a chi gioca;
   - chi ha il link può riempire la stanza di proposte e presenze, una per ogni account anonimo che si crea: le
     regole limitano la grandezza di ogni voce, non il loro numero, e il conteggio dei telefoni si può gonfiare;
   - per i posti (`claims`) basta un account solo: ne scrive quanti vuole, sotto identificativi di giocatori
@@ -74,7 +83,8 @@ Dalla revisione del design, ricontrollati il 22 dicembre 2026 sulla versione in 
   - se serve proteggersi di più: App Check.
 - **Due schede dello stesso telefono** (Firebase) condividono lo stesso utente anonimo: contano una volta sola, e
   chiudendone una il telefono sparisce dal conteggio finché l'altra non torna in primo piano. Condividono anche il
-  posto: possono essere lo stesso giocatore, e per il database sono un telefono solo.
+  posto: possono essere lo stesso giocatore, e per il database sono un telefono solo. Con le carte dell'app ricevono la
+  stessa carta coperta: ogni giocatore deve avere il suo telefono (o un altro browser).
 - **Il posto dura finché il telefono è collegato:** a schermo bloccato a lungo o senza rete il nome torna libero e
   un altro può prenderlo; al ritorno il primo se lo riprende se è ancora libero, altrimenti torna a "Chi sei?".
 - **"Il banco ha ricevuto la tua proposta di …"** resta sul telefono di chi ha proposto finché dura il turno, anche se poi
