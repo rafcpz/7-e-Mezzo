@@ -189,7 +189,7 @@ test('the challenger can be the central phone', async ({ browser }) => {
   const link = await startWithCards(host);
   await iAm(host, 'Anna');
   await watchAs(context, link, 'Marco');
-  await dealTo(host, 'ad Anna').click();
+  await host.getByRole('button', { name: 'Dai tu le carte' }).click(); // the bank is on Marco's phone
   await expect(host.getByRole('heading', { name: 'Tocca a te: quanto punti?' })).toBeVisible();
   await expect(host.getByRole('button', { name: 'Punta almeno 0,20 €' })).toBeDisabled();
   await host.getByRole('button', { name: 'Imposta', exact: true }).click();
@@ -319,6 +319,39 @@ async function bet(page: Page, twenties: number) {
   for (let i = 0; i < twenties; i++) await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await page.getByRole('button', { name: `Punta 0,${twenties * 2}0 €` }).click();
 }
+
+test('while the bank is on another phone, the central one waits for it and deals only as a second choice', async ({ browser }) => {
+  const context = await newContext(browser);
+  const { host, marco, bruno, anna } = await threePhones(context, ['coppe-6', 'spade-7']);
+  await host.setViewportSize({ width: 375, height: 667 });
+  const wait = host.getByText('Aspettiamo che Marco dia le carte', { exact: true });
+  const instead = host.getByRole('button', { name: 'Dai tu le carte', exact: true });
+  await expect(wait).toBeInViewport({ ratio: 1 });
+  await expect(host.getByRole('button', { name: /^Dai le carte/ })).toHaveCount(0);
+  await expect(instead).toBeEnabled();
+  expect((await instead.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(closeBank(host)).toBeInViewport({ ratio: 1 });
+  if (process.env.SHOT) await host.screenshot({ path: process.env.SHOT });
+  await instead.click();
+  await expect(mine(anna).getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
+  await expect(wait).toHaveCount(0);
+  await bet(anna, 1);
+  await stay(anna).click();
+  await expect(said(marco)).toHaveText('');
+  await stay(marco).click();
+  await expect(status(host)).toHaveText('Vince il banco: Anna −0,20 €');
+  await expect(wait).toBeVisible();
+
+  // Someone else is missing: that is who is waited for
+  await bruno.close();
+  await expect(host.getByText('Aspettiamo Bruno', { exact: true })).toBeVisible();
+  await expect(wait).toHaveCount(0);
+  await expect(instead).toBeDisabled();
+  // The bank's own phone is gone: no waiting for it to deal
+  await marco.close();
+  await expect(host.getByText('Aspettiamo Marco e Bruno', { exact: true })).toBeVisible();
+  await expect(dealTo(host, 'a Bruno')).toBeDisabled();
+});
 
 test.describe("a player's phone", () => {
   test('a hand won, from two phones; the third sees backs only', async ({ browser }) => {
