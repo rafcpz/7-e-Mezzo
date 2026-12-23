@@ -6,9 +6,12 @@ Funzionalità discusse e rimandate (dicembre 2026).
   centro (o un tablet), piatto più piccolo in mezzo, carte del banco sopra e dello sfidante sotto. Vanno rifatte le
   posizioni dei posti da 2 a 12 giocatori e trovato un posto ai tasti; qui le carte in WebGPU avrebbero senso. La prima
   versione le mette sotto il tavolo rotondo.
-- **Chat vocale** per chi gioca a distanza con le carte dell'app. Oggi si usa una chiamata a parte. Da valutare: audio
-  diretto tra i telefoni (WebRTC), che su alcune reti ha bisogno di un server di appoggio, consenso al microfono e
-  consumo di batteria.
+- **Chat vocale, come un push to talk,** per chi gioca a distanza con le carte dell'app (oggi si usa una chiamata a parte).
+  Il modo più semplice, da confermare: si tiene premuto «Parla», il telefono registra pochi secondi e al rilascio il
+  messaggio passa dalla stanza Firebase; gli altri lo sentono da soli, con scritto chi parla, e poi si cancella. Niente
+  audio in diretta (WebRTC), quindi nessun server in più. Da valutare: un formato audio che si senta sia su iPhone sia su
+  Android, consenso al microfono, primo tocco per far partire l'audio, peso sul piano gratuito, regole nuove, spenta quando
+  si è allo stesso tavolo.
 
 ## Prima di pubblicare
 
