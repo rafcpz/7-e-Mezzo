@@ -14,6 +14,7 @@ import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
 import { isMyTurn } from '../sync/proposalMessage';
+import { installer } from '../install/install';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
@@ -35,6 +36,12 @@ const Message: React.FC<{ children: React.ReactNode; action?: React.ReactNode }>
     {action}
   </main>
 );
+
+// A link may open in the installed app, which has no address bar: a page with nothing left needs a way out
+const WayOut: React.FC = () =>
+  installer?.installed() ? (
+    <a href="#" className="min-h-[44px] px-3 inline-flex items-center underline">Vai alla schermata iniziale</a>
+  ) : null;
 
 const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   const watch = useWatch(roomId);
@@ -61,8 +68,8 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     setChoosing(false);
   });
   if (!snapshot) {
-    if (watch.phase === 'ended') return <Message>La partita non esiste o è finita.</Message>;
-    if (watch.phase === 'invalid') return <Message>Questo link non è valido.</Message>;
+    if (watch.phase === 'ended') return <Message action={<WayOut />}>La partita non esiste o è finita.</Message>;
+    if (watch.phase === 'invalid') return <Message action={<WayOut />}>Questo link non è valido.</Message>;
     if (watch.phase === 'newer') return <NewerMessage />;
     return <Message>Mi collego…</Message>;
   }
@@ -193,6 +200,7 @@ const Table: React.FC<{
   const statusLine = (
     <p data-testid="watch-status" className="text-center text-sm text-felt-text">
       {status} · {timeFormat.format(new Date(snapshot.at))}
+      {watch.phase === 'ended' && <> <WayOut /></>}
       {watch.phase === 'newer' && (
         <>
           {' '}
@@ -295,6 +303,6 @@ const Table: React.FC<{
 };
 
 export const WatchView: React.FC<{ roomId: string | null }> = ({ roomId }) =>
-  roomId === null ? <Message>Questo link non è valido.</Message> : <WatchRoom roomId={roomId} />;
+  roomId === null ? <Message action={<WayOut />}>Questo link non è valido.</Message> : <WatchRoom roomId={roomId} />;
 
 export default WatchView;
