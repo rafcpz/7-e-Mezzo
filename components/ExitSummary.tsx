@@ -80,7 +80,8 @@ const SeasonStats: React.FC<{ stats: GameStats }> = ({ stats }) => (
   </section>
 );
 
-export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, onCancel, onExit }) => {
+/** The standings, what is still in the pot and the numbers of the evening. */
+const Evening: React.FC<Pick<Props, 'players' | 'balances' | 'pot' | 'stats'>> = ({ players, balances, pot, stats }) => {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -107,46 +108,61 @@ export const ExitSummary: React.FC<Props> = ({ players, balances, pot, stats, on
   };
 
   return (
-    <Sheet title="Riepilogo della serata" bare centered onClose={onCancel}>
-      <div className="p-5 sm:p-6 flex flex-col min-h-0 flex-1">
-        <h3 className="font-display text-xl text-white mb-3 text-center shrink-0">Riepilogo della serata</h3>
-        {/* One scroll area for standings, pot, statistics and copy, so the dialog always fits the screen */}
-        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] mb-3 space-y-3">
-          <ol className="divide-y divide-white/10">
-            {rankPlayers(players, balances).map((p, i) => (
-              <li key={p.id} className="flex items-center justify-between py-2 gap-3">
-                <span className="flex items-center gap-3 min-w-0">
-                  <span className="text-felt-faint tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
-                  <span className="font-display text-white truncate">{p.name}{p.bot && <BotMark className="ml-1.5 text-felt-text" />}</span>
-                  {p.away && <span className="shrink-0 text-xs text-felt-faint">uscito</span>}
-                </span>
-                <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
-                  {formatBalance(balances[p.id] ?? 0)}
-                </span>
-              </li>
-            ))}
-          </ol>
-          {!isApproximatelyZero(pot) && (
-            <p className="flex items-center justify-between text-sm font-medium text-gold-text bg-gold/10 border border-gold/40 rounded-lg px-3 py-2">
-              <span>Ancora nel piatto</span>
-              <span className="font-display font-bold tabular-nums">{formatEuro(pot)}</span>
-            </p>
-          )}
-          {stats.hasActivity && <SeasonStats stats={stats} />}
-          <Button variant="secondary" size="sm" className="w-full gap-2" onClick={copy}>
-            {copied ? <Check size={16} className="text-win" /> : <Copy size={16} />}
-            <span aria-live="polite">{copied ? 'Copiato!' : 'Copia riepilogo'}</span>
-          </Button>
-          <p className="flex items-start gap-2 text-felt-muted text-sm">
-            <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
-            <span>Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.</span>
-          </p>
-        </div>
-      </div>
-      <div className="flex gap-2 p-2 bg-black/20 shrink-0">
-        <Button size="sm" className="flex-1" data-autofocus onClick={onCancel}>Annulla</Button>
-        <Button variant="danger" size="sm" className="flex-1" onClick={onExit}>Esci</Button>
-      </div>
-    </Sheet>
+    <>
+      <ol className="divide-y divide-white/10">
+        {rankPlayers(players, balances).map((p, i) => (
+          <li key={p.id} className="flex items-center justify-between py-2 gap-3">
+            <span className="flex items-center gap-3 min-w-0">
+              <span className="text-felt-faint tabular-nums w-5 text-right shrink-0">{i + 1}.</span>
+              <span className="font-display text-white truncate">{p.name}{p.bot && <BotMark className="ml-1.5 text-felt-text" />}</span>
+              {p.away && <span className="shrink-0 text-xs text-felt-faint">uscito</span>}
+            </span>
+            <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(balances[p.id] ?? 0)}`}>
+              {formatBalance(balances[p.id] ?? 0)}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {!isApproximatelyZero(pot) && (
+        <p className="flex items-center justify-between text-sm font-medium text-gold-text bg-gold/10 border border-gold/40 rounded-lg px-3 py-2">
+          <span>Ancora nel piatto</span>
+          <span className="font-display font-bold tabular-nums">{formatEuro(pot)}</span>
+        </p>
+      )}
+      {stats.hasActivity && <SeasonStats stats={stats} />}
+      <Button variant="secondary" size="sm" className="w-full gap-2" onClick={copy}>
+        {copied ? <Check size={16} className="text-win" /> : <Copy size={16} />}
+        <span aria-live="polite">{copied ? 'Copiato!' : 'Copia riepilogo'}</span>
+      </Button>
+    </>
   );
 };
+
+/** «Classifica», while the game goes on. */
+export const Standings: React.FC<Omit<Props, 'onCancel' | 'onExit'> & { onClose: () => void }> = ({ onClose, ...evening }) => (
+  <Sheet title="Classifica" closeLabel="Chiudi la classifica" onClose={onClose}>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-5">
+      <Evening {...evening} />
+    </div>
+  </Sheet>
+);
+
+export const ExitSummary: React.FC<Props> = ({ onCancel, onExit, ...evening }) => (
+  <Sheet title="Riepilogo della serata" bare centered onClose={onCancel}>
+    <div className="p-5 sm:p-6 flex flex-col min-h-0 flex-1">
+      <h3 className="font-display text-xl text-white mb-3 text-center shrink-0">Riepilogo della serata</h3>
+      {/* One scroll area for standings, pot, statistics and copy, so the dialog always fits the screen */}
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] mb-3 space-y-3">
+        <Evening {...evening} />
+        <p className="flex items-start gap-2 text-felt-muted text-sm">
+          <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
+          <span>Se chiudi la serata, il piatto e lo storico verranno cancellati.</span>
+        </p>
+      </div>
+    </div>
+    <div className="flex gap-2 p-2 bg-black/20 shrink-0">
+      <Button size="sm" className="flex-1" data-autofocus onClick={onCancel}>Continua a giocare</Button>
+      <Button variant="danger" size="sm" className="flex-1" onClick={onExit}>Chiudi la serata</Button>
+    </div>
+  </Sheet>
+);

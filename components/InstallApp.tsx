@@ -38,7 +38,7 @@ export const InstallApp: React.FC = () => {
   const [open, setOpen] = useState(false);
   if (way === null) return null;
   return (
-    <div className="mt-3 text-center">
+    <div className="text-center">
       <Button
         variant="quiet"
         className="gap-2"

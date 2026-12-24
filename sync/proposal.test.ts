@@ -5,10 +5,13 @@ import { createGameState, DEFAULT_RULES } from '../gameState';
 import { GameState, SavedGame } from '../types';
 
 // Imposta 0,20; ids p1, p2, p3 in table order, p1 deals first
+// Bets up to the whole pot from the first giro: the limit has its own tests
+const ANY_BET = { ...DEFAULT_RULES, allowAllInFirstGiro: true };
+
 const setup = (names: string[] = ['Anna', 'Bruno', 'Carla']): GameStore => {
   let n = 0;
   let k = 0;
-  const state = createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`);
+  const state = createGameState(names, 0.2, ANY_BET, () => `p${++n}`);
   const initial: SavedGame = { version: 1, state, history: [] };
   return createGameStore(initial, { save: vi.fn(), newId: () => `id${++k}`, now: () => 1000 + k });
 };
@@ -132,6 +135,16 @@ describe('isValidBet', () => {
     expect(isValidBet('zz', 20, state, 'zz')).toBe(false); // nobody by that id
     const away = { ...state, players: state.players.map((p) => (p.id === 'p2' ? { ...p, away: true } : p)) };
     expect(isValidBet('p2', 20, away, 'p2')).toBe(false);
+  });
+
+  it('in the first giro not more than the pot less the ante, unless the rules allow it', () => {
+    const state = { ...twoAtTheTable(), pot: 0.8, rules: DEFAULT_RULES };
+    expect(isValidBet('p2', 60, state, 'p2')).toBe(true);
+    expect(isValidBet('p2', 61, state, 'p2')).toBe(false);
+    expect(isValidBet('p2', 80, state, 'p2')).toBe(false);
+    expect(isValidBet('p2', 80, { ...state, gameRound: 2 }, 'p2')).toBe(true);
+    expect(isValidBet('p2', 20, { ...state, pot: 0.3 }, 'p2')).toBe(true); // the minimum always goes
+    expect(isValidBet('p2', 21, { ...state, pot: 0.3 }, 'p2')).toBe(false);
   });
 
   it('refuses another player and who already played in this giro', () => {

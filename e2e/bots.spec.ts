@@ -1,32 +1,27 @@
 // The players the app moves, with the app's own cards: alone against them, and at a table with other phones.
 import { expect, test, type Page } from '@playwright/test';
-import { closeSharePanel, newContext, newPhone, openSetup, openSharePanel, stackDeck, watchAs } from './helpers';
+import { closeSharePanel, fromMenu, nameFields, newContext, newPhone, openSetup, openSharePanel, stackDeck, watchAs } from './helpers';
 
 const seat = (page: Page, name: string) => page.getByTestId('seat').and(page.getByRole('button', { name, exact: true }));
 const panel = (page: Page, name: string) => page.getByRole('group', { name: `Carte di ${name}` });
 const status = (page: Page) => page.getByTestId('card-status');
-const addBot = (page: Page) => page.getByRole('button', { name: "Aggiungi un giocatore dell'app" });
+const addBot = (page: Page) => page.getByRole('button', { name: "Aggiungi un giocatore dell'app" }); // during the game
+const addOpponent = (page: Page) => page.getByRole('button', { name: "Aggiungi un avversario dell'app" }); // in the setup
 const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le imposte/ });
 const SECRET = /prudente|equilibrato|spericolato/i;
-
-async function rename(page: Page, from: string, to: string) {
-  await page.getByRole('button', { name: `Modifica ${from}`, exact: true }).click();
-  await page.locator('input:focus').fill(to);
-  await page.getByTitle('Salva').click();
-}
 
 /** The setup with these people and then the app's players, renamed; the first deals. */
 async function seats(page: Page, people: string[], bots: string[], botsFirst = false) {
   await openSetup(page);
-  await page.getByRole('radio', { name: /Con le carte dell'app/ }).click();
-  await rename(page, 'Giocatore 1', people[0]);
-  if (people[1]) await rename(page, 'Giocatore 2', people[1]);
+  await page.getByRole('radio', { name: 'Uso le carte in app' }).click();
+  await nameFields(page).nth(0).fill(people[0]);
+  if (people[1]) await nameFields(page).nth(1).fill(people[1]);
   else await page.getByRole('button', { name: 'Rimuovi Giocatore 2' }).click();
   for (const name of bots) {
-    await addBot(page).click();
-    const label = (await page.getByTitle('Modifica').last().getAttribute('aria-label'))!;
-    await rename(page, label.replace('Modifica ', ''), name);
+    await addOpponent(page).click();
+    await nameFields(page).last().fill(name);
   }
+  if (botsFirst) await page.getByRole('button', { name: 'Riordina' }).click();
   if (botsFirst) for (const p of [...people].reverse()) for (const _ of bots) await page.getByRole('button', { name: `Sposta giù ${p}` }).click();
 }
 
@@ -66,10 +61,9 @@ test('its bank deals by itself, or at a tap, and waits after «Annulla»', async
   await expect(status(page)).toHaveText('Pina sta decidendo', { timeout: 10_000 });
   await expect(status(page)).toHaveText(/^Vince/, { timeout: 25_000 });
   await page.getByRole('button', { name: 'Dai tu le carte' }).click();
-  await expect(page.getByRole('heading', { name: 'Tocca a te: quanto punti?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Quanto punti\?$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await page.getByRole('button', { name: 'Punta 0,20 €' }).click();
-  await page.getByRole('button', { name: 'Sto', exact: true }).click();
+  await page.getByRole('button', { name: 'Sto punti 0,20 €' }).click();
   await expect(status(page)).toHaveText(/^Vinc/, { timeout: 25_000 });
   await page.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
   await page.waitForTimeout(5000);
@@ -99,8 +93,7 @@ test('a reload in the middle of its turn goes on, and the seats change between t
   await expect(dialog.getByRole('button', { name: 'Esce Gino' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Fatto' }).click();
   // «Io sono» offers the people only
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: /^Io sono/ }).click();
+  await fromMenu(page, /^Io sono/);
   await expect(page.getByRole('dialog', { name: 'Chi sei?' }).getByRole('button', { name: 'Gino' })).toHaveCount(0);
 });
 
@@ -126,8 +119,7 @@ test('at a table with another phone: it is waited for, the app player is not', a
   // The bank deals by itself; Anna plays from her phone
   await expect(anna.getByRole('img', { name: 'Sette di coppe' })).toBeVisible({ timeout: 10_000 });
   await anna.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await anna.getByRole('button', { name: 'Punta 0,20 €' }).click();
-  await anna.getByRole('button', { name: 'Sto', exact: true }).click();
+  await anna.getByRole('button', { name: 'Sto punti 0,20 €' }).click();
   await expect(status(anna)).toHaveText('Vince il banco: −0,20 €', { timeout: 10_000 }); // 7 against 7
   const everything = await anna.evaluate(() => document.documentElement.outerHTML + Object.entries(localStorage).filter(([k]) => k !== '7-e-mezzo:partita').join());
   expect(everything).not.toMatch(SECRET);
@@ -138,16 +130,17 @@ test('the setup: only people and app players that can play', async ({ browser })
   const context = await newContext(browser);
   const page = await context.newPage();
   await openSetup(page);
-  await expect(addBot(page)).toHaveCount(0);
-  await page.getByRole('radio', { name: /Con le carte dell'app/ }).click();
-  await addBot(page).click();
+  const app = page.getByRole('radio', { name: 'Uso le carte in app' });
+  await expect(addOpponent(page)).toHaveCount(0);
+  await app.click();
+  await addOpponent(page).click();
   await expect(page.getByRole('img', { name: "giocatore dell'app" })).toHaveCount(1);
-  await page.getByRole('radio', { name: 'Con il nostro mazzo' }).click();
-  await expect(page.getByText('Giocatori (2)')).toBeVisible();
-  await page.getByRole('radio', { name: /Con le carte dell'app/ }).click();
-  await expect(page.getByText('Giocatori (3)')).toBeVisible();
-  await addBot(page).click();
+  await page.getByRole('radio', { name: 'Ho un mazzo di carte' }).click();
+  await expect(nameFields(page)).toHaveCount(2);
+  await app.click();
+  await expect(nameFields(page)).toHaveCount(3);
+  await addOpponent(page).click();
   for (const n of [1, 2]) await page.getByRole('button', { name: `Rimuovi Giocatore ${n}` }).click();
   await expect(page.getByText('Serve almeno una persona.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Inizia Partita' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Inizia partita' })).toBeDisabled();
 });

@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pencil } from 'lucide-react';
 import { GameState } from '../types';
 import { formatEuro, toCurrency } from '../balances';
 import { canChangeSeats, giroLimitReached, isAllInAllowed, seatedPlayers } from '../gameState';
 import { haptic } from '../haptics';
-import { betValue, isAtLeastMinimum, minimumHint } from '../tavolo/bet';
+import { betValue, isPlayable, maximumBet, minimumBet } from '../tavolo/bet';
 import { holdsAmount } from '../sync/proposalFill';
-import { BetPad } from './BetPad';
+import { BetAmount, BetKeys } from './BetPad';
 import { Button } from './Button';
 
 /**
@@ -19,13 +19,13 @@ export type BetMode = 'pad' | 'settled' | 'editing';
 interface Props {
   game: GameState;
   challengerId: string;
+  meId: string | null;        // the player this phone belongs to
   bet: string;
   error: string | null;
   message: string | null;     // said for a few seconds: what «Annulla» undid, or that your name is on another phone
-  proposal?: { name: string; amountCents: number } | null; // a gold pill in the place of the bet's label
+  proposal?: { name: string; amountCents: number } | null;
   mode?: BetMode;
-  mine?: boolean;             // the challenger is whoever holds this phone
-  onUseProposal?: (() => void) | null; // the field holds something else: "Usa" writes the proposed amount
+  onUseProposal?: (() => void) | null; // the bet is something else: "Usa" writes the proposed amount
   onEdit: () => void;         // «Modifica»
   onEditDone: () => void;     // «Fatto»
   onEditCancel: () => void;   // «Lascia com'era»
@@ -38,129 +38,133 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-// Over the empty room above what it sits in: it moves nothing and covers nothing
-const MessageAbove: React.FC<{ children: string }> = ({ children }) => (
-  <p role="status" className="absolute inset-x-0 bottom-full mb-2 mx-auto w-fit max-w-full rounded-xl bg-black/60 px-3 py-1.5 text-center text-sm leading-5 text-white text-balance">
-    {children}
-  </p>
-);
-
 /** Between two banks: the antes, and who comes and goes. */
-export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' | 'onSeatChanges'> & { message: string | null; disabled?: boolean }> = ({ message, disabled, game, sound, onCollect, onSeatChanges }) => (
+export const AnteControls: React.FC<Pick<Props, 'game' | 'meId' | 'message' | 'sound' | 'onCollect' | 'onSeatChanges'> & { disabled?: boolean; bare?: boolean }> = ({ message, meId, disabled, bare = false, game, sound, onCollect, onSeatChanges }) => (
   <>
-    <div className="relative">
-      {message && <MessageAbove>{message}</MessageAbove>}
-      <Button size="lg" className="w-full" disabled={disabled} onClick={() => { haptic(10, sound); onCollect(); }}>
-        Raccogli le imposte ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
-      </Button>
-    </div>
+    {!bare && (
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+        {message && <p role="status" className="rounded-xl bg-black/60 px-3 py-1.5 text-sm leading-5 text-white text-balance">{message}</p>}
+        <h2 className="max-w-full font-display text-[28px] leading-tight font-bold text-white text-balance break-words">
+          {game.currentDealerId === meId ? 'Tieni tu il banco' : `${game.players.find(p => p.id === game.currentDealerId)?.name} tiene il banco`}
+        </h2>
+        <p className="text-lead leading-snug text-balance">Ognuno mette {formatEuro(game.ante)} nel piatto, anche il mazziere.</p>
+      </div>
+    )}
+    <Button size="lg" className="move-btn w-full" disabled={disabled} onClick={() => { haptic(10, sound); onCollect(); }}>
+      Raccogli le imposte · {formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))}
+    </Button>
     {canChangeSeats(game) && (
-      <Button variant="secondary" className="w-full" disabled={disabled} onClick={() => { haptic(6, sound); onSeatChanges(); }}>
+      <Button variant="quiet" className="self-center" disabled={disabled} onClick={() => { haptic(6, sound); onSeatChanges(); }}>
         Chi entra, chi esce?
       </Button>
     )}
   </>
 );
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, message, proposal, mode = 'pad', mine = false, onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
-  // Kept here: a typed field left open is still open after the next antes, though BetPad was not there
-  const betField = useState(false);
+export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, error, message, proposal, mode = 'pad', onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
   const tap = (ms: number) => haptic(ms, sound);
 
   if (!game.roundActive) {
     return (
-      <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
-        <AnteControls message={message} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
+      <div className="hand-controls mt-auto flex flex-col justify-center">
+        <AnteControls message={message} meId={meId} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />
       </div>
     );
   }
 
-  const challenger = game.players.find(p => p.id === challengerId);
-  const hasError = !!error;
+  const nameOf = (id: string | null) => game.players.find(p => p.id === id)?.name ?? '';
+  const challenger = nameOf(challengerId);
+  const mine = !!meId && challengerId === meId;
   const current = betValue(bet);
   const limitReached = giroLimitReached(game);
-  const smallUnlocked = isAtLeastMinimum(current, game.ante, game.pot);
-  // A challenger who already played in this giro can't play again, and the bet must reach the minimum
-  const alreadyPlayed = !!challengerId && game.playersPlayedThisRound.includes(challengerId);
-  const betReady = !!challengerId && !alreadyPlayed && current > 0 && smallUnlocked && !hasError;
+  // A challenger who already played in this giro can't play again
+  const canBet = !!challengerId && !game.playersPlayedThisRound.includes(challengerId);
+  const betReady = canBet && isPlayable(current, game.ante, game.pot, maximumBet(game.ante, game.pot, isAllInAllowed(game)));
   const editing = !!proposal && mode === 'editing';
   const settled = !!proposal && mode === 'settled';
-  const canPlayHand = betReady && !editing;
-  const myTurn = mine && !alreadyPlayed && !proposal;
-  const proposedAmount = proposal ? formatEuro(proposal.amountCents / 100) : '';
-  // Settled on the proposed amount, the big figure beside the notice already says it
-  const saidBeside = settled && holdsAmount(bet, proposal.amountCents);
-  // The stake shown on the outcome buttons, when the bet is a valid amount
-  const stake = current > 0 && !hasError ? formatEuro(current) : '';
-  const playHint = betReady
-    ? (editing ? 'Premi «Fatto» per giocare la mano' : null)
-    : hasError
-    ? null
-    : !challengerId
-      ? 'Tocca il posto di chi gioca'
-      : alreadyPlayed
-        ? 'Questo giocatore ha già giocato in questo giro'
-        : minimumHint(current, game.ante, game.pot);
+  const stake = formatEuro(current);
 
-  // Always mounted, so that screen readers announce the proposal (or your turn) when it arrives;
-  // empty, the pill takes no room
-  // The message takes the label's place, unless a proposal is there: then it goes above it when the
-  // keys are away, and in place of the hint when they are out
-  const labelNote = proposal ? null : message;
-  const hintNote = proposal && !settled ? message : null;
-  const notice = (<>
-    {labelNote && (
-      <span role="status" className="min-w-0 self-center rounded-lg bg-black/60 px-2 text-xs leading-4 text-white text-balance line-clamp-2">{labelNote}</span>
-    )}
-    <span className={proposal || (myTurn && !labelNote) ? 'min-w-0 flex items-center rounded-full bg-gold px-2.5 py-0.5 font-semibold text-ink' : 'sr-only'}>
-      <span role="status" className="min-w-0 flex">
-        {myTurn && 'Tocca a te'}
-        {proposal && (
-          // A long name is cut short, never what follows it
-          <span data-testid="proposal-notice" className="min-w-0 flex">
-            <span className="truncate">{proposal.name}</span>
-            <span className="shrink-0 whitespace-pre">
-              {saidBeside ? <>{' propone'}<span className="sr-only">{` ${proposedAmount}`}</span></> : ` propone ${proposedAmount}`}
-            </span>
-          </span>
-        )}
+  const offered = proposal && onUseProposal; // beside another amount
+  const proposed = proposal && formatEuro(proposal.amountCents / 100);
+  // For the eyes: the live region below says it. A long name is cut short, never what follows it
+  const notice = proposal && (
+    <span className={offered ? 'flex min-w-0 max-w-full items-center rounded-full bg-gold px-2.5 py-0.5 text-sm font-semibold text-ink max-[374px]:px-2 max-[374px]:text-note [@media(max-height:560px)]:px-2 [@media(max-height:560px)]:text-note' : 'flex max-w-full text-lead font-semibold text-white'}>
+      <span data-testid="proposal-notice" aria-hidden="true" className="flex min-w-0">
+        <span className="truncate">{proposal.name}</span>
+        <span className="shrink-0 whitespace-pre">{offered ? ` propone ${proposed}` : ' punta'}</span>
       </span>
-      {proposal && onUseProposal && (
-        // 44px to the finger, no taller than the pill to the row. Above the keys below, which a
-        // disabled one's opacity would paint over it; still under the coins' canvas (z 5)
+      {offered && (
+        // 44px to the finger, no taller than the pill to the row
         <button
           type="button"
-          onClick={() => { tap(6); onUseProposal(); }}
-          className="relative z-[1] -my-3 -mr-2.5 ml-1 shrink-0 min-h-[44px] min-w-[44px] grid place-items-center"
+          onClick={() => { tap(6); offered(); }}
+          className="relative z-[1] -my-3 -mr-2.5 ml-1 grid min-h-[44px] min-w-[44px] shrink-0 place-items-center"
         >
           <span className="rounded-full bg-ink px-2 text-xs leading-5 text-porcelain">Usa</span>
         </button>
       )}
     </span>
-  </>);
+  );
+  // Above a proposal beside another amount there is room for two small lines only
+  const said = error
+    ? <p role="alert" className="text-sm font-semibold text-loss">{error}</p>
+    : message && <p role="status" className={`line-clamp-2 w-fit text-white ${offered ? 'text-tag leading-3 font-semibold' : 'rounded-lg bg-black/60 px-2 py-0.5 text-sm leading-4 text-balance'}`}>{message}</p>;
+  const question = !challengerId
+    ? 'Tocca il posto di chi gioca'
+    : mine
+      ? <>Tocca a te!<span className="block font-sans text-base leading-tight font-semibold">{current > 0 ? 'La tua puntata' : 'Quanto punti?'}</span></>
+      : current > 0 ? `${challenger} punta` : `Quanto punta ${challenger}?`;
+
+  const outcome = (winner: 'dealer' | 'player') => {
+    const id = winner === 'dealer' ? game.currentDealerId : challengerId;
+    const note = editing ? 'prima premi «Fatto»'
+      : betReady ? (winner === 'dealer' ? `${stake} nel piatto` : `prende ${stake}`)
+      : winner === 'dealer' ? 'il mazziere' : `almeno ${formatEuro(minimumBet(game.ante, game.pot))}`;
+    return (
+      <Button data-testid={winner === 'dealer' ? 'dealer-wins' : 'challenger-wins'} className="move-btn flex-col px-1!" onClick={() => { tap(14); onPlay(winner); }} disabled={!betReady || editing || locked}>
+        <span className="max-w-full truncate text-lg max-[374px]:text-base">{id && id === meId ? 'Vinci tu' : `Vince ${nameOf(id) || 'chi gioca'}`}</span>
+        <small className="text-sm leading-tight font-normal">{note}</small>
+      </Button>
+    );
+  };
 
   return (
-    <div data-typing={betField[0] || undefined} className="hand-controls mt-auto flex flex-col justify-center">
-      <div className="relative">
-        {settled && message && <MessageAbove>{message}</MessageAbove>}
-        <BetPad
-          bet={bet}
-          onBet={onBet}
-          error={error}
-          ante={game.ante}
-          pot={game.pot}
-          allInDisabled={!isAllInAllowed(game)}
-          sound={sound}
-          field={betField}
-          notice={notice}
-          noticed={!!proposal || myTurn || !!labelNote}
-          collapsed={settled}
-          action={
-            <Button variant="secondary" size="pill" className="shrink-0 gap-1.5" onClick={() => { tap(6); onEdit(); }}>
-              <Pencil size={15} aria-hidden="true" /> Modifica
-            </Button>
-          }
-        />
+    <div className="hand-controls mt-auto flex flex-col">
+      {/* Always mounted, so that screen readers announce the proposal, or your turn, when it comes */}
+      <span role="status" className="sr-only">{proposal ? `${proposal.name} ${offered ? 'propone' : 'punta'} ${proposed}` : mine ? 'Tocca a te!' : ''}</span>
+      {settled ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-1">
+          {/* Its room is kept: nothing moves when it comes */}
+          <div className="flex min-h-[20px] items-end">{said}</div>
+          {notice}
+          <p className="font-display text-[54px] leading-tight font-bold text-white tabular-nums [@media(max-height:560px)]:text-figure-lg">
+            <span className="sr-only">Puntata </span>
+            <span data-testid="bet-amount">{stake}</span>
+          </p>
+          <button type="button" className="flex min-h-[44px] items-center gap-2 rounded-xl px-4 text-base font-bold text-gold-text" onClick={() => { tap(6); onEdit(); }}>
+            <Pencil size={18} aria-hidden="true" /> Modifica
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="pad-head flex items-center justify-between gap-2">
+            <div className={`flex min-w-0 flex-col items-start ${offered ? 'justify-end self-stretch' : ''}`}>
+              {offered && said}
+              {offered && notice}
+              {!offered && (said || (
+                <h2 className={`line-clamp-2 font-display leading-[1.08] font-bold text-white break-words ${mine ? 'text-2xl' : 'text-figure'} max-[374px]:text-xl [@media(max-height:560px)]:text-xl`}>{question}</h2>
+              ))}
+            </div>
+            <BetAmount bet={bet} onBet={onBet} />
+          </div>
+          <BetKeys bet={bet} onBet={onBet} ante={game.ante} pot={game.pot} allInDisabled={!isAllInAllowed(game)} sound={sound} />
+        </>
+      )}
+
+      {/* Neither outcome is the one to press: they look the same */}
+      <div className="mt-auto grid grid-cols-2 gap-2">
+        {outcome('dealer')}
+        {outcome('player')}
       </div>
 
       {editing && (
@@ -173,29 +177,11 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           </Button>
         </div>
       )}
-
-      {/* Past the giro limit the line gives its room to the big "Chiudi banco" button, the move to make */}
-      {hintNote && <p role="status" className="text-xs font-semibold text-white text-center -mb-1">{hintNote}</p>}
-      {playHint && !limitReached && !hintNote && <p className="text-xs text-felt-text text-center -mb-1">{playHint}</p>}
-      {/* With the keys out it stays at the bottom: the hint that comes and goes moves nothing */}
-      {/* Neither outcome is the one to press: they look the same */}
-      <div className={`grid grid-cols-2 gap-2.5 ${settled ? '' : 'mt-auto'}`}>
-        <Button className="outcome-btn flex-col" onClick={() => { tap(14); onPlay('dealer'); }} disabled={!canPlayHand || locked}>
-          Vince il banco
-          <small className="text-xs leading-tight font-semibold opacity-80">{stake ? `+${stake} nel piatto` : 'paga nel piatto'}</small>
-        </Button>
-        <Button className="outcome-btn flex-col" onClick={() => { tap(14); onPlay('player'); }} disabled={!canPlayHand || locked}>
-          <span className="truncate max-w-full">{mine ? 'Vinci tu' : `Vince ${challenger ? challenger.name : 'lo sfidante'}`}</span>
-          <small className="text-xs leading-tight font-semibold opacity-80">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
-        </Button>
-      </div>
-
       {/* While the bet is being changed the link gives its room to «Fatto», unless it is the move to make */}
       {(!editing || limitReached) && <Button
         variant={limitReached ? 'primary' : 'quiet'}
-        className={limitReached ? 'w-full flex-col' : 'close-link self-center'}
+        className={limitReached ? 'w-full flex-col' : 'self-center'}
         onClick={() => { tap(6); onCloseBank(); }}
-        disabled={hasError}
       >
         Chiudi banco e passa il mazzo
         {limitReached && <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>}
