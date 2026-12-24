@@ -107,3 +107,32 @@ test('setup says what a field is and what is wrong with the ante', async ({ page
   await page.getByLabel('Imposta in euro').fill('0,001');
   await expect(page.getByRole('alert')).toBeVisible();
 });
+
+test('the arrows go through the menu, and Escape gives the focus back to its button', async ({ browser }) => {
+  const context = await newContext(browser, { viewport: PHONE });
+  const page = await context.newPage();
+  await startGame(page, { players: ['Anna'] });
+  const button = page.getByRole('button', { name: 'Menu' });
+  const items = page.getByRole('menu').locator('[role^=menuitem]');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(items.first()).toBeFocused();
+  const count = await items.count();
+  expect(count).toBeGreaterThan(2);
+  for (let i = 1; i < count; i++) {
+    await page.keyboard.press('ArrowDown');
+    await expect(items.nth(i)).toBeFocused();
+  }
+  await page.keyboard.press('ArrowDown'); // from the last to the first, and back
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(items).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await context.close();
+});

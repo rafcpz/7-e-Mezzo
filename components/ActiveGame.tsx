@@ -94,6 +94,8 @@ function useLiveState<T>(initial: T | (() => T)) {
   return [value, set, ref] as const;
 }
 
+const MENU_ITEMS = '[role^=menuitem]';
+
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
   // The rules, the undo history and the autosave live in the per-game store
   const [store] = useState(() => createGameStore(initialGame));
@@ -250,13 +252,19 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => { unsubscribe(); director.dispose(); };
   }, [store, seats]);
 
-  // The menu closes on a tap outside it or on Escape
+  const closeMenu = () => {
+    menuButton.current?.focus();
+    setShowMenu(false);
+  };
+
+  // The menu opens on its first item and closes on a tap outside it or on Escape, which gives the focus back to its button
   useEffect(() => {
     if (!showMenu) return;
+    menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
     const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowMenu(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(); };
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
@@ -271,9 +279,18 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
 
   // The menu goes away with the item that was tapped: closing the panel gives the focus back to its button
   const openFromMenu = (show: (open: boolean) => void) => {
-    menuButton.current?.focus();
-    setShowMenu(false);
+    closeMenu();
     show(true);
+  };
+
+  /** The arrows go round the items of the menu. */
+  const moveInMenu = (e: React.KeyboardEvent<HTMLElement>) => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEMS)];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); // the page and the menu would scroll
+    items[(to + items.length) % items.length]?.focus();
   };
 
   const handleUndo = () => {
@@ -370,11 +387,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             {settings.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
           </button>
           <div className="relative" ref={menuRef}>
-            <button ref={menuButton} onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-expanded={showMenu} className={barButton}>
+            <button ref={menuButton} onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-haspopup="menu" aria-expanded={showMenu} className={barButton}>
               <Menu size={22} />
             </button>
             {showMenu && (
-              <div role="menu" className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
+              <div role="menu" onKeyDown={moveInMenu} className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
                 <button
                   role="menuitem"
                   className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
@@ -429,7 +446,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                         role="menuitemradio"
                         aria-checked={settings.light === value}
                         className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
-                        onClick={() => { updateSettings({ light: value }); setShowMenu(false); }}
+                        onClick={() => { updateSettings({ light: value }); closeMenu(); }}
                       >
                         {label}
                         {settings.light === value && <span className="text-gold-text">✓</span>}
