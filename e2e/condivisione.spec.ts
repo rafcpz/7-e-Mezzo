@@ -170,7 +170,7 @@ test('a new game is not shared without asking again', async ({ browser }) => {
 
   await host.getByRole('button', { name: 'Esci dalla partita' }).click();
   await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
-  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
+  await startGame(host); // the same names, proposed again
 
   await host.getByRole('button', { name: 'Menu' }).click();
   const item = host.getByRole('menuitem', { name: /Condividi partita/ });

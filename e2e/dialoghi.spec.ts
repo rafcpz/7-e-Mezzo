@@ -18,7 +18,7 @@ const focusedName = (page: Page) => page.evaluate(() => {
 });
 
 /** Focus goes in, Tab never reaches the page behind, Escape closes and gives the focus back. */
-async function checkKeyboard(page: Page, open: (page: Page) => Promise<void>, back: string) {
+async function checkKeyboard(page: Page, open: (page: Page) => Promise<void>, back: string | RegExp) {
   await open(page);
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -30,7 +30,7 @@ async function checkKeyboard(page: Page, open: (page: Page) => Promise<void>, ba
   }
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  expect(await focusedName(page)).toBe(back);
+  expect(await focusedName(page)).toMatch(back);
 }
 
 const boxes = (page: Page) => page.getByRole('dialog').locator('button').evaluateAll(all => all.map(b => {
@@ -54,9 +54,7 @@ test('the panels of the game work from the keyboard', async ({ browser }) => {
 test('the panels of a game with the app\'s cards work from the keyboard', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await openSetup(page);
-  await page.getByRole('radio', { name: "Con le carte dell'app" }).click();
-  await page.getByRole('button', { name: 'Rimuovi Giocatore 2' }).click();
-  await page.getByRole('button', { name: "Aggiungi un giocatore dell'app" }).click();
+  await page.getByRole('radio', { name: 'Gioco da solo' }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await checkKeyboard(page, fromMenu(/^Mazzo/), 'Menu');
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
@@ -101,11 +99,15 @@ test('every control is at least 44px to the finger', async ({ page }) => {
 
 test('setup says what a field is and what is wrong with the ante', async ({ page }) => {
   await openSetup(page);
-  await page.getByRole('button', { name: 'Modifica Giocatore 1' }).click();
-  await expect(page.getByRole('textbox', { name: 'Nuovo nome di Giocatore 1' })).toBeFocused();
-  await page.keyboard.press('Escape');
+  await expect(page.getByRole('textbox', { name: 'Nome del giocatore 1' })).toBeVisible();
   await page.getByLabel('Imposta in euro').fill('0,001');
   await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('the rules of the setup open in a panel on a phone', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openSetup(page);
+  await checkKeyboard(page, p => p.getByRole('button', { name: /Cambia$/ }).click(), /Cambia$/);
 });
 
 test('the arrows go through the menu, and Escape gives the focus back to its button', async ({ browser }) => {

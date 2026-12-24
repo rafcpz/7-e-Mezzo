@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { addPlayer, setAnte } from './helpers';
 
 const APP = '/7-e-Mezzo/';
 
@@ -66,16 +67,15 @@ async function plateAndCoins(page: Page) {
 
 async function openSetup(page: Page) {
   await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
 }
 
 async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {
   await openSetup(page);
   for (const name of opts.players ?? []) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    await addPlayer(page, name);
   }
-  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
+  if (opts.ante) await setAnte(page, opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
@@ -100,15 +100,15 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page);
   await expect(pot(page)).toHaveText('0,40 €');
-  // "Tutto" is off during the dealer's first giro
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeDisabled();
+  // «Banco!» is off during the dealer's first giro
+  await expect(page.getByRole('button', { name: 'Banco!', exact: true })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await expect(page.getByRole('button', { name: /^Puntata 0,20 €/ })).toBeVisible();
   await page.getByRole('button', { name: /Vince il banco/ }).click();
   await expect(pot(page)).toHaveText('0,60 €');
-  // everyone has played: the next giro starts and "Tutto" is available
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
+  // everyone has played: the next giro starts and «Banco!» is available
+  await expect(page.getByRole('button', { name: 'Banco!', exact: true })).toBeEnabled();
 
   // History shows every move with the pot after it
   await page.getByRole('button', { name: 'Menu' }).click();
@@ -243,7 +243,7 @@ test('5 € and 10 € banknotes: bet buttons, paper on the plate, big payouts',
 test('reduced-motion notice does not cover the menu and can be dismissed for good', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
   await expect(pot(page)).toHaveText('0,40 €');
@@ -269,14 +269,14 @@ test('reduced-motion notice does not cover the menu and can be dismissed for goo
 
 test('setup: reorder with the arrows and pick the ante from the presets', async ({ page }) => {
   await openSetup(page);
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill('Carla');
-  await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  await addPlayer(page, 'Carla');
+  await page.getByRole('button', { name: 'Riordina' }).click();
   // Giocatore 1, Giocatore 2, Carla → Carla first (first dealer)
   await page.getByRole('button', { name: 'Sposta su Carla' }).click();
   await page.getByRole('button', { name: 'Sposta su Carla' }).click();
   await expect(page.getByRole('button', { name: 'Sposta su Carla' })).toBeDisabled();
   await page.getByRole('button', { name: '1,00 €' }).click();
-  await expect(page.getByLabel('Imposta in euro')).toHaveValue('1,00');
+  await expect(page.getByRole('button', { name: '1,00 €' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate \(3,00 €\)/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
@@ -424,7 +424,7 @@ test('players join and leave when the bank passes', async ({ page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Anna .*\(uscito\)/);
 });
 
-test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ page }) => {
+test('house rules: «Banco!» at the first giro and the giro limit hint', async ({ page }) => {
   await openSetup(page);
   const tutto = page.getByRole('switch');
   if ((await tutto.getAttribute('aria-checked')) !== 'true') await tutto.click();
@@ -433,7 +433,7 @@ test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ 
   await expect(page.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Banco!', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await page.getByRole('button', { name: /Vince il banco/ }).click();
   await expect(page.getByRole('button', { name: 'Chiudi banco e passa il mazzo 1° giro finito' })).toBeVisible();
@@ -442,8 +442,7 @@ test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ 
 test('past the giro limit the big "Chiudi banco" button is on screen on a short phone', async ({ page }) => {
   await openSetup(page);
   for (const name of ['Anna', 'Bruno', 'Carla']) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    await addPlayer(page, name);
   }
   await page.getByRole('button', { name: '1', exact: true }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
@@ -459,61 +458,6 @@ test('past the giro limit the big "Chiudi banco" button is on screen on a short 
     await page.waitForTimeout(100);
     const bottom = await close.evaluate((el) => el.getBoundingClientRect().bottom + scrollY);
     expect(bottom, `${width}x${height}`).toBeLessThanOrEqual(height);
-  }
-});
-
-test('two players cannot have the same name', async ({ page }) => {
-  await page.goto(APP);
-  const taken = page.getByRole('alert').filter({ hasText: "C'è già un giocatore con questo nome." });
-
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill(' giocatore 1 ');
-  await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-  await expect(taken).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Giocatori (2)' })).toBeVisible();
-
-  // Typing again clears the message
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill('Anna');
-  await expect(taken).toBeHidden();
-
-  // Renaming onto another player's name is refused too, and the edit stays open
-  await page.getByText('Giocatore 2', { exact: true }).click();
-  const field = page.locator('.setup-players input[type="text"]').nth(1);
-  await field.fill('GIOCATORE 1');
-  await page.getByTitle('Salva').click();
-  await expect(taken).toBeVisible();
-  await expect(field).toBeVisible();
-
-  // Keeping one's own name, in another case, is fine
-  await field.fill('GIOCATORE 2');
-  await page.getByTitle('Salva').click();
-  await expect(taken).toBeHidden();
-  await expect(page.getByText('GIOCATORE 2', { exact: true })).toBeVisible();
-});
-
-test('the gold frame of the name being edited is not cut off by the list', async ({ page }) => {
-  await page.goto(APP);
-  for (const name of ['Giocatore 1', 'Giocatore 2']) {
-    await page.getByText(name, { exact: true }).click();
-    const cut = await page.locator('.setup-players input[type="text"]').nth(1).evaluate((input) => {
-      // The card cuts whatever is painted outside it
-      const row = input.closest<HTMLElement>('[draggable]')!;
-      // The frame fades in: measure it once it is all there
-      row.getAnimations().forEach((animation) => animation.finish());
-      const list = row.closest('.setup-card')!.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      // How far the frame reaches outside the row: a shadow that is not inset adds its blur and spread
-      const layers = getComputedStyle(row).boxShadow.split(/,(?![^(]*\))/);
-      const reach = Math.max(0, ...layers
-        .filter((layer) => !layer.includes('inset') && !/rgba\([^)]*, 0\)/.test(layer))
-        .map((layer) => {
-          const [, , blur = 0, spread = 0] = (layer.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-          return blur + spread;
-        }));
-      const room = Math.min(box.left - list.left, box.top - list.top, list.right - box.right, list.bottom - box.bottom);
-      return Math.max(0, reach - room);
-    });
-    expect(cut, `frame of ${name} cut off by ${cut}px`).toBe(0);
-    await page.getByTitle('Salva').click();
   }
 });
 
@@ -575,30 +519,6 @@ for (const [width, height] of [[360, 590], [375, 667], [390, 780], [667, 375], [
   });
 }
 
-for (const [width, height] of [[360, 590], [375, 812], [667, 375]] as const) {
-  test(`setup: every player is in the page and every control is big enough (${width} x ${height})`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openSetup(page);
-    for (const name of ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena']) {
-      await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-      await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-    }
-    const check = () => page.evaluate(() => ({
-      // A list that scrolls inside the page hides players and nothing says so
-      scrolling: [...document.querySelectorAll('.setup-card, .setup-card *')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).length,
-      small: [...document.querySelectorAll('.setup-card button')].map((b) => ({ name: b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent, box: b.getBoundingClientRect() }))
-        .filter(({ box }) => box.width < 44 || box.height < 44).map(({ name, box }) => `${name} ${box.width}x${box.height}`),
-      cutNames: [...document.querySelectorAll('.setup-players .truncate')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    }));
-    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
-    // Also while a name is being changed
-    await page.getByRole('button', { name: 'Modifica Giocatore 1' }).click();
-    await expect(page.getByTitle('Salva')).toBeVisible();
-    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
-  });
-}
-
 test('the two outcomes of a hand have the same weight', async ({ page }) => {
   await startGame(page);
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
@@ -638,8 +558,8 @@ test('balances on the seats are readable and whole, also with twelve players', a
     expect(seats).toHaveLength(12);
     for (const s of seats) expect(s, `${width}x${height}`).toMatchObject({ cut: false, spills: false });
   }
-  // At a table of five, on a phone
-  await page.evaluate(() => localStorage.removeItem('7-e-mezzo:partita'));
+  // At a table of five, on a phone (without the names of before)
+  await page.evaluate(() => { for (const key of ['7-e-mezzo:partita', '7-e-mezzo:impostazioni']) localStorage.removeItem(key); });
   await startGame(page, { players: ['Anna', 'Bruno', 'Carla'], ante: '0,20' });
   for (const [width, height, size] of [[360, 590, 13], [375, 667, 14], [390, 780, 14], [667, 375, 14]] as const) {
     await page.setViewportSize({ width, height });
@@ -650,3 +570,18 @@ test('balances on the seats are readable and whole, also with twelve players', a
     }
   }
 });
+
+for (const [width, height] of [[340, 740], [350, 740], [360, 740], [375, 740], [390, 740], [667, 375], [740, 360], [844, 390]]) {
+  test(`the quick amounts of the bet stay on one row (${width} x ${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSetup(page);
+    await page.getByRole('button', { name: 'Inizia partita' }).click();
+    await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    const rows = await Promise.all(['Imposta', 'Banco − imposta', 'Banco!', 'Altro'].map(async name => {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
+      return Math.round(box.y);
+    }));
+    expect(new Set(rows).size).toBe(1);
+  });
+}

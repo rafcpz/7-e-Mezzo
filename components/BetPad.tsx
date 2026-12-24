@@ -16,8 +16,9 @@ const BET_NOTES = [500, 1000] as const;
 const SMALL_COINS: readonly number[] = [5, 10];
 const NOTE_HEIGHT = 32;
 
-// Tighter on 360px phones, where the four would not fit on one row
-const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-40';
+// All four on one row wherever the controls are at least 300px wide, also beside the table on a phone held sideways:
+// a second row would change the table's shape (--keys in index.css)
+const quick = 'min-h-[44px] min-w-[44px] rounded-full px-1.5 @min-[316px]:px-2 @min-[332px]:px-2.5 @min-[348px]:px-3 text-sm font-semibold bg-porcelain text-ink disabled:opacity-40';
 
 function buttonFaces(): Record<number, string> {
   const faces: Record<number, string> = {};
@@ -130,7 +131,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
           </button>
         ))}
       </div>
-      <div className="flex gap-1.5 flex-wrap mt-1.5">
+      <div className="@container flex gap-1.5 flex-wrap mt-1.5">
         <button className={quick} disabled={tooLittle || hasError} onClick={() => { tap(6); onBet(formatAmountInput(ante)); }}>
           Imposta
         </button>
@@ -143,7 +144,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
           title={allInDisabled ? 'Non disponibile al primo giro del mazziere' : 'Punta tutto il piatto'}
           onClick={() => { tap(6); onBet(formatAmountInput(pot)); }}
         >
-          Tutto
+          Banco!
         </button>
         <button className={quick} aria-expanded={showField} onClick={() => setShowField(s => !s)}>
           Altro

@@ -12,16 +12,32 @@ export async function newContext(browser: Browser, options?: BrowserContextOptio
 
 export async function openSetup(page: Page) {
   await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
+}
+
+/** The names in the setup, in table order; who has none goes by the grey text of the field. */
+export const nameFields = (page: Page) => page.getByRole('textbox', { name: /^Nome del giocatore/ });
+
+export async function addPlayer(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Aggiungi un giocatore' }).click();
+  await nameFields(page).last().fill(name);
+}
+
+/** Types the ante: in the panel on a phone, in the page where the rules are always open. */
+export async function setAnte(page: Page, ante: string) {
+  const change = page.getByRole('button', { name: /Cambia$/ });
+  const onPhone = await change.isVisible();
+  if (onPhone) await change.click();
+  await page.getByLabel('Altra imposta in euro').fill(ante);
+  if (onPhone) await page.getByRole('dialog').getByRole('button', { name: 'Fatto' }).click();
 }
 
 export async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {
   await openSetup(page);
   for (const name of opts.players ?? []) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    await addPlayer(page, name);
   }
-  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
+  if (opts.ante) await setAnte(page, opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
@@ -90,12 +106,9 @@ export const stackDeck = (page: Page, cards: string[]) =>
 /** Starts a game «Con le carte dell'app» with these players, the first of whom deals; ante 0,20, not shared yet. */
 export async function setupWithCards(host: Page, players = ['Marco', 'Anna', 'Bruno']) {
   await openSetup(host);
-  for (const name of players) {
-    await host.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await host.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-  }
+  for (const name of players) await addPlayer(host, name);
   for (const name of ['Giocatore 1', 'Giocatore 2']) await host.getByRole('button', { name: `Rimuovi ${name}` }).click();
-  await host.getByRole('radio', { name: /Con le carte dell'app/ }).click();
+  await host.getByRole('radio', { name: 'Uso le carte in app' }).click();
   await host.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeVisible();
 }

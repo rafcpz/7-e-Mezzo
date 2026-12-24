@@ -53,11 +53,11 @@ test.describe('setup', () => {
     const context = await newContext(browser);
     const host = await context.newPage();
     await openSetup(host);
-    const real = host.getByRole('radio', { name: 'Con il nostro mazzo' });
-    const app = host.getByRole('radio', { name: /Con le carte dell'app/ });
+    const real = host.getByRole('radio', { name: 'Ho un mazzo di carte' });
+    const app = host.getByRole('radio', { name: 'Uso le carte in app' });
     await expect(real).toHaveAttribute('aria-checked', 'true');
-    await expect(host.getByText("Un telefono a testa, o da soli contro l'app")).toBeVisible();
     await app.click();
+    await expect(host.getByText('Ognuno vede le sue carte sul proprio telefono.')).toBeVisible();
     await expect(real).toHaveAttribute('aria-checked', 'false');
     await host.getByRole('button', { name: 'Inizia Partita' }).click();
     await host.getByRole('dialog', { name: 'Condividi partita' }).getByRole('button', { name: 'Chiudi' }).click();
@@ -245,7 +245,7 @@ test('past the giri it only advises to close the bank', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
   await openSetup(host);
-  await host.getByRole('radio', { name: /Con le carte dell'app/ }).click();
+  await host.getByRole('radio', { name: 'Uso le carte in app' }).click();
   await host.getByRole('button', { name: '1', exact: true }).click();
   await host.getByRole('button', { name: 'Inizia Partita' }).click();
   await host.getByRole('button', { name: 'Condividi', exact: true }).click();
