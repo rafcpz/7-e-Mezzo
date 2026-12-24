@@ -7,6 +7,7 @@ import { SETUP_DEFAULT_RULES, type Seat } from '../gameState';
 import { freeBotName } from '../carte/bots';
 import { cryptoInt } from '../carte/deck';
 import { BotMark } from './BotMark';
+import { InstallApp } from './InstallApp';
 import { isNameTaken } from '../names';
 import { Bot, Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
@@ -456,6 +457,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           </button>
         </div>
       </div>
+      <InstallApp />
     </div>
   );
 };
