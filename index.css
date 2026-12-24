@@ -58,6 +58,9 @@
 /* Opaque fallback (overscroll areas, safe areas, before the fixed layer paints).
    Keep it on html: a background on body would paint over the negative z-index layer. */
 html { background-color: #1E5B3A; }
+/* What flies in from the side (the cards) never widens the page: a phone would lay it out again, larger, with
+   the coins' canvas, and the table would swell for a moment. `clip` makes no scroll box, so sticky still works */
+#root { overflow-x: clip; }
 
 /* The felt is a fixed layer instead of background-attachment: fixed, which iOS ignores
    and which makes Android repaint the background while scrolling. Being at z-index -1 in
