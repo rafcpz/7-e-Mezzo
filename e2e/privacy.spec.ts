@@ -7,9 +7,12 @@ const LINK = { name: 'Privacy e licenze' };
 
 test('from the setup it opens beside the names being typed', async ({ page, context }) => {
   await openSetup(page);
+  await expect(page.getByText('non gestisce denaro')).toBeVisible();
   await page.getByPlaceholder('Nome nuovo giocatore...').fill('Ann');
   const [privacy] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', LINK).click()]);
   await expect(privacy.getByRole('heading', { name: 'Privacy e licenze' })).toBeVisible();
+  await expect(privacy.getByText('chiudi questa scheda')).toBeVisible();
+  await expect(privacy.getByRole('heading', { name: 'Solo un gioco' })).toBeVisible();
   await expect(privacy.getByRole('heading', { name: 'I tuoi diritti' })).toBeVisible();
   await expect(page.getByPlaceholder('Nome nuovo giocatore...')).toHaveValue('Ann');
 });
@@ -40,7 +43,7 @@ test('a game left for this page is offered again', async ({ page }) => {
   await startGame(page);
   await page.evaluate(() => { location.hash = '#/privacy'; });
   await expect(page.getByRole('heading', { name: 'Privacy e licenze' })).toBeVisible();
-  await page.goBack();
+  await page.getByRole('button', { name: 'Indietro' }).click();
   await expect(page.getByRole('button', { name: 'Riprendi' })).toBeVisible();
 });
 

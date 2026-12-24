@@ -12,6 +12,7 @@ import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import { betError } from '../tavolo/bet';
+import { Button } from './Button';
 import { revealCard, celebrateCard } from './PlayerStrip';
 import { PlayTable } from './PlayTable';
 import { HandControls, type BetMode } from './HandControls';
@@ -92,6 +93,8 @@ function useLiveState<T>(initial: T | (() => T)) {
   }, []);
   return [value, set, ref] as const;
 }
+
+const MENU_ITEMS = '[role^=menuitem]';
 
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
   // The rules, the undo history and the autosave live in the per-game store
@@ -227,6 +230,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // The WebGPU table is on screen: only then is there a light to choose
   const [lit, setLit] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const seats = useRef(new Map<string, HTMLElement>()).current;
   const motionRef = useRef(settings.motion);
   motionRef.current = settings.motion;
@@ -248,13 +252,19 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => { unsubscribe(); director.dispose(); };
   }, [store, seats]);
 
-  // The menu closes on a tap outside it or on Escape
+  const closeMenu = () => {
+    menuButton.current?.focus();
+    setShowMenu(false);
+  };
+
+  // The menu opens on its first item and closes on a tap outside it or on Escape, which gives the focus back to its button
   useEffect(() => {
     if (!showMenu) return;
+    menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
     const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowMenu(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(); };
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
@@ -266,6 +276,22 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // The menu goes away with the item that was tapped: closing the panel gives the focus back to its button
+  const openFromMenu = (show: (open: boolean) => void) => {
+    closeMenu();
+    show(true);
+  };
+
+  /** The arrows go round the items of the menu. */
+  const moveInMenu = (e: React.KeyboardEvent<HTMLElement>) => {
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEMS)];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); // the page and the menu would scroll
+    items[(to + items.length) % items.length]?.focus();
+  };
 
   const handleUndo = () => {
     const message = store.getState().undo();
@@ -338,12 +364,12 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const stats = useMemo(() => computeStats(gameState), [gameState]);
   const animated = settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
-  const barButton = 'min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
+  const barButton = 'rounded-xl min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
 
   return (
     <div data-light={lit ? settings.light : undefined} className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
       {/* The bar sits above the coins' canvas (z 5) and above the motion notice (z 10), so its menu is never covered */}
-      <div className="relative z-30 flex items-center justify-between text-[15px]">
+      <div className="relative z-30 flex items-center justify-between text-body">
         <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
           <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
         </button>
@@ -361,30 +387,30 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             {settings.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
           </button>
           <div className="relative" ref={menuRef}>
-            <button onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-expanded={showMenu} className={barButton}>
+            <button ref={menuButton} onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-haspopup="menu" aria-expanded={showMenu} className={barButton}>
               <Menu size={22} />
             </button>
             {showMenu && (
-              <div role="menu" className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
+              <div role="menu" onKeyDown={moveInMenu} className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
                 <button
                   role="menuitem"
                   className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
-                  onClick={() => { setShowHistory(true); setShowMenu(false); }}
+                  onClick={() => openFromMenu(setShowHistory)}
                 >
                   Storico
                 </button>
                 <button
                   role="menuitem"
                   className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
-                  onClick={() => { setShowWho(true); setShowMenu(false); }}
+                  onClick={() => openFromMenu(setShowWho)}
                 >
-                  {me ? <>Io sono <span className="text-gold">{me.name}</span></> : 'Io sono…'}
+                  {me ? <>Io sono <span className="text-gold-text">{me.name}</span></> : 'Io sono…'}
                 </button>
                 {sharing.available && (
                   <button
                     role="menuitem"
                     className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
-                    onClick={() => { setShowShare(true); setShowMenu(false); }}
+                    onClick={() => openFromMenu(setShowShare)}
                   >
                     Condividi partita{sharing.status === 'live' && <span className="text-felt-faint"> · in diretta</span>}
                     {!!sharing.viewers && <span className="block text-xs text-felt-faint">{viewersText(sharing.viewers)}</span>}
@@ -394,9 +420,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                   <button
                     role="menuitem"
                     className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
-                    onClick={() => { setShowDecks(true); setShowMenu(false); }}
+                    onClick={() => openFromMenu(setShowDecks)}
                   >
-                    Mazzo <span className="text-gold">{CARD_SKINS.find(s => s.id === settings.cardSkin)?.name}</span>
+                    Mazzo <span className="text-gold-text">{CARD_SKINS.find(s => s.id === settings.cardSkin)?.name}</span>
                   </button>
                 )}
                 {/* The menu stays open, so the switch is seen to move */}
@@ -420,10 +446,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                         role="menuitemradio"
                         aria-checked={settings.light === value}
                         className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
-                        onClick={() => { updateSettings({ light: value }); setShowMenu(false); }}
+                        onClick={() => { updateSettings({ light: value }); closeMenu(); }}
                       >
                         {label}
-                        {settings.light === value && <span className="text-gold">✓</span>}
+                        {settings.light === value && <span className="text-gold-text">✓</span>}
                       </button>
                     ))}
                   </>
@@ -444,15 +470,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       </div>
 
       {showMotionNotice && (
-        <div className="relative z-10 mt-2 rounded-xl bg-black/30 p-3 text-sm text-emerald-50">
+        <div className="relative z-10 mt-2 rounded-xl bg-black/30 p-3 text-sm text-felt-text">
           Il sistema chiede animazioni ridotte: le monete compaiono già nel piatto senza volare.
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-            <button className="underline font-semibold" onClick={() => updateSettings({ motion: 'full' })}>
+          <div className="-mx-3 -mb-2 flex flex-wrap">
+            <Button variant="quiet" onClick={() => updateSettings({ motion: 'full' })}>
               Mostra le animazioni comunque
-            </button>
-            <button className="underline font-semibold" onClick={() => updateSettings({ motionNoticeDismissed: true })}>
+            </Button>
+            <Button variant="quiet" onClick={() => updateSettings({ motionNoticeDismissed: true })}>
               Va bene così
-            </button>
+            </Button>
           </div>
         </div>
       )}

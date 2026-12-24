@@ -7,6 +7,7 @@ import { haptic } from '../haptics';
 import { betValue, isAtLeastMinimum, minimumHint } from '../tavolo/bet';
 import { holdsAmount } from '../sync/proposalFill';
 import { BetPad } from './BetPad';
+import { Button } from './Button';
 
 /**
  * What the screen does with a proposed bet. 'pad': the keys are out (no proposal, or the dealer has an
@@ -49,22 +50,14 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' |
   <>
     <div className="relative">
       {message && <MessageAbove>{message}</MessageAbove>}
-      <button
-        disabled={disabled}
-        onClick={() => { haptic(10, sound); onCollect(); }}
-        className="w-full min-h-[60px] rounded-2xl bg-porcelain text-ink text-lg font-bold"
-      >
-        Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
-      </button>
+      <Button size="lg" className="w-full" disabled={disabled} onClick={() => { haptic(10, sound); onCollect(); }}>
+        Raccogli le imposte ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
+      </Button>
     </div>
     {canChangeSeats(game) && (
-      <button
-        disabled={disabled}
-        onClick={() => { haptic(6, sound); onSeatChanges(); }}
-        className="w-full min-h-[48px] rounded-2xl text-base font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
-      >
+      <Button variant="secondary" className="w-full" disabled={disabled} onClick={() => { haptic(6, sound); onSeatChanges(); }}>
         Chi entra, chi esce?
-      </button>
+      </Button>
     )}
   </>
 );
@@ -163,34 +156,21 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
           noticed={!!proposal || myTurn || !!labelNote}
           collapsed={settled}
           action={
-            <button
-              type="button"
-              onClick={() => { tap(6); onEdit(); }}
-              className="min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 text-[15px] font-bold text-felt-text shadow-[inset_0_0_0_1.5px_var(--color-felt-soft)]"
-            >
+            <Button variant="secondary" size="pill" className="shrink-0 gap-1.5" onClick={() => { tap(6); onEdit(); }}>
               <Pencil size={15} aria-hidden="true" /> Modifica
-            </button>
+            </Button>
           }
         />
       </div>
 
       {editing && (
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => { tap(10); onEditDone(); }}
-            disabled={!betReady}
-            className="flex-1 min-w-0 min-h-[48px] rounded-2xl bg-gold px-3 font-bold text-ink truncate disabled:opacity-40"
-          >
-            {holdsAmount(bet, proposal.amountCents) ? 'Fatto' : `Fatto · avvisa ${proposal.name}`}
-          </button>
-          <button
-            type="button"
-            onClick={() => { tap(6); onEditCancel(); }}
-            className="shrink-0 min-h-[48px] rounded-2xl px-3 text-sm font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)]"
-          >
+          <Button size="sm" className="flex-1" onClick={() => { tap(10); onEditDone(); }} disabled={!betReady}>
+            <span className="min-w-0 truncate">{holdsAmount(bet, proposal.amountCents) ? 'Fatto' : `Fatto · avvisa ${proposal.name}`}</span>
+          </Button>
+          <Button variant="secondary" size="sm" className="shrink-0" onClick={() => { tap(6); onEditCancel(); }}>
             Lascia com'era
-          </button>
+          </Button>
         </div>
       )}
 
@@ -200,35 +180,26 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, bet, error, 
       {/* With the keys out it stays at the bottom: the hint that comes and goes moves nothing */}
       {/* Neither outcome is the one to press: they look the same */}
       <div className={`grid grid-cols-2 gap-2.5 ${settled ? '' : 'mt-auto'}`}>
-        <button
-          onClick={() => { tap(14); onPlay('dealer'); }}
-          disabled={!canPlayHand || locked}
-          className="outcome-btn rounded-2xl bg-porcelain text-ink font-bold text-[17px] leading-tight flex flex-col items-center justify-center disabled:opacity-40"
-        >
+        <Button className="outcome-btn flex-col" onClick={() => { tap(14); onPlay('dealer'); }} disabled={!canPlayHand || locked}>
           Vince il banco
-          <small className="font-semibold text-[12px] opacity-80">{stake ? `+${stake} nel piatto` : 'paga nel piatto'}</small>
-        </button>
-        <button
-          onClick={() => { tap(14); onPlay('player'); }}
-          disabled={!canPlayHand || locked}
-          className="outcome-btn rounded-2xl bg-porcelain text-ink font-bold text-[17px] leading-tight flex flex-col items-center justify-center disabled:opacity-40"
-        >
-          <span className="truncate max-w-full px-1">{mine ? 'Vinci tu' : `Vince ${challenger ? challenger.name : 'lo sfidante'}`}</span>
-          <small className="font-semibold text-[12px] opacity-80">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
-        </button>
+          <small className="text-xs leading-tight font-semibold opacity-80">{stake ? `+${stake} nel piatto` : 'paga nel piatto'}</small>
+        </Button>
+        <Button className="outcome-btn flex-col" onClick={() => { tap(14); onPlay('player'); }} disabled={!canPlayHand || locked}>
+          <span className="truncate max-w-full">{mine ? 'Vinci tu' : `Vince ${challenger ? challenger.name : 'lo sfidante'}`}</span>
+          <small className="text-xs leading-tight font-semibold opacity-80">{stake ? `−${stake} dal piatto` : 'prende dal piatto'}</small>
+        </Button>
       </div>
 
       {/* While the bet is being changed the link gives its room to «Fatto», unless it is the move to make */}
-      {(!editing || limitReached) && <button
+      {(!editing || limitReached) && <Button
+        variant={limitReached ? 'primary' : 'quiet'}
+        className={limitReached ? 'w-full flex-col' : 'close-link self-center'}
         onClick={() => { tap(6); onCloseBank(); }}
         disabled={hasError}
-        className={limitReached
-          ? 'w-full min-h-[52px] rounded-2xl bg-porcelain text-ink text-base font-bold leading-tight flex flex-col items-center justify-center disabled:opacity-50'
-          : 'close-link self-center min-h-[44px] px-4 text-sm font-medium text-felt-text underline underline-offset-4 disabled:opacity-50'}
       >
         Chiudi banco e passa il mazzo
-        {limitReached && <small className="font-semibold text-[12px] opacity-80">{game.rules.giriPerDealer}° giro finito</small>}
-      </button>}
+        {limitReached && <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>}
+      </Button>}
     </div>
   );
 };

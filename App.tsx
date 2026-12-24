@@ -112,7 +112,12 @@ function App() {
       ) : (
         <GameSetup onStartGame={handleStartGame} />
       )}
-      {!(currentView === GameView.PLAY && game) && <p className="pb-4 text-center"><PrivacyLink /></p>}
+      {!(currentView === GameView.PLAY && game) && (
+        <footer className="mx-auto max-w-[440px] px-4 pb-4 text-center text-sm text-felt-text">
+          <p>Un gioco tra amici: l'app tiene solo il conto, non gestisce denaro.</p>
+          <PrivacyLink />
+        </footer>
+      )}
     </div>
   );
 }
