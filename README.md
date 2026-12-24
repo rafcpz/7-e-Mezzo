@@ -1,10 +1,16 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 7 e Mezzo
 
-# 7 e Mezzo – Gestore Piatto
+Keeps the pot, the bets and everyone's balance while you play the Italian card game Sette e Mezzo.
+Play with a real deck, or let the app deal, also alone against players run by the app. The
+interface is in Italian.
 
-View the original app in AI Studio: https://ai.studio/apps/drive/10C33PORUxs_Z1vxlqGxmlzXyDFq_hiPo
+**Play: <https://rafcpz.github.io/7-e-Mezzo/>** (after one visit it also opens without a network)
+
+- One phone runs the table; the others can follow the game from a link, see their balance and
+  propose their bet.
+- The app only keeps count: no money goes through it.
+- Without sharing, names and balances stay on the phone. Shared games go through Google Firebase:
+  see «Privacy e licenze» in the app.
 
 ## Run locally
 
@@ -14,7 +20,9 @@ View the original app in AI Studio: https://ai.studio/apps/drive/10C33PORUxs_Z1v
 2. Start the dev server: `npm run dev`
 3. Production build: `npm run build` (output in `dist/`)
 4. Unit tests: `npm test` (Vitest)
-5. Browser tests: `npm run test:e2e` (Playwright; once run `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=chrome` to use the system Chrome)
+5. Browser tests: `npm run test:e2e` (Playwright; once run `npx playwright install chromium`, or set
+   `PLAYWRIGHT_CHANNEL=chrome` to use the system Chrome)
+6. Database rules: `npm run test:rules` (Firebase emulators; needs JDK 25+)
 
 ## Deploy
 
@@ -25,5 +33,14 @@ Every push to `main` builds the app and publishes it to GitHub Pages through
 The app is served under `/7-e-Mezzo/` (`base` in `vite.config.ts`): change it
 there if the repository is renamed or moved to a custom domain.
 
-The app is a static site: never put API keys in the build, since anything
-bundled is readable by every visitor.
+The app is a static site: never put secrets in the build, since anything bundled is readable by
+every visitor. Sharing needs a Firebase project: see `firebase/SETUP.md`.
+
+If you publish a copy of your own, put your name and address in `legal.ts` and check that the
+privacy page (`components/PrivacyPage.tsx`) is true for your Firebase project.
+
+## Licences
+
+No licence has been chosen for this code, so all rights are reserved. The libraries and fonts it uses
+keep their own licences: the build writes them to `licenze/componenti.txt`, and those the packages do
+not carry are in `public/licenze/altre.txt`.
