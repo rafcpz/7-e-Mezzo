@@ -1,8 +1,9 @@
 import React from 'react';
-import { X, Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus, SkipForward } from 'lucide-react';
+import { Coins, TrendingUp, TrendingDown, HandCoins, Info, UserPlus, UserMinus, SkipForward } from 'lucide-react';
 import { GameLog } from '../types';
 import { formatBalance, formatEuro, potAfterLogs, shownAmount } from '../balances';
 import { balanceTone } from './PlayerStrip';
+import { Sheet } from './Sheet';
 
 interface Props {
   logs: GameLog[];
@@ -28,46 +29,35 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
   // The pot after each entry, replayed from the movements (newest entries are at the top)
   const pots = potAfterLogs(logs);
   return (
-    <div className="fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-label="Storico"
-        className="w-full max-w-[440px] max-h-[calc(100dvh-24px)] sm:max-h-[80vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-felt-deep text-felt-text shadow-2xl"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <h3 className="font-display text-xl text-white">Storico</h3>
-          <button onClick={onClose} aria-label="Chiudi lo storico" className="p-2 text-felt-soft"><X size={20} /></button>
-        </div>
-        <ul className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 divide-y divide-white/10">
-          {logs.length === 0 ? (
-            <li className="py-8 text-center text-felt-faint">Nessun movimento registrato</li>
-          ) : (
-            logs.map(log => {
-              const Icon = iconFor(log);
-              const pot = pots.get(log.id);
-              const amount = shownAmount(log);
-              return (
-                <li key={log.id} className="flex items-start gap-3 py-2.5">
-                  <span className={`mt-0.5 shrink-0 ${LOG_TONE[log.type]}`} aria-hidden="true"><Icon size={16} /></span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm">{log.message}</p>
-                    <p className="text-xs text-felt-faint">
-                      {logTimeFormat.format(new Date(log.timestamp))}
-                      {pot !== undefined && <> · Piatto {formatEuro(pot)}</>}
-                    </p>
-                  </div>
-                  {amount !== undefined && (
-                    <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(amount)}`}>
-                      {formatBalance(amount)}
-                    </span>
-                  )}
-                </li>
-              );
-            })
-          )}
-        </ul>
-      </div>
-    </div>
+    <Sheet title="Storico" closeLabel="Chiudi lo storico" onClose={onClose}>
+      <ul className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 divide-y divide-white/10">
+        {logs.length === 0 ? (
+          <li className="py-8 text-center text-felt-faint">Nessun movimento registrato</li>
+        ) : (
+          logs.map(log => {
+            const Icon = iconFor(log);
+            const pot = pots.get(log.id);
+            const amount = shownAmount(log);
+            return (
+              <li key={log.id} className="flex items-start gap-3 py-2.5">
+                <span className={`mt-0.5 shrink-0 ${LOG_TONE[log.type]}`} aria-hidden="true"><Icon size={16} /></span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm">{log.message}</p>
+                  <p className="text-xs text-felt-faint">
+                    {logTimeFormat.format(new Date(log.timestamp))}
+                    {pot !== undefined && <> · Piatto {formatEuro(pot)}</>}
+                  </p>
+                </div>
+                {amount !== undefined && (
+                  <span className={`font-display font-bold tabular-nums whitespace-nowrap ${balanceTone(amount)}`}>
+                    {formatBalance(amount)}
+                  </span>
+                )}
+              </li>
+            );
+          })
+        )}
+      </ul>
+    </Sheet>
   );
 };

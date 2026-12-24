@@ -17,7 +17,7 @@ const SMALL_COINS: readonly number[] = [5, 10];
 const NOTE_HEIGHT = 32;
 
 // Tighter on 360px phones, where the four would not fit on one row
-const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-35';
+const quick = 'min-h-[44px] rounded-full px-3 max-[374px]:px-2 text-sm font-semibold bg-porcelain text-ink disabled:opacity-40';
 
 function buttonFaces(): Record<number, string> {
   const faces: Record<number, string> = {};
@@ -80,7 +80,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
         {collapsed ? (
           // The amount and «Modifica» go to a second row together when they do not fit beside the notice
           <div className="flex flex-1 items-center justify-between gap-3">
-            <span className="whitespace-nowrap font-display text-[32px] leading-none font-bold text-white tabular-nums">
+            <span className="whitespace-nowrap font-display text-figure-lg leading-none font-bold text-white tabular-nums">
               <span className="sr-only">Puntata </span>
               <span data-testid="bet-amount">{formatEuro(current)}</span>
             </span>
@@ -91,7 +91,8 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
             data-testid="bet-amount"
             onClick={() => onBet('')}
             aria-label={`Puntata ${formatEuro(current)}, tocca per azzerare`}
-            className="shrink-0 whitespace-nowrap font-display text-[22px] font-bold text-white tabular-nums"
+            // Drawn small: the tap may also fall on the room above and below it
+            className="relative shrink-0 whitespace-nowrap font-display text-figure font-bold text-white tabular-nums after:absolute after:inset-x-0 after:-top-2.5 after:-bottom-1 after:content-['']"
           >
             {formatEuro(current)}
           </button>
@@ -109,7 +110,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
               title={coinLocked ? `Si sblocca dalla puntata minima di ${formatEuro(minBet)}` : undefined}
               disabled={coinLocked || !canAdd(d / 100)}
               onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
-              className="w-[44px] h-[44px] shrink-0 rounded-full grid place-items-center disabled:opacity-35"
+              className="w-[44px] h-[44px] shrink-0 rounded-full grid place-items-center disabled:opacity-40"
             >
               {faces[d] && <img alt="" src={faces[d]} width={44} height={44} className="drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
             </button>
@@ -123,7 +124,7 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
             onClick={() => { tap(8); onBet(addToBet(bet, d / 100)); }}
             // The note's width before its face is painted, so nothing below moves when it is
             style={{ width: Math.round((NOTE_HEIGHT * NOTE_MM[d].w) / NOTE_MM[d].h) }}
-            className="h-[44px] shrink-0 grid place-items-center disabled:opacity-35"
+            className="h-[44px] shrink-0 grid place-items-center disabled:opacity-40"
           >
             {faces[d] && <img alt="" src={faces[d]} className="h-[32px] w-auto drop-shadow-[0_3px_3px_rgba(0,0,0,.45)]" />}
           </button>

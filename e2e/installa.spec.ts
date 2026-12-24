@@ -35,6 +35,7 @@ test('on an iPhone the button gives the steps, on a small screen too', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.keyboard.press('Escape');
   await expect(steps).toHaveCount(0);
+  await expect(install(page)).toBeFocused();
   await context.close();
 });
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BetPad } from './BetPad';
+import { Button } from './Button';
 import { formatEuro } from '../balances';
 import { haptic } from '../haptics';
 import { nextSeq, type Proposal, type ProposalDraft } from '../sync/proposal';
@@ -31,7 +32,7 @@ const TONE: Record<ProposalMessage['kind'], string> = {
   waiting: 'text-felt-text',
   silent: 'text-loss',
   accepted: 'text-win',
-  changed: 'text-gold',
+  changed: 'text-gold-text',
   rejected: 'text-loss',
   failed: 'text-loss',
 };
@@ -167,7 +168,7 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
           ref={panelRef}
           aria-labelledby="tocca-a-te"
           // As wide as the dealer's controls, so the keys fall on the same rows
-          className="-mx-2 scroll-mb-3 flex flex-col gap-2.5 rounded-2xl bg-black/30 px-2 py-3 shadow-[inset_0_0_0_1.5px_var(--color-gold)]"
+          className="-mx-2 scroll-mb-3 flex flex-col gap-2.5 rounded-2xl bg-black/30 px-2 py-3 inset-shadow-outline-gold"
         >
           <h2 id="tocca-a-te" className="text-center font-display text-2xl leading-tight text-white">Tocca a te</h2>
           <BetPad
@@ -180,14 +181,9 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
             sound
           />
           {hint && <p className="text-center text-xs text-felt-text">{hint}</p>}
-          <button
-            type="button"
-            onClick={propose}
-            disabled={!canPropose}
-            className="min-h-[52px] w-full rounded-2xl bg-porcelain text-lg font-bold text-ink disabled:opacity-40"
-          >
+          <Button size="lg" className="w-full" onClick={propose} disabled={!canPropose}>
             {current > 0 && !error ? `Proponi ${formatEuro(current)}` : 'Proponi'}
-          </button>
+          </Button>
         </section>
       )}
       <p
