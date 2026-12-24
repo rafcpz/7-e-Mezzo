@@ -6,6 +6,7 @@ import type { ViewSnapshot } from './snapshot';
 
 export function waitingText(s: ViewSnapshot, meId: string): { title: string; note: string } {
   const nameOf = (id: string | null) => s.players.find((p) => p.id === id)?.name ?? '';
+  if (s.ended) return { title: 'Partita finita', note: '' };
   if (!s.roundActive || s.challengerId === null) {
     return {
       title: s.dealerId === meId ? 'Tieni tu il banco' : `${nameOf(s.dealerId)} tiene il banco`,

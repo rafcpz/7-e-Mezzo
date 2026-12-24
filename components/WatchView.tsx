@@ -11,12 +11,15 @@ import { loadSettings, saveCardSkin } from '../settings';
 import { giroText } from '../sync/giroText';
 import { loadIdentity, loadPlateShown, loadTurnSound, saveIdentity, savePlateShown, saveTurnSound } from '../sync/room';
 import { unlockChime } from '../sync/turnChime';
-import { useChimeUnlock } from '../sync/useTurnChime';
+import { useChimeUnlock, useTurnChime } from '../sync/useTurnChime';
 import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
 import { isMyTurn } from '../sync/proposalMessage';
+import { eveningOf } from '../sync/viewStats';
 import { waitingText } from '../sync/waitingText';
+import { Evening } from './Evening';
+import { useEnding } from './useEnding';
 import { installer } from '../install/install';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import type { ViewSnapshot } from '../sync/snapshot';
@@ -172,10 +175,17 @@ const Table: React.FC<{
   const live = watch.phase === 'live';
   const over = watch.phase === 'ended' || watch.phase === 'newer';
   const myTurn = !cards && !over && isMyTurn(snapshot, me.id);
+  // The bank has just passed to you. With the app's cards it is the deal that rings (CardPlay)
+  const myBank = !cards && !over && !snapshot.ended && !snapshot.roundActive && snapshot.recent.length > 0 && snapshot.dealerId === me.id;
+  useTurnChime(myBank ? 'bank' : null, sound);
+  // The game is over, or the evening was closed: its numbers are all there is left to show
+  const endShown = useEnding(snapshot.ended ? 'ended' : null) || watch.phase === 'ended';
+  const evening = endShown ? eveningOf(snapshot) : null;
   // On your turn with a real deck the keys take the plate's place: all of it fits one screen
   const plate = plateOn && !plateFailed && !over && !myTurn;
   const dealer = snapshot.players.find(p => p.id === snapshot.dealerId);
   const left = snapshot.players.filter(p => p.away);
+  const balances = Object.fromEntries(snapshot.players.map(p => [p.id, p.balance]));
   const giro = giroText(snapshot.giro, snapshot.giriPerDealer);
   const potInHeader = !plate || !!cards; // under the cards the plate may be below the fold
 
@@ -231,22 +241,37 @@ const Table: React.FC<{
         <WatchTable snapshot={snapshot} meId={me.id} />
       </Suspense>
     </PlateBoundary>
-  ) : (
+  ) : !evening && (
     <section>
       <h2 className="mb-2 text-body font-semibold">Al tavolo</h2>
       <PlayerStrip
         players={snapshot.players.filter(p => !p.away && p.id !== me.id).map(p => ({ ...p, roundsPlayed: 0 }))}
         dealerId={snapshot.dealerId}
         challengerId={snapshot.roundActive ? snapshot.challengerId : null}
-        balances={Object.fromEntries(snapshot.players.map(p => [p.id, p.balance]))}
+        balances={balances}
         played={snapshot.players.filter(p => p.played).map(p => p.id)}
+      />
+    </section>
+  );
+  const summary = evening && (
+    <section aria-labelledby="fine" className="flex flex-col gap-3 rounded-2xl bg-felt-deep p-4 shadow-lg">
+      <h2 id="fine" className="text-center font-display text-[28px] leading-[1.15] font-bold text-white">
+        {snapshot.ended ? 'Partita finita' : 'Riepilogo della serata'}
+      </h2>
+      <Evening
+        players={snapshot.players.map(p => ({ ...p, roundsPlayed: 0 }))}
+        balances={balances}
+        pot={snapshot.pot}
+        stats={evening}
+        rules={{ giriPerDealer: snapshot.giriPerDealer, recoverGiri: snapshot.stats?.recoverGiri }}
+        over
       />
     </section>
   );
   const rest = (
     <>
       {table}
-      {left.length > 0 && (
+      {left.length > 0 && !evening && (
         <p className="text-sm">Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}</p>
       )}
       {/* It takes the room that is left, and scrolls in there */}
@@ -299,11 +324,12 @@ const Table: React.FC<{
         <div className="flex flex-col gap-3.5">
           {header}
           {statusNews}
-          <CardsBoundary>
+          {summary}
+          {!summary && <CardsBoundary>
             <Suspense fallback={<div className="min-h-[360px]" />}>
               <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={cards} me={me} phase={watch.phase} chime={sound} skin={skin} />
             </Suspense>
-          </CardsBoundary>
+          </CardsBoundary>}
         </div>
         {rest}
         {pickingDeck && (
@@ -317,12 +343,13 @@ const Table: React.FC<{
     );
   }
 
-  const waiting = myTurn || over ? null : waitingText(snapshot, me.id);
+  const waiting = myTurn || over || summary ? null : waitingText(snapshot, me.id);
   return (
     <main className={page}>
       <div className="flex flex-col gap-3.5">
         {header}
         {statusNews}
+        {summary}
         {waiting && (
           <div role="status" className="rounded-2xl bg-black/30 px-4 py-3 text-center">
             <p className="font-display text-[28px] leading-[1.15] font-bold text-white break-words">{waiting.title}</p>

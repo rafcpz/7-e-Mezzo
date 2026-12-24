@@ -27,7 +27,8 @@ export interface GameLog {
 
 export interface GameRules {
   allowAllInFirstGiro: boolean; // "Tutto" allowed in the dealer's first giro
-  giriPerDealer: number | null; // suggested giri per dealer, null = no limit
+  giriPerDealer: number | null; // giri per dealer, null = no limit and no end of the game
+  recoverGiri?: boolean; // a dealer whose bank went short makes up for the giri later; absent = no
 }
 
 export interface GameState {

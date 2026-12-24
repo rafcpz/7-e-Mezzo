@@ -35,7 +35,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 const FIELDS = [
   'v', 'seq', 'at', 'ante', 'pot', 'giro', 'giriPerDealer', 'roundActive', 'dealerId',
-  'challengerId', 'allInAllowed', 'minBet', 'players', 'recent',
+  'challengerId', 'allInAllowed', 'minBet', 'players', 'recent', 'stats',
 ].sort();
 
 const sample = (): ViewSnapshot => {

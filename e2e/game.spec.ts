@@ -140,7 +140,7 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('7 e Mezzo — Riepilogo della serata');
   expect(copied).toContain('Chi ha sbancato: nessuno');
-  expect(copied).toContain('Giri da mazziere: Giocatore 1 1, Giocatore 2 0');
+  expect(copied).toContain('Giri da mazziere: Giocatore 1 0, Giocatore 2 0');
 
   await summary.getByRole('button', { name: 'Continua a giocare' }).click();
   await expect(summary).toBeHidden();
@@ -413,7 +413,7 @@ test('players join and leave when the bank passes', async ({ page }) => {
 
 test('house rules: «Banco!» at the first giro and the giro limit hint', async ({ page }) => {
   await openSetup(page);
-  const tutto = page.getByRole('switch');
+  const tutto = page.getByRole('switch', { name: 'Chiamare «banco» al primo giro' });
   if ((await tutto.getAttribute('aria-checked')) !== 'true') await tutto.click();
   await expect(tutto).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: '1', exact: true }).click();

@@ -2,6 +2,7 @@
 import React from 'react';
 import { formatAmountInput, formatEuro } from '../balances';
 import type { GameRules } from '../types';
+import { endText } from '../stats';
 
 export const ANTE_PRESETS = [0.2, 0.5, 1];
 const GIRI_OPTIONS: (number | null)[] = [1, 2, 3, 4, null];
@@ -18,6 +19,15 @@ const heading = 'text-lead font-bold text-white';
 const hint = 'mt-0.5 text-body leading-snug text-felt-soft';
 const chip = (on: boolean) =>
   `min-h-[44px] min-w-[44px] rounded-full px-3.5 text-body font-semibold whitespace-nowrap ${on ? 'bg-gold text-ink' : 'bg-black/35 text-felt-text hover:bg-black/50'}`;
+
+const Switch: React.FC<{ id: string; on: boolean; onClick: () => void; children: string }> = ({ id, on, onClick, children }) => (
+  <button type="button" role="switch" aria-checked={on} aria-labelledby={`${id}-label`} onClick={onClick} className="flex min-h-[48px] w-full items-center justify-between gap-4 text-left">
+    <span id={`${id}-label`} className={heading}>{children}</span>
+    <span className={`flex h-8 w-[52px] shrink-0 items-center rounded-full border-2 p-0.5 ${on ? 'border-gold bg-gold' : 'border-felt-faint bg-black/35'}`}>
+      <span className={`h-6 w-6 rounded-full bg-porcelain transition-transform motion-reduce:transition-none ${on ? 'translate-x-5' : ''}`} />
+    </span>
+  </button>
+);
 
 export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onRules }) => {
   // A preset is written exactly so: the same amount typed by hand stays in its field, under the finger
@@ -74,21 +84,19 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
             </button>
           ))}
         </div>
+        {rules.giriPerDealer !== null && (
+          <div className="mt-3">
+            <Switch id="recupero" on={!!rules.recoverGiri} onClick={() => onRules({ ...rules, recoverGiri: !rules.recoverGiri })}>
+              Chi viene sbancato recupera i giri
+            </Switch>
+          </div>
+        )}
+        <p role="status" className={hint}>{endText(rules)}</p>
       </div>
 
-      <button
-        type="button"
-        role="switch"
-        aria-checked={rules.allowAllInFirstGiro}
-        aria-labelledby="banco-label"
-        onClick={() => onRules({ ...rules, allowAllInFirstGiro: !rules.allowAllInFirstGiro })}
-        className="flex min-h-[48px] w-full items-center justify-between gap-4 text-left"
-      >
-        <span id="banco-label" className={heading}>Chiamare «banco» al primo giro</span>
-        <span className={`flex h-8 w-[52px] shrink-0 items-center rounded-full border-2 p-0.5 ${rules.allowAllInFirstGiro ? 'border-gold bg-gold' : 'border-felt-faint bg-black/35'}`}>
-          <span className={`h-6 w-6 rounded-full bg-porcelain transition-transform motion-reduce:transition-none ${rules.allowAllInFirstGiro ? 'translate-x-5' : ''}`} />
-        </span>
-      </button>
+      <Switch id="banco" on={rules.allowAllInFirstGiro} onClick={() => onRules({ ...rules, allowAllInFirstGiro: !rules.allowAllInFirstGiro })}>
+        Chiamare «banco» al primo giro
+      </Switch>
     </div>
   );
 };

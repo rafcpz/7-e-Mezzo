@@ -60,14 +60,14 @@ const parseLastGame = (v: unknown): Settings['lastGame'] => {
   const { ante, rules, deck, alone, table, solo } = v as Record<string, unknown>;
   if (typeof ante !== 'number' || !Number.isFinite(ante) || ante <= 0) return null;
   if (typeof rules !== 'object' || rules === null) return null;
-  const { allowAllInFirstGiro, giriPerDealer } = rules as Record<string, unknown>;
+  const { allowAllInFirstGiro, giriPerDealer, recoverGiri } = rules as Record<string, unknown>;
   if (typeof allowAllInFirstGiro !== 'boolean') return null;
   if (giriPerDealer !== null && !(typeof giriPerDealer === 'number' && Number.isInteger(giriPerDealer) && giriPerDealer >= 1)) return null;
   const seats = parseSeats(table);
   const soloSeats = parseSeats(solo);
   return {
     ante,
-    rules: { allowAllInFirstGiro, giriPerDealer },
+    rules: { allowAllInFirstGiro, giriPerDealer, ...(recoverGiri === true ? { recoverGiri } : {}) },
     deck: deck === 'app' ? 'app' : 'nostro',
     ...(alone === true ? { alone } : {}),
     ...(seats ? { table: seats } : {}),
