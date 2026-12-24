@@ -39,7 +39,7 @@ export async function setAnte(page: Page, ante: string) {
   const onPhone = await change.isVisible();
   if (onPhone) await change.click();
   await page.getByLabel('Altra imposta in euro').fill(ante);
-  if (onPhone) await page.getByRole('dialog').getByRole('button', { name: 'Fatto' }).click();
+  if (onPhone) await page.getByRole('dialog').getByRole('button', { name: 'Fatto', exact: true }).click();
 }
 
 export async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {

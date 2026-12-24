@@ -32,6 +32,7 @@ const Switch: React.FC<{ id: string; on: boolean; onClick: () => void; children:
 export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onRules }) => {
   // A preset is written exactly so: the same amount typed by hand stays in its field, under the finger
   const [typing, setTyping] = React.useState(() => !ANTE_PRESETS.some(v => formatAmountInput(v) === ante));
+  const giri = rules.giriPerDealer;
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -84,15 +85,25 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
             </button>
           ))}
         </div>
-        {rules.giriPerDealer !== null && (
-          <div className="mt-3">
-            <Switch id="recupero" on={!!rules.recoverGiri} onClick={() => onRules({ ...rules, recoverGiri: !rules.recoverGiri })}>
-              Chi viene sbancato recupera i giri
-            </Switch>
-          </div>
-        )}
-        <p role="status" className={hint}>{endText(rules)}</p>
+        {giri === null && <p className="mt-2 text-body leading-snug text-felt-soft">{endText(rules)}</p>}
       </div>
+
+      {giri !== null && (
+        <div role="group" aria-labelledby="fine-label">
+          <h3 id="fine-label" className={heading}>La partita finisce quando</h3>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {([[false, 'tutti hanno tenuto il banco'], [true, `tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`}`]] as const).map(([recoverGiri, label]) => (
+              <button key={label} type="button" aria-pressed={!!rules.recoverGiri === recoverGiri} onClick={() => onRules({ ...rules, recoverGiri })} className={chip(!!rules.recoverGiri === recoverGiri)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p role="status" className="mt-2 text-body leading-snug text-felt-soft">
+            {!rules.recoverGiri ? 'Chi viene sbancato ha finito il suo turno.'
+              : `Chi viene sbancato riprende il banco più avanti, finché non ${giri === 1 ? "l'ha fatto" : 'li ha fatti'}.`}
+          </p>
+        </div>
+      )}
 
       <Switch id="banco" on={rules.allowAllInFirstGiro} onClick={() => onRules({ ...rules, allowAllInFirstGiro: !rules.allowAllInFirstGiro })}>
         Chiamare «banco» al primo giro

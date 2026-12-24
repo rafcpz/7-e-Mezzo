@@ -221,7 +221,7 @@ export const computeStats = (state: GameState): GameStats => {
 /** When the game ends, as the rules say it. */
 export const endText = ({ giriPerDealer: giri, recoverGiri }: GameRules): string =>
   giri === null ? 'La partita finisce quando volete voi.'
-  : recoverGiri ? `La partita finisce quando tutti hanno fatto ${giri === 1 ? '1 giro intero' : `${giri} giri interi`} da mazziere.`
+  : recoverGiri ? `La partita finisce quando tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`} da mazziere.`
   : 'La partita finisce quando tutti hanno tenuto il banco.';
 
 /**
