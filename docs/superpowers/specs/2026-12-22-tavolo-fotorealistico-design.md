@@ -104,7 +104,7 @@ valgono anche nel disegno di riserva.
 - **Browser:** il Chromium dei test di norma non ha WebGPU, quindi i test attuali coprono la riserva. Un'impostazione di
   sviluppo (`import.meta.env.DEV`) la forza dove WebGPU c'è. Un test WebGPU a parte controlla: parte senza errori, si
   ferma a riposo, cambia luce. Opzioni che funzionano: `--enable-unsafe-webgpu --enable-features=Vulkan
-  --use-vulkan=swiftshader --use-angle=vulkan --use-webgpu-adapter=swiftshader`.
+  --use-vulkan=swiftshader --use-angle=swiftshader --use-webgpu-adapter=swiftshader`.
 - **Dispositivi:** la prova con luce diffusa andava a 60 fps su un S25 e a 144 su PC. Da provare: alogena, iPhone, un
   Android meno recente, blocco schermo e ritorno, scorrimento su schermo basso.
 
