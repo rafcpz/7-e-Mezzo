@@ -81,7 +81,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await other.fill('0,3');
   await panel.getByRole('button', { name: '1', exact: true }).click();
   await panel.getByRole('switch', { name: 'Chiamare «banco» al primo giro' }).click();
-  await panel.getByRole('button', { name: 'Fatto' }).click();
+  await panel.getByRole('button', { name: 'Fatto', exact: true }).click();
   await expect(line).toContainText('Imposta 0,30 € · 1 giro per mazziere');
   await expect(line).toContainText('Al primo giro si può chiamare «banco»');
   await line.click();
@@ -92,7 +92,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await expect(start(page)).toBeDisabled();
   await line.click();
   await other.fill('');
-  await panel.getByRole('button', { name: 'Fatto' }).click();
+  await panel.getByRole('button', { name: 'Fatto', exact: true }).click();
   await expect(line).toContainText('Imposta 0,20 €');
   await start(page).click();
   await expect(page.getByRole('button', { name: 'Raccogli le imposte · 0,40 €' })).toBeVisible();

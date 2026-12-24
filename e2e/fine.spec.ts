@@ -57,15 +57,16 @@ test('the evening is closed from there', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
 });
 
-test('the rules say when the game ends, and that the giri can be made up for', async ({ page }) => {
+test('the rules ask when the game ends', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openSetup(page);
-  const recover = page.getByRole('switch', { name: 'Chi viene sbancato recupera i giri' });
-  await expect(page.getByText('La partita finisce quando tutti hanno tenuto il banco.')).toBeVisible();
-  await recover.click();
-  await expect(page.getByText('La partita finisce quando tutti hanno fatto 3 giri interi da mazziere.')).toBeVisible();
+  const end = page.getByRole('group', { name: 'La partita finisce quando' });
+  await expect(end.getByRole('button', { name: 'tutti hanno tenuto il banco' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(end).toContainText('Chi viene sbancato ha finito il suo turno.');
+  await end.getByRole('button', { name: 'tutti hanno fatto almeno 3 giri' }).click();
+  await expect(end).toContainText('Chi viene sbancato riprende il banco più avanti, finché non li ha fatti.');
   await page.getByRole('button', { name: 'Senza limite' }).click();
-  await expect(recover).toHaveCount(0);
+  await expect(end).toHaveCount(0);
   await expect(page.getByText('La partita finisce quando volete voi.')).toBeVisible();
   await page.getByRole('button', { name: '3', exact: true }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();

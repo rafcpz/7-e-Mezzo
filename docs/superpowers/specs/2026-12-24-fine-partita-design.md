@@ -10,10 +10,11 @@ suggeriva solo quando passare il mazzo. E a chi doveva dare le carte non suonava
 ## Fine della partita
 
 - Di base chi viene sbancato ha finito il suo turno: la partita finisce quando **tutti hanno tenuto il banco una volta**.
-- Opzione nelle regole, spenta: **«Chi viene sbancato recupera i giri»**. Allora finisce quando tutti hanno fatto almeno
+- Nelle regole si sceglie **«La partita finisce quando»**: «tutti hanno tenuto il banco» (di base) o «tutti hanno fatto
+  almeno 3 giri» (`recoverGiri`). Nel secondo caso chi viene sbancato riprende il banco più avanti, finché tutti hanno fatto almeno
   N giri interi, sommati anche se il banco torna più volte. Un giro è intero quando tutti hanno giocato, anche se
   l'ultimo sbanca. Vale anche per chi chiude il banco prima del tempo.
-- «Senza limite»: nessuna fine automatica, e l'opzione non si vede.
+- «Senza limite»: nessuna fine automatica, e la scelta non si vede.
 - Si decide solo tra un banco e l'altro. Chi entra tardi deve fare il suo turno; chi è uscito non conta.
 - Al tavolo si apre «Partita finita», con classifica e statistiche, poco dopo l'ultima mano (che si deve vedere).
   «Continua a giocare» la chiude e non viene riproposta; «Chiudi la serata» è quella di sempre.
