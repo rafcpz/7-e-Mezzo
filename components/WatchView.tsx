@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { Button } from './Button';
 import { CardsBoundary } from './CardsBoundary';
 import { SharePanelBoundary } from './SharePanelBoundary';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
@@ -86,7 +87,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
                 <button
                   type="button"
                   disabled={held}
-                  className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)] cursor-pointer disabled:cursor-default disabled:bg-black/10 disabled:text-felt-muted"
+                  className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white inset-shadow-hairline cursor-pointer disabled:cursor-default disabled:bg-black/10 disabled:text-felt-muted"
                   onClick={() => {
                     saveIdentity(roomId, p.id);
                     setIdentity(p.id);
@@ -123,13 +124,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
 const NewerMessage: React.FC = () => (
   <Message
     action={
-      <button
-        type="button"
-        className="min-h-[48px] rounded-xl bg-gold px-6 font-sans font-semibold text-ink cursor-pointer"
-        onClick={() => location.reload()}
-      >
-        Aggiorna
-      </button>
+      <Button onClick={() => location.reload()}>Aggiorna</Button>
     }
   >
     Questa pagina è vecchia: aggiornala per vedere la partita.
@@ -171,13 +166,13 @@ const Table: React.FC<{
   // The same on both pages, with a real deck and with the app's cards
   const identityRow = (
     <div className="mt-1 flex items-center justify-center">
-      <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
+      <Button variant="quiet" onClick={onChange}>
         Non sei tu?
-      </button>
+      </Button>
       {snapshot.table && (
-        <button type="button" aria-haspopup="dialog" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={() => setPickingDeck(true)}>
+        <Button variant="quiet" aria-haspopup="dialog" onClick={() => setPickingDeck(true)}>
           Mazzo
-        </button>
+        </Button>
       )}
       <button
         type="button"
@@ -196,9 +191,9 @@ const Table: React.FC<{
       {watch.phase === 'newer' && (
         <>
           {' '}
-          <button type="button" className="min-h-[44px] px-3 underline cursor-pointer" onClick={() => location.reload()}>
+          <Button variant="quiet" onClick={() => location.reload()}>
             Aggiorna
-          </button>
+          </Button>
         </>
       )}
     </p>
@@ -270,7 +265,7 @@ const Table: React.FC<{
 
       <section className="rounded-2xl bg-black/20 px-4 py-3 text-center">
         <p className="text-sm text-felt-soft">Piatto</p>
-        <p data-testid="pot-amount" className="font-display text-3xl text-gold tabular-nums">{formatEuro(snapshot.pot)}</p>
+        <p data-testid="pot-amount" className="font-display text-3xl text-gold-text tabular-nums">{formatEuro(snapshot.pot)}</p>
         <p className="mt-1 text-sm text-felt-text">
           {dealer && <>Banco: {dealer.name} · </>}
           {giroText(snapshot.giro, snapshot.giriPerDealer)}
