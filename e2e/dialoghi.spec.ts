@@ -59,7 +59,7 @@ test('the panels of a game with the app\'s cards work from the keyboard', async 
   await page.getByRole('button', { name: "Aggiungi un giocatore dell'app" }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await checkKeyboard(page, fromMenu(/^Mazzo/), 'Menu');
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await page.getByRole('button', { name: /^Dai le carte/ }).click();
   await checkKeyboard(page, p => p.getByRole('button', { name: 'Annulla questa mano' }).click(), 'Annulla questa mano');
 });
