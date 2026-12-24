@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PlayCircle, Users, Coins, Trash2, History } from 'lucide-react';
 import { SavedGame } from '../types';
 import { formatEuro } from '../balances';
+import { Button } from './Button';
 
 interface ResumeGameProps {
   game: SavedGame;
@@ -48,19 +49,13 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
               </p>
             </div>
             <div className="p-4 bg-black/20 flex flex-col gap-3">
-              <button
-                onClick={onResume}
-                className="min-h-[56px] bg-porcelain text-ink rounded-xl font-bold text-lg flex items-center justify-center gap-3"
-              >
+              <Button size="lg" className="gap-3" onClick={onResume}>
                 <PlayCircle size={24} />
                 Riprendi
-              </button>
-              <button
-                onClick={() => setConfirming(true)}
-                className="min-h-[48px] border border-white/25 text-white rounded-xl font-medium"
-              >
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirming(true)}>
                 Nuova partita
-              </button>
+              </Button>
             </div>
           </>
         ) : (
@@ -73,18 +68,8 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
               <p className="text-felt-muted text-sm">Il piatto, i saldi e lo storico della partita in corso verranno persi.</p>
             </div>
             <div className="flex bg-black/20 p-2 gap-2">
-              <button
-                onClick={() => setConfirming(false)}
-                className="flex-1 min-h-[44px] bg-porcelain text-ink rounded-lg font-semibold"
-              >
-                Annulla
-              </button>
-              <button
-                onClick={onNewGame}
-                className="flex-1 min-h-[44px] bg-loss text-ink rounded-lg font-semibold"
-              >
-                Sì, nuova partita
-              </button>
+              <Button size="sm" className="flex-1" onClick={() => setConfirming(false)}>Annulla</Button>
+              <Button variant="danger" size="sm" className="flex-1" onClick={onNewGame}>Sì, nuova partita</Button>
             </div>
           </>
         )}

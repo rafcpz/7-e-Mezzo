@@ -1,7 +1,7 @@
 // The central phone with the app's cards: the two hands below the table, in the place of the keypad.
 // It draws the public view of the hand, the same everybody gets: the only covered card it can show is
 // the one of the player this phone is, and only while that player keeps it pressed.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { GameState, Player } from '../types';
 import type { Card } from '../carte/deck';
 import type { CardsState } from '../carte/hand';
@@ -19,11 +19,13 @@ import type { HostStatus } from '../sync/hostSync';
 import { buildTable } from '../sync/tableView';
 import { AnteControls } from './HandControls';
 import { BotMark } from './BotMark';
+import { Button } from './Button';
 import { CardActions } from './CardActions';
 import { useBots } from './useBots';
 import { useSettled } from './useSettled';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
+import { Sheet } from './Sheet';
 
 interface Props {
   store: GameStore; // for the app's players, who are moved from here
@@ -48,11 +50,6 @@ interface Props {
   onCloseBank: () => void;
   onSeatChanges: () => void;
 }
-
-const quiet = 'self-center min-h-[44px] px-3 text-sm font-medium text-felt-text underline underline-offset-4 disabled:opacity-50';
-const primary = 'w-full min-h-[54px] rounded-2xl bg-porcelain px-3 text-lg font-bold leading-tight text-ink disabled:opacity-40';
-const small = 'self-center min-h-[44px] rounded-full px-5 text-[15px] font-semibold text-felt-text shadow-[inset_0_0_0_1.5px_var(--color-felt-soft)] disabled:opacity-40';
-const secondary = 'w-full min-h-[48px] rounded-2xl px-3 text-base font-semibold leading-tight text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] disabled:opacity-40';
 
 /** The own covered card: a back, and the face only for as long as it is held down. */
 const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held: boolean) => void }> = ({ card, skin, held, onHold }) => (
@@ -118,7 +115,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
       <div
         role="group"
         aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
-        className={`card-panel ${compact ? 'flex items-center gap-2' : ''} min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'shadow-[inset_0_0_0_2px_var(--color-gold)]' : ''}`}
+        className={`card-panel ${compact ? 'flex items-center gap-2' : ''} min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'inset-shadow-turn' : ''}`}
       >
         <div className={compact ? 'min-w-0 flex-1' : 'mb-1.5 flex items-baseline justify-between gap-2'}>
           <span className="block min-w-0 truncate font-display text-lg leading-tight text-white">
@@ -137,7 +134,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
           cover={own && (single ? <PlayingCard card={own[0]} skin={skin} /> : <Peek card={own[0]} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} />)}
         /></div>
         {!compact && <p className={`mt-1.5 min-h-[20px] truncate text-sm font-bold leading-5 ${total !== null && total > 15 ? 'text-loss' : 'text-gold-text'}`}>
-          {total !== null ? sum(total) : own ? <span className="text-[13px] font-medium text-felt-text">Tieni premuto</span> : ''}
+          {total !== null ? sum(total) : own ? <span className="text-note font-medium text-felt-text">Tieni premuto</span> : ''}
         </p>}
       </div>
     );
@@ -156,10 +153,10 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
   // The bank is on another connected phone, or the app's: that is who deals, and here it is only a way out
   const theirs = !open && game.roundActive && connected && game.currentDealerId !== me?.id && !missing?.includes(game.currentDealerId ?? '') && !bots.held;
   const limitReached = game.roundActive && !botBank && giroLimitReached(game);
-  const dealButton = (className: string) => (
-    <button type="button" className={className} disabled={!settled || !connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
+  const dealButton = (look: Pick<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'className'>) => (
+    <Button {...look} disabled={!settled || !connected || !challengerId || nextMissing.length > 0} onClick={() => { haptic(14, sound); onPlay(game.currentDealerId ?? '', 'deal'); }}>
       {theirs ? 'Dai tu le carte' : `Dai le carte ${to(nameOf(challengerId))}`}
-    </button>
+    </Button>
   );
 
   // Between two banks, with no hand to show, the antes stand alone as with a real deck
@@ -183,7 +180,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
             onStand={() => onPlay(me.id, 'stand')}
           />
         )}
-        {!compact && <button type="button" className={quiet} onClick={() => setConfirming(view.handId)}>Annulla questa mano</button>}
+        {!compact && <Button variant="quiet" className="self-center" onClick={() => setConfirming(view.handId)}>Annulla questa mano</Button>}
       </>
     );
   } else if (!game.roundActive) {
@@ -192,20 +189,23 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
     actions = (
       <>
         {limitReached && (
-          <button type="button" disabled={!settled} className={primary} onClick={() => { haptic(6, sound); onCloseBank(); }}>
+          <Button className="w-full flex-col" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>
             Chiudi banco e passa il mazzo
-            <small className="block text-[12px] font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
-          </button>
+            <small className="block text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
+          </Button>
         )}
-        {unshared ? <ShareAgain onShare={onShare} /> : !bots.closing && dealButton(theirs ? small : limitReached ? secondary : primary)}
+        {unshared ? <ShareAgain onShare={onShare} /> : !bots.closing && dealButton(
+          theirs ? { variant: 'secondary', size: 'pill', className: 'self-center' }
+          : limitReached ? { variant: 'secondary', className: 'w-full' }
+          : { size: 'lg', className: 'w-full' })}
         <div className="flex flex-wrap items-center justify-center gap-x-2">
           {missing?.includes(challengerId) && (
-            <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
+            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onSkip(challengerId); }}>
               Salta {nameOf(challengerId)} per questo giro
-            </button>
+            </Button>
           )}
           {!limitReached && !botBank && (
-            <button type="button" disabled={!settled} className={quiet} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</button>
+            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</Button>
           )}
         </div>
       </>
@@ -229,13 +229,13 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
         </div>
       )}
       <div className={alone ? 'sr-only' : 'text-center'}>
-        <p role="status" data-testid="card-status" className={said ? 'font-display text-[22px] leading-tight text-white' : undefined}>{said}</p>
+        <p role="status" data-testid="card-status" className={said ? 'font-display text-figure leading-tight text-white' : undefined}>{said}</p>
         {message && !alone
           ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-xs leading-5 text-white truncate">{message}</p>
           : !open && game.roundActive && nextMissing.length > 0
-          ? <p className="text-[15px] font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
+          ? <p className="text-body font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : theirs
-          ? <p className="text-[17px] font-semibold text-white">
+          ? <p className="text-lead font-semibold text-white">
               {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa il mazzo' : 'sta per dare le carte'}`}
             </p>
           : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
@@ -250,36 +250,22 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
 
 const ShareAgain: React.FC<{ onShare: () => void }> = ({ onShare }) => (
   <>
-    <p className="text-center text-[15px] text-felt-text">Ognuno vede la sua carta sul proprio telefono: per giocare bisogna condividere la partita.</p>
-    <button type="button" className={primary} onClick={onShare}>Condividi la partita</button>
+    <p className="text-center text-body text-felt-text">Ognuno vede la sua carta sul proprio telefono: per giocare bisogna condividere la partita.</p>
+    <Button size="lg" className="w-full" onClick={onShare}>Condividi la partita</Button>
   </>
 );
 
-const VoidDialog: React.FC<{ onCancel: () => void; onConfirm: () => void }> = ({ onCancel, onConfirm }) => {
-  const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
-  return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 sm:items-center"
-      onClick={onCancel}
-      onKeyDown={e => { if (e.key === 'Escape') onCancel(); }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="annulla-mano"
-        className="w-full max-w-[440px] rounded-t-3xl bg-felt-deep p-5 text-felt-text shadow-2xl sm:rounded-3xl"
-        onClick={e => e.stopPropagation()}
-      >
-        <h3 id="annulla-mano" className="font-display text-xl text-white">Annullare questa mano?</h3>
-        <p className="mt-2 text-sm text-felt-soft">Nessun soldo si muove e le carte si danno di nuovo. Tutti leggeranno che la mano è stata annullata.</p>
-        <div className="mt-4 flex justify-end gap-3">
-          <button ref={first} type="button" onClick={onCancel} className="min-h-[44px] rounded-xl px-4 font-semibold text-felt-soft ring-1 ring-white/20">No, si continua</button>
-          <button type="button" onClick={onConfirm} className="min-h-[44px] rounded-xl bg-loss px-4 font-semibold text-ink">Sì, annulla la mano</button>
-        </div>
+const VoidDialog: React.FC<{ onCancel: () => void; onConfirm: () => void }> = ({ onCancel, onConfirm }) => (
+  <Sheet title="Annullare questa mano?" bare onClose={onCancel}>
+    <div className="p-5">
+      <h3 className="font-display text-xl text-white">Annullare questa mano?</h3>
+      <p className="mt-2 text-sm text-felt-soft">Nessun soldo si muove e le carte si danno di nuovo. Tutti leggeranno che la mano è stata annullata.</p>
+      <div className="mt-4 flex justify-end gap-3">
+        <Button variant="secondary" size="sm" data-autofocus onClick={onCancel}>No, si continua</Button>
+        <Button variant="danger" size="sm" onClick={onConfirm}>Sì, annulla la mano</Button>
       </div>
     </div>
-  );
-};
+  </Sheet>
+);
 
 export default CardTable;

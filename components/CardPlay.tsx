@@ -16,6 +16,7 @@ import { useCardLink } from '../sync/useCardLink';
 import { useTurnChime } from '../sync/useTurnChime';
 import type { WatchPhase } from '../sync/watchState';
 import { BotMark } from './BotMark';
+import { Button } from './Button';
 import { CardActions } from './CardActions';
 import { CardRow } from './CardRow';
 import { DeckCount } from './DeckCount';
@@ -59,7 +60,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
       <section
         role="group"
         aria-label={mine ? 'Le tue carte' : `Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
-        className={`card-panel min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'shadow-[inset_0_0_0_2px_var(--color-gold)]' : ''}`}
+        className={`card-panel min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'inset-shadow-turn' : ''}`}
       >
         <div className="mb-1.5 flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate font-display text-lg leading-tight text-white">
@@ -81,7 +82,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
           cover={mine && cards[0] && <PlayingCard card={cards[0]} skin={skin} />}
         />
         {mine && (
-          <p className="mt-1 min-h-[18px] text-[13px] leading-[18px] text-felt-text">
+          <p className="mt-1 min-h-[18px] text-note leading-[18px] text-felt-text">
             {secret ? (cards.length > 1 ? 'La prima la vedi solo tu' : 'La vedi solo tu') : covered ? 'La tua carta sta arrivando' : ''}
           </p>
         )}
@@ -128,7 +129,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
           <p
             data-testid="my-balance"
             aria-label={`Il tuo saldo: ${formatBalance(me.balance)}`}
-            className={`font-display text-[32px] leading-none tabular-nums ${balanceTone(me.balance)}`}
+            className={`font-display text-figure-lg leading-none tabular-nums ${balanceTone(me.balance)}`}
           >
             {formatBalance(me.balance)}
           </p>
@@ -137,7 +138,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
           <p className="text-sm leading-tight text-felt-text">
             Piatto <span data-testid="pot-amount" className="ml-1 font-display text-2xl leading-none text-gold-text tabular-nums">{formatEuro(snapshot.pot)}</span>
           </p>
-          <p className="mt-1 min-h-[18px] text-[13px] leading-[18px] text-felt-text">
+          <p className="mt-1 min-h-[18px] text-note leading-[18px] text-felt-text">
             {open && table.challengerId === me.id && table.betCents !== null
               ? `Hai puntato ${formatEuro(table.betCents / 100)}`
               : <DeckCount left={table.left}>{table.left === 1 ? '1 carta' : `${table.left} carte`} nel mazzo</DeckCount>}
@@ -170,27 +171,22 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
           />
         )}
         {!over && next && (
-          <div className="flex flex-col gap-2 text-center text-[15px] text-felt-text">
+          <div className="flex flex-col gap-2 text-center text-body text-felt-text">
             {snapshot.players.find(p => p.id === snapshot.dealerId)?.bot && missing.length === 0 && <p>Il banco dà le carte da solo</p>}
             {!dealing && <p>{next === me.id ? 'Adesso tocca a te' : `Adesso tocca ${to(nameOf(next))}`}</p>}
             {missing.length > 0 && <p className="font-semibold text-white">{waitingFor(missing.map(nameOf))}</p>}
             {dealing && (
               <>
                 {limit !== null && snapshot.giro > limit && <p>{limit}° giro finito: il banco si chiude dal telefono al centro.</p>}
-                <button
-                  type="button"
-                  disabled={off || missing.length > 0}
-                  onClick={() => { haptic(14, true); link.play('deal'); }}
-                  className="min-h-[56px] w-full rounded-2xl bg-porcelain px-3 text-lg font-bold leading-tight text-ink disabled:opacity-40"
-                >
+                <Button size="lg" className="w-full" disabled={off || missing.length > 0} onClick={() => { haptic(14, true); link.play('deal'); }}>
                   Dai le carte {to(nameOf(next))}
-                </button>
+                </Button>
               </>
             )}
           </div>
         )}
         {!over && passed && (
-          <p className="text-center text-[15px] text-felt-text">
+          <p className="text-center text-body text-felt-text">
             {table.phase === 'done' && snapshot.dealerId !== table.dealerId
               ? `Il banco passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le puntate dal telefono al centro.`
               : 'Si raccolgono le puntate dal telefono al centro.'}

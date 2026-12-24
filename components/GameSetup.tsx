@@ -7,6 +7,7 @@ import { SETUP_DEFAULT_RULES, type Seat } from '../gameState';
 import { freeBotName } from '../carte/bots';
 import { cryptoInt } from '../carte/deck';
 import { BotMark } from './BotMark';
+import { Button } from './Button';
 import { isNameTaken } from '../names';
 import { Bot, Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
@@ -50,7 +51,7 @@ const DeckChoiceRow: React.FC<{ deck: DeckChoice; onChoose: (deck: DeckChoice) =
         className={`min-h-[64px] rounded-xl px-3 py-2 text-left ${deck === value ? 'bg-gold text-ink' : 'bg-black/25 text-white hover:bg-black/40'}`}
       >
         <span className="block font-bold leading-tight">{label}</span>
-        <span id={`mazzo-${value}`} className={`mt-0.5 block text-[13px] leading-tight ${deck === value ? 'text-ink' : 'text-felt-soft'}`}>{note}</span>
+        <span id={`mazzo-${value}`} className={`mt-0.5 block text-note leading-tight ${deck === value ? 'text-ink' : 'text-felt-soft'}`}>{note}</span>
       </button>
     ))}
   </div>
@@ -224,23 +225,19 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               placeholder="Nome nuovo giocatore..."
               className="flex-1 px-4 min-h-[48px] bg-black/30 rounded-xl text-white placeholder:text-felt-faint outline-none focus:ring-2 focus:ring-gold min-w-0"
             />
-            <button
-              type="submit"
-              aria-label="Aggiungi giocatore"
-              disabled={!newName.trim()}
-              className="bg-porcelain text-ink min-w-[48px] px-4 rounded-xl font-medium disabled:opacity-40 disabled:cursor-not-allowed"
-            >
+            <Button type="submit" size="sm" aria-label="Aggiungi giocatore" disabled={!newName.trim()}>
               <Plus size={24} />
-            </button>
+            </Button>
           </form>
           {deck === 'app' && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setSeats([...seats, { name: freeBotName(names, cryptoInt), bot: true }])}
-              className="mb-6 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.25)] hover:bg-white/10"
+              className="mb-6 w-full gap-2"
             >
               <Bot size={18} aria-hidden="true" /> Aggiungi un giocatore dell'app
-            </button>
+            </Button>
           )}
           {nameError && <p role="alert" className="-mt-4 mb-4 text-sm text-loss">{nameError}</p>}
 
@@ -269,6 +266,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                     <div className="flex items-center gap-2 flex-1 animate-[fade-in_0.2s_ease-out]">
                       <input
                         type="text"
+                        aria-label={`Nuovo nome di ${name}`}
                         value={editValue}
                         onChange={(e) => { setEditValue(e.target.value); setNameError(null); }}
                         className="w-full px-2 min-h-[44px] bg-black/30 text-white rounded-md outline-none focus:ring-2 focus:ring-gold font-display"
@@ -300,7 +298,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                         <Edit2 size={14} className="shrink-0" aria-hidden="true" />
                       </button>
                       {idx === 0 && (
-                        <span className="mb-1.5 text-[11px] bg-gold/15 text-gold px-1.5 py-0.5 rounded-full font-bold uppercase border border-gold/40 whitespace-normal leading-tight text-left max-w-full">
+                        <span className="mb-1.5 text-tag bg-gold/15 text-gold-text px-1.5 py-0.5 rounded-full font-bold uppercase border border-gold/40 whitespace-normal leading-tight text-left max-w-full">
                           Primo Mazziere
                         </span>
                       )}
@@ -316,7 +314,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       disabled={idx === 0}
                       aria-label={`Sposta su ${name}`}
                       title="Sposta su"
-                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
                     >
                       <ArrowUp size={18} />
                     </button>
@@ -326,7 +324,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       disabled={idx === names.length - 1}
                       aria-label={`Sposta giù ${name}`}
                       title="Sposta giù"
-                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="text-felt-faint hover:text-white w-11 h-11 grid place-items-center rounded-lg hover:bg-white/10 transition-colors disabled:opacity-40 disabled:hover:bg-transparent"
                     >
                       <ArrowDown size={18} />
                     </button>
@@ -350,10 +348,10 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               <p className="text-center text-felt-faint italic py-4">Aggiungi almeno 2 giocatori per iniziare</p>
             )}
             {names.length > 0 && names.length < 2 && (
-              <p className="text-center text-gold text-sm py-2">Serve almeno un altro giocatore.</p>
+              <p className="text-center text-gold-text text-sm py-2">Serve almeno un altro giocatore.</p>
             )}
           </div>
-          {seatsError && <p role="alert" className="text-center text-gold text-sm py-2">{seatsError}</p>}
+          {seatsError && <p role="alert" className="text-center text-gold-text text-sm py-2">{seatsError}</p>}
           <p className="text-xs text-center text-felt-faint mt-2">
             Usa le frecce (o trascina i nomi) per cambiare l'ordine dei turni.
           </p>
@@ -401,7 +399,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             </p>
           </div>
           {anteError && (
-            <p className="text-loss text-sm mt-2 font-medium">{anteError}</p>
+            <p role="alert" className="text-loss text-sm mt-2 font-medium">{anteError}</p>
           )}
           <div className="mt-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
@@ -446,14 +444,15 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         </div>
 
         <div className="setup-footer p-4 bg-black/20">
-          <button
+          <Button
+            size="lg"
+            className="w-full gap-3"
             onClick={handleStart}
             disabled={names.length < 2 || !!seatsError || editingIndex !== null || !!anteError}
-            className="w-full min-h-[56px] bg-porcelain text-ink rounded-xl font-bold text-lg disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-3"
           >
             <PlayCircle size={24} />
             Inizia Partita
-          </button>
+          </Button>
         </div>
       </div>
     </div>
