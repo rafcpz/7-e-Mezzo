@@ -63,7 +63,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
       <div aria-hidden="true" className="flat-table">
         <div style={{ ...oval, ...top, top: top.top + depth, background: 'linear-gradient(#4A2B16, #24140A)', boxShadow: '0 22px 28px rgba(0,0,0,.5)' }} />
         <div style={{ ...oval, ...top, background: 'linear-gradient(160deg, #A8743F, #6B4226 45%, #8A5A30 70%, #4F2F18)', boxShadow: 'inset 0 3px 2px rgba(255,235,200,.55), inset 0 -3px 3px rgba(0,0,0,.45)' }} />
-        <div style={{ ...oval, left: top.left + FRAME, top: top.top + FRAME - 1, width: top.width - FRAME * 2, height: top.height - FRAME * 2, background: 'radial-gradient(ellipse at 50% 38%, #2C8A57, #1B6540 55%, #0F4129)', boxShadow: 'inset 0 14px 22px rgba(0,0,0,.55), 0 0 0 1.5px #C9A445' }} />
+        <div style={{ ...oval, left: top.left + FRAME, top: top.top + FRAME - 1, width: top.width - FRAME * 2, height: top.height - FRAME * 2, background: 'radial-gradient(ellipse at 50% 38%, #2C8A57, #1B6540 55%, #0F4129)', boxShadow: 'inset 0 14px 22px rgba(0,0,0,.55), 0 0 0 1.5px var(--color-gold)' }} />
       </div>
 
       <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
@@ -81,7 +81,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               padding: 'calc(var(--plate-size) * 0.018) calc(var(--plate-size) * 0.08)',
               // Ivory plaque with a fine gold rim, echoing the porcelain plate
               background: 'linear-gradient(180deg, var(--plaque-top) 0%, var(--plaque-mid) 55%, var(--plaque-low) 100%)',
-              boxShadow: '0 0 0 1.5px #C9A445, inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 2px rgba(120,95,40,.2), 0 5px 12px rgba(0,0,0,.42)',
+              boxShadow: '0 0 0 1.5px var(--color-gold), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1.5px 2px rgba(120,95,40,.2), 0 5px 12px rgba(0,0,0,.42)',
               textShadow: '0 1px 0 rgba(255,255,255,.75)',
             }}
           >
@@ -104,7 +104,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
           // name takes a smaller type and, on a tall seat, two lines
           const narrow = spot.w < 100;
           const long = p.name.length > 7 && spot.w < 108;
-          const size = long ? (spot.w < 80 ? 'text-[11px]' : 'text-[13px]') : t.compact ? 'text-sm' : 'text-base';
+          const size = long ? (spot.w < 80 ? 'text-tag' : 'text-note') : t.compact ? 'text-sm' : 'text-base';
           const marks = (dealer || done || p.bot) && (
             <span className={narrow ? 'absolute -top-2 -right-1 flex items-center gap-0.5' : 'flex shrink-0 items-center gap-0.5'}>
               {p.bot && <BotMark size={narrow ? 14 : 15} className={narrow ? 'rounded-full bg-felt-dark p-px text-felt-text' : ''} />}
@@ -125,15 +125,15 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
               onClick={() => onPick(p.id)}
               className={`pointer-events-auto absolute flex flex-col items-center justify-center rounded-xl leading-tight disabled:cursor-default ${
                 turn
-                  ? 'bg-gold text-ink shadow-[0_4px_0_#8A6C22,0_10px_14px_rgba(0,0,0,.5),0_0_18px_rgba(255,214,120,.75),inset_0_2px_0_rgba(255,255,255,.6)]'
+                  ? 'bg-gold text-ink shadow-seat-turn inset-shadow-edge-bright'
                   : dealer
-                    ? 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_0_0_1.5px_var(--color-gold)]'
-                    : 'bg-felt-dark text-white shadow-[0_4px_0_#04130B,0_10px_14px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.22)]'
+                    ? 'bg-felt-dark text-white shadow-seat inset-shadow-outline-gold'
+                    : 'bg-felt-dark text-white shadow-seat inset-shadow-edge'
               }`}
               style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH, paddingInline: SEAT_PAD }}
             >
               {me && (
-                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink shadow-[0_1px_3px_rgba(0,0,0,.5)]">tu</span>
+                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-tag font-bold uppercase leading-[15px] text-ink shadow-tag">tu</span>
               )}
               <span className="flex max-w-full items-center gap-0.5">
                 <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>

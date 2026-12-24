@@ -6,7 +6,7 @@ const seat = (page: Page, name: string) => page.getByTestId('seat').and(page.get
 const panel = (page: Page, name: string) => page.getByRole('group', { name: `Carte di ${name}` });
 const status = (page: Page) => page.getByTestId('card-status');
 const addBot = (page: Page) => page.getByRole('button', { name: "Aggiungi un giocatore dell'app" });
-const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le puntate/ });
+const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le imposte/ });
 const SECRET = /prudente|equilibrato|spericolato/i;
 
 async function rename(page: Page, from: string, to: string) {

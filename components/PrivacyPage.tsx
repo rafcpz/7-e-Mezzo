@@ -25,7 +25,12 @@ const Out: React.FC<{ href: string; children: React.ReactNode }> = ({ href, chil
 export const PrivacyPage: React.FC = () => (
   <main className="mx-auto max-w-[640px] px-4 py-6 font-sans text-felt-text">
     <h1 className="mb-1 font-display text-3xl font-bold text-white">Privacy e licenze</h1>
-    <p className="mb-5 text-sm">Per tornare alla partita chiudi questa scheda.</p>
+    {/* An installed app may open the page in its own window, with no tab to close and no browser bar */}
+    {history.length > 1 ? (
+      <button type="button" onClick={() => history.back()} className="mb-3 min-h-[44px] pr-4 text-sm underline">Indietro</button>
+    ) : (
+      <p className="mb-5 text-sm">Per tornare alla partita chiudi questa scheda.</p>
+    )}
 
     <div className="flex flex-col gap-7 rounded-2xl bg-felt-deep p-5 leading-relaxed shadow-2xl">
       <Section title="In breve">
@@ -35,6 +40,22 @@ export const PrivacyPage: React.FC = () => (
           <li>Non ci sono pubblicità, statistiche di utilizzo o profilazione.</li>
           <li>Non serve il tuo nome vero: va bene un soprannome.</li>
         </List>
+      </Section>
+
+      <Section title="Solo un gioco">
+        <p>
+          Questa app è un passatempo tra amici. Non è un sito di gioco d'azzardo né un servizio di gioco a distanza: usarla è
+          gratis e non fa vincere nulla.
+        </p>
+        <List>
+          <li>L'app non raccoglie, non custodisce e non paga denaro: non ci sono depositi, pagamenti, crediti da comprare o premi.</li>
+          <li>Gli importi e i saldi sono solo numeri per tenere il conto, come su un foglio di carta.</li>
+          <li>Chi l'ha fatta non ci guadagna: non ci sono pubblicità né commissioni.</li>
+        </List>
+        <p>
+          Quello che i giocatori decidono tra loro fuori dall'app riguarda solo loro. Non usarla per giocare d'azzardo in
+          locali, circoli o altri luoghi aperti al pubblico: la legge lo vieta.
+        </p>
       </Section>
 
       <Section title="Chi risponde dei dati">

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
+import { Button } from './Button';
 import { CardsBoundary } from './CardsBoundary';
 import { SharePanelBoundary } from './SharePanelBoundary';
 import { PrivacyLink } from './PrivacyLink';
@@ -15,6 +16,7 @@ import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
 import { isMyTurn } from '../sync/proposalMessage';
+import { installer } from '../install/install';
 import { useWakeLock } from '../tavolo/useWakeLock';
 import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
@@ -36,6 +38,12 @@ const Message: React.FC<{ children: React.ReactNode; action?: React.ReactNode }>
     {action}
   </main>
 );
+
+// A link may open in the installed app, which has no address bar: a page with nothing left needs a way out
+const WayOut: React.FC = () =>
+  installer?.installed() ? (
+    <a href="#" className="min-h-[44px] px-3 inline-flex items-center underline">Vai alla schermata iniziale</a>
+  ) : null;
 
 const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
   const watch = useWatch(roomId);
@@ -62,8 +70,8 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     setChoosing(false);
   });
   if (!snapshot) {
-    if (watch.phase === 'ended') return <Message>La partita non esiste o è finita.</Message>;
-    if (watch.phase === 'invalid') return <Message>Questo link non è valido.</Message>;
+    if (watch.phase === 'ended') return <Message action={<WayOut />}>La partita non esiste o è finita.</Message>;
+    if (watch.phase === 'invalid') return <Message action={<WayOut />}>Questo link non è valido.</Message>;
     if (watch.phase === 'newer') return <NewerMessage />;
     return <Message>Mi collego…</Message>;
   }
@@ -87,7 +95,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
                 <button
                   type="button"
                   disabled={held}
-                  className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)] cursor-pointer disabled:cursor-default disabled:bg-black/10 disabled:text-felt-muted"
+                  className="w-full min-h-[48px] rounded-xl bg-black/25 px-4 py-2 text-left font-display text-lg text-white inset-shadow-hairline cursor-pointer disabled:cursor-default disabled:bg-black/10 disabled:text-felt-muted"
                   onClick={() => {
                     saveIdentity(roomId, p.id);
                     setIdentity(p.id);
@@ -128,13 +136,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
 const NewerMessage: React.FC = () => (
   <Message
     action={
-      <button
-        type="button"
-        className="min-h-[48px] rounded-xl bg-gold px-6 font-sans font-semibold text-ink cursor-pointer"
-        onClick={() => location.reload()}
-      >
-        Aggiorna
-      </button>
+      <Button onClick={() => location.reload()}>Aggiorna</Button>
     }
   >
     Questa pagina è vecchia: aggiornala per vedere la partita.
@@ -176,13 +178,13 @@ const Table: React.FC<{
   // The same on both pages, with a real deck and with the app's cards
   const identityRow = (
     <div className="mt-1 flex items-center justify-center">
-      <button type="button" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={onChange}>
+      <Button variant="quiet" onClick={onChange}>
         Non sei tu?
-      </button>
+      </Button>
       {snapshot.table && (
-        <button type="button" aria-haspopup="dialog" className="min-h-[44px] px-4 text-sm text-felt-text underline cursor-pointer" onClick={() => setPickingDeck(true)}>
+        <Button variant="quiet" aria-haspopup="dialog" onClick={() => setPickingDeck(true)}>
           Mazzo
-        </button>
+        </Button>
       )}
       <button
         type="button"
@@ -198,12 +200,13 @@ const Table: React.FC<{
   const statusLine = (
     <p data-testid="watch-status" className="text-center text-sm text-felt-text">
       {status} · {timeFormat.format(new Date(snapshot.at))}
+      {watch.phase === 'ended' && <> <WayOut /></>}
       {watch.phase === 'newer' && (
         <>
           {' '}
-          <button type="button" className="min-h-[44px] px-3 underline cursor-pointer" onClick={() => location.reload()}>
+          <Button variant="quiet" onClick={() => location.reload()}>
             Aggiorna
-          </button>
+          </Button>
         </>
       )}
     </p>
@@ -276,7 +279,7 @@ const Table: React.FC<{
 
       <section className="rounded-2xl bg-black/20 px-4 py-3 text-center">
         <p className="text-sm text-felt-soft">Piatto</p>
-        <p data-testid="pot-amount" className="font-display text-3xl text-gold tabular-nums">{formatEuro(snapshot.pot)}</p>
+        <p data-testid="pot-amount" className="font-display text-3xl text-gold-text tabular-nums">{formatEuro(snapshot.pot)}</p>
         <p className="mt-1 text-sm text-felt-text">
           {dealer && <>Banco: {dealer.name} · </>}
           {giroText(snapshot.giro, snapshot.giriPerDealer)}
@@ -301,6 +304,6 @@ const Table: React.FC<{
 };
 
 export const WatchView: React.FC<{ roomId: string | null }> = ({ roomId }) =>
-  roomId === null ? <Message>Questo link non è valido.</Message> : <WatchRoom roomId={roomId} />;
+  roomId === null ? <Message action={<WayOut />}>Questo link non è valido.</Message> : <WatchRoom roomId={roomId} />;
 
 export default WatchView;

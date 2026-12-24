@@ -28,7 +28,7 @@ export function celebrateCard(el: Element | null | undefined, cents: number, red
       el.animate(
         [
           {},
-          { transform: 'scale(1.07)', backgroundColor: 'rgba(201,164,69,.35)', boxShadow: 'inset 0 0 0 1.5px #C9A445, 0 0 22px rgba(255,214,120,.55)', offset: 0.3 },
+          { transform: 'scale(1.07)', backgroundColor: 'rgba(201,164,69,.35)', boxShadow: 'inset 0 0 0 1.5px var(--color-gold), 0 0 22px rgba(255,214,120,.55)', offset: 0.3 },
           {},
         ],
         { duration: 700, easing: 'ease' },
@@ -74,17 +74,17 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, meId, balances
           data-testid={me ? 'my-card' : undefined}
           className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl px-2 py-1.5 ${me ? 'bg-felt-dark' : 'bg-black/25'} ${
             p.id === dealerId
-              ? (me ? 'shadow-[inset_0_0_0_1.5px_var(--color-gold),0_0_0_2px_var(--color-porcelain)]' : 'shadow-[inset_0_0_0_1.5px_var(--color-gold)]')
-              : me ? 'shadow-[0_0_0_2px_var(--color-porcelain)]' : 'shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'
+              ? (me ? 'inset-shadow-outline-gold ring-2 ring-porcelain' : 'inset-shadow-outline-gold')
+              : me ? 'ring-2 ring-porcelain' : 'inset-shadow-hairline'
           }`}
         >
           {me && (
-            <span className="absolute -top-2.5 left-1.5 rounded-full bg-porcelain px-1.5 text-[10px] font-bold uppercase leading-[15px] text-ink">
+            <span className="absolute -top-2.5 left-1.5 rounded-full bg-porcelain px-1.5 text-tag font-bold uppercase leading-[15px] text-ink">
               <span className="sr-only">sei </span>tu
             </span>
           )}
           <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
-            <span className="font-display text-[15px] leading-tight text-white truncate">{p.name}</span>
+            <span className="font-display text-body leading-tight text-white truncate">{p.name}</span>
             {p.bot && <BotMark size={14} className="text-felt-text" />}
             {p.id === dealerId && <span role="img" aria-label="Mazziere (banco)" className="shrink-0 text-xs">🃏</span>}
           </span>

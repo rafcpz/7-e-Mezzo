@@ -8,7 +8,8 @@ interface is in Italian.
 
 - One phone runs the table; the others can follow the game from a link, see their balance and
   propose their bet.
-- The app only keeps count: no money goes through it.
+- It is a pastime among friends, not a gambling service: the app only keeps count, takes and pays no
+  money, and has no prizes, purchases or ads.
 - Without sharing, names and balances stay on the phone. Shared games go through Google Firebase:
   see «Privacy e licenze» in the app.
 
