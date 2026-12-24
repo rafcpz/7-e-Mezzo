@@ -1,7 +1,7 @@
 // The table: its shape through the phases of the game, and the WebGPU drawing. WebGPU runs here on a
 // software GPU, small and quick ('prova'); how it looks and how fast it is are checked on real phones.
 import { test, expect, type Page } from '@playwright/test';
-import { setAnte } from './helpers';
+import { dealerWins, setAnte } from './helpers';
 
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 test.use({
@@ -71,7 +71,7 @@ for (const [width, height] of [[360, 590], [390, 780], [320, 740]]) {
     expect(await shape()).toEqual(first);
     await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
     expect(await shape()).toEqual(first);
-    await page.getByRole('button', { name: /Vince il banco/ }).click();
+    await dealerWins(page).click();
     await page.getByRole('button', { name: /Chiudi banco/ }).click();
     await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
     expect(await shape()).toEqual(first);
@@ -79,16 +79,10 @@ for (const [width, height] of [[360, 590], [390, 780], [320, 740]]) {
     await collect(page);
     for (let giro = 0; giro < 3; giro++) {
       await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-      await page.getByRole('button', { name: /Vince il banco/ }).click();
+      await dealerWins(page).click();
     }
     await expect(page.getByRole('button', { name: /giro finito/ })).toBeVisible();
     expect(await shape()).toEqual(first);
-    // The typed field stays open from one bank to the next: its room is kept too
-    await page.getByRole('button', { name: 'Altro' }).click();
-    const typing = await shape();
-    await page.getByRole('button', { name: /Chiudi banco/ }).click();
-    await expect(page.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
-    expect(await shape()).toEqual(typing);
   });
 }
 
@@ -105,9 +99,10 @@ test('the WebGPU table takes over, comes to rest and changes light', async ({ pa
   const warm = await plateColour(page);
 
   await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByRole('menuitemradio', { name: 'Lampada alogena' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('menu')).not.toContainText(/kelvin|\d{4} ?K/i);
-  await page.getByRole('menuitemradio', { name: 'Luce diffusa' }).click();
+  await expect(page.getByRole('radio', { name: 'Lampada alogena' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('dialog', { name: 'Menu' })).not.toContainText(/kelvin|\d{4} ?K/i);
+  await page.getByRole('radio', { name: 'Luce diffusa' }).click();
+  await page.keyboard.press('Escape');
   await expect(root(page)).toHaveAttribute('data-light', 'diffusa');
   await page.waitForTimeout(300);
   await still(page);
@@ -156,7 +151,7 @@ test('a lost device brings the 2D table back, is tried once more, then left alon
     return c.width > 100 && c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 128);
   })).toBe(true);
   await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByText('Luce del tavolo')).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
 });
 
 test('an error while drawing brings the 2D table back, and the game goes on', async ({ page }) => {

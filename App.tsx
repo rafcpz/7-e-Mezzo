@@ -59,11 +59,9 @@ function App() {
     setSaved(null);
   };
 
-  const handleStartGame = (seats: Seat[], anteAmount: number, rules: GameRules, deck: DeckChoice) => {
+  const handleStartGame = (seats: Seat[], anteAmount: number, rules: GameRules, deck: DeckChoice, me: number | null) => {
     const state = createGameState(seats, anteAmount, rules);
-    // One person against the app's players: this phone is theirs
-    const people = state.players.filter(p => !p.bot);
-    if (deck === 'app' && people.length === 1) saveMe(people[0].id);
+    if (me !== null) saveMe(state.players[me].id);
     setGame({ version: 1, state, history: [], ...(deck === 'app' ? { cards: newGameCards() } : {}) });
     setCurrentView(GameView.PLAY);
   };

@@ -1,13 +1,10 @@
 // The panels over the game share one component (components/Sheet.tsx): the keyboard goes in, stays in,
 // closes with Escape and comes back. And the small controls are 44px to the finger.
 import { expect, test, type Page } from '@playwright/test';
-import { newContext, openSetup, startGame } from './helpers';
+import { fromMenu, newContext, openSetup, startGame } from './helpers';
 
 const PHONE = { width: 390, height: 844 };
-const fromMenu = (item: string | RegExp) => async (page: Page) => {
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-};
+const menu = (item: string | RegExp) => (page: Page) => fromMenu(page, item);
 const focusIn = (page: Page) => page.evaluate(() => {
   const dialog = document.querySelector('dialog,[role=dialog]');
   return !!dialog && (dialog.contains(document.activeElement) || document.activeElement === dialog);
@@ -42,10 +39,12 @@ test('the panels of the game work from the keyboard', async ({ browser }) => {
   const context = await newContext(browser, { viewport: PHONE });
   const page = await context.newPage();
   await startGame(page, { players: ['Anna'] });
-  await checkKeyboard(page, fromMenu('Storico'), 'Menu');
-  await checkKeyboard(page, fromMenu(/^Io sono/), 'Menu');
-  await checkKeyboard(page, fromMenu('Condividi partita'), 'Menu');
-  await checkKeyboard(page, p => p.getByRole('button', { name: 'Esci dalla partita' }).click(), 'Esci dalla partita');
+  await checkKeyboard(page, p => p.getByRole('button', { name: 'Menu' }).click(), 'Menu');
+  await checkKeyboard(page, menu('Classifica'), 'Menu');
+  await checkKeyboard(page, menu('Storico'), 'Menu');
+  await checkKeyboard(page, menu(/^Io sono/), 'Menu');
+  await checkKeyboard(page, menu('Condividi partita'), 'Menu');
+  await checkKeyboard(page, menu('Chiudi la serata'), 'Menu');
   await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
   await checkKeyboard(page, p => p.getByRole('button', { name: 'Chi entra, chi esce?' }).click(), 'Chi entra, chi esce?');
   await context.close();
@@ -56,7 +55,7 @@ test('the panels of a game with the app\'s cards work from the keyboard', async 
   await openSetup(page);
   await page.getByRole('radio', { name: 'Gioco da solo' }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await checkKeyboard(page, fromMenu(/^Mazzo/), 'Menu');
+  await checkKeyboard(page, menu(/^Mazzo/), 'Menu');
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await page.getByRole('button', { name: /^Dai le carte/ }).click();
   await checkKeyboard(page, p => p.getByRole('button', { name: 'Annulla questa mano' }).click(), 'Annulla questa mano');
@@ -65,12 +64,12 @@ test('the panels of a game with the app\'s cards work from the keyboard', async 
 test('a tap beside a panel closes it, but not the summary of the night', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await startGame(page);
-  await fromMenu('Storico')(page);
+  await fromMenu(page, 'Storico');
   await page.getByRole('dialog').getByText('Storico').click(); // inside: it stays
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.mouse.click(195, 12);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Esci dalla partita' }).click();
+  await fromMenu(page, 'Chiudi la serata');
   const { y, height } = (await page.getByRole('dialog').boundingBox())!;
   expect(Math.abs(y + height / 2 - PHONE.height / 2)).toBeLessThan(2); // in the middle of the screen
   await page.mouse.click(195, 12);
@@ -80,21 +79,28 @@ test('a tap beside a panel closes it, but not the summary of the night', async (
 test('every control is at least 44px to the finger', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await startGame(page);
-  await fromMenu('Storico')(page);
+  await fromMenu(page, 'Storico');
   expect(await boxes(page)).toEqual([]);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Esci dalla partita' }).click();
+  await fromMenu(page, 'Chiudi la serata');
   expect(await boxes(page)).toEqual([]);
   await page.keyboard.press('Escape');
 
-  // The amount that clears the bet is drawn small, but takes the tap on the room around it
-  const reach = await page.getByRole('button', { name: /tocca per azzerare/ }).evaluate(b => {
-    const { left, width, top, height } = b.getBoundingClientRect();
-    let hit = 0;
-    for (let y = top - 20; y < top + height + 20; y++) if (document.elementFromPoint(left + width / 2, y) === b) hit++;
-    return hit;
-  });
-  expect(reach).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  expect(await boxes(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  // The game itself, with a bet to clear
+  for (const [width, height] of [[390, 844], [320, 568], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+    const small = await page.locator('.game-layout > :last-child button, .game-root > div:first-child button').evaluateAll(all => all.filter(b => {
+      const r = b.getBoundingClientRect();
+      return Math.min(r.width, r.height) < 44;
+    }).map(b => b.getAttribute('aria-label') ?? b.textContent));
+    expect(small, `${width}x${height}`).toEqual([]);
+    await page.getByRole('button', { name: 'Azzera la puntata' }).click();
+  }
 });
 
 test('setup says what a field is and what is wrong with the ante', async ({ page }) => {
@@ -108,33 +114,4 @@ test('the rules of the setup open in a panel on a phone', async ({ page }) => {
   await page.setViewportSize(PHONE);
   await openSetup(page);
   await checkKeyboard(page, p => p.getByRole('button', { name: /Cambia$/ }).click(), /Cambia$/);
-});
-
-test('the arrows go through the menu, and Escape gives the focus back to its button', async ({ browser }) => {
-  const context = await newContext(browser, { viewport: PHONE });
-  const page = await context.newPage();
-  await startGame(page, { players: ['Anna'] });
-  const button = page.getByRole('button', { name: 'Menu' });
-  const items = page.getByRole('menu').locator('[role^=menuitem]');
-  await button.focus();
-  await page.keyboard.press('Enter');
-  await expect(items.first()).toBeFocused();
-  const count = await items.count();
-  expect(count).toBeGreaterThan(2);
-  for (let i = 1; i < count; i++) {
-    await page.keyboard.press('ArrowDown');
-    await expect(items.nth(i)).toBeFocused();
-  }
-  await page.keyboard.press('ArrowDown'); // from the last to the first, and back
-  await expect(items.first()).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(items.last()).toBeFocused();
-  await page.keyboard.press('Home');
-  await expect(items.first()).toBeFocused();
-  await page.keyboard.press('End');
-  await expect(items.last()).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(items).toHaveCount(0);
-  await expect(button).toBeFocused();
-  await context.close();
 });

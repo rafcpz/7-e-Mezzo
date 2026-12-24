@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BetPad } from './BetPad';
+import { BetAmount, BetKeys } from './BetPad';
 import { Button } from './Button';
 import { formatEuro } from '../balances';
 import { haptic } from '../haptics';
@@ -17,9 +17,9 @@ import {
 } from '../sync/proposalMessage';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
 import type { WatchPhase } from '../sync/watchState';
-import { betError, betValue, isAboveMaximum, isAtLeastMinimum, maximumBet, minimumHint } from '../tavolo/bet';
+import { betValue, isPlayable, maximumBet, minimumBet } from '../tavolo/bet';
 
-// The watch page's "Tocca a te": the challenger builds the bet on their own phone and proposes it.
+// The watch page's «Tocca a te!»: the challenger builds the bet on their own phone and proposes it.
 // Proposing moves no money: the dealer's phone only fills its bet field, and the dealer plays the hand.
 
 interface Attempt {
@@ -113,21 +113,13 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
   }, [changed]);
 
   const most = maximumBet(snapshot.ante, snapshot.pot, snapshot.allInAllowed);
-  const error = betError(bet, snapshot.pot, most);
   const current = betValue(bet);
   const cents = Math.round(current * 100);
   // Sent, and not refused: the same bet has nothing to add. Another amount goes.
   const alreadySent =
     !!attempt && !attempt.failed && attempt.sent.turn === turn && result !== 'rejected' && attempt.sent.amountCents === cents;
-  const canPropose =
-    phase === 'live' &&
-    !alreadySent &&
-    !error &&
-    cents > 0 &&
-    isAtLeastMinimum(current, snapshot.ante, snapshot.pot) &&
-    !isAboveMaximum(current, most);
-  // Why "Proponi" is off while the bet is too small, as on the dealer's screen (an error says it itself)
-  const hint = error ? null : minimumHint(current, snapshot.ante, snapshot.pot);
+  const playable = isPlayable(current, snapshot.ante, snapshot.pot, most);
+  const canPropose = phase === 'live' && !alreadySent && playable;
 
   const propose = () => {
     haptic(14, true);
@@ -169,21 +161,18 @@ export const ProposalPanel: React.FC<Props> = ({ snapshot, me, phase, own, send,
           ref={panelRef}
           aria-labelledby="tocca-a-te"
           // As wide as the dealer's controls, so the keys fall on the same rows
-          className="-mx-2 scroll-mb-3 flex flex-col gap-2.5 rounded-2xl bg-black/30 px-2 py-3 inset-shadow-outline-gold"
+          className="-mx-2 flex scroll-mb-3 flex-col gap-2.5 rounded-2xl bg-black/30 px-2 pt-2.5 pb-2 inset-shadow-outline-gold"
         >
-          <h2 id="tocca-a-te" className="text-center font-display text-2xl leading-tight text-white">Tocca a te</h2>
-          <BetPad
-            bet={bet}
-            onBet={setBet}
-            error={error}
-            ante={snapshot.ante}
-            pot={snapshot.pot}
-            allInDisabled={!snapshot.allInAllowed}
-            sound
-          />
-          {hint && <p className="text-center text-xs text-felt-text">{hint}</p>}
+          <div className="pad-head flex items-center justify-between gap-2 pl-1">
+            <h2 id="tocca-a-te" className="font-display text-[26px] leading-[1.1] font-bold whitespace-nowrap text-white">
+              Tocca a te!{' '}
+              <span className="mt-0.5 block font-sans text-base leading-tight font-semibold">{current > 0 ? 'La tua puntata' : 'Quanto punti?'}</span>
+            </h2>
+            <BetAmount bet={bet} onBet={setBet} />
+          </div>
+          <BetKeys bet={bet} onBet={setBet} ante={snapshot.ante} pot={snapshot.pot} allInDisabled={!snapshot.allInAllowed} sound />
           <Button size="lg" className="w-full" onClick={propose} disabled={!canPropose}>
-            {current > 0 && !error ? `Proponi ${formatEuro(current)}` : 'Proponi'}
+            {playable ? `Punta ${formatEuro(current)}` : `Punta almeno ${formatEuro(minimumBet(snapshot.ante, snapshot.pot))}`}
           </Button>
         </section>
       )}

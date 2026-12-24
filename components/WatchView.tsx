@@ -3,33 +3,42 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { Button } from './Button';
 import { CardsBoundary } from './CardsBoundary';
 import { SharePanelBoundary } from './SharePanelBoundary';
-import { PlayerStrip, balanceTone } from './PlayerStrip';
+import { DeckCount } from './DeckCount';
+import { PlayerStrip } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
 import { loadSettings, saveCardSkin } from '../settings';
 import { giroText } from '../sync/giroText';
-import { loadIdentity, loadTurnSound, saveIdentity, saveTurnSound } from '../sync/room';
+import { loadIdentity, loadPlateShown, loadTurnSound, saveIdentity, savePlateShown, saveTurnSound } from '../sync/room';
 import { unlockChime } from '../sync/turnChime';
 import { useChimeUnlock } from '../sync/useTurnChime';
 import { staleSeconds } from '../sync/watchState';
 import { useWatch } from '../sync/useWatch';
 import { useViewerLink } from '../sync/useViewerLink';
 import { isMyTurn } from '../sync/proposalMessage';
+import { waitingText } from '../sync/waitingText';
 import { installer } from '../install/install';
 import { useWakeLock } from '../tavolo/useWakeLock';
-import type { Player } from '../types';
 import type { ViewSnapshot } from '../sync/snapshot';
 
 // The page of someone watching a shared game: it can only propose its own bet. One player is on one
-// phone at a time. It must not import the game store, the coin sounds or the coin plate: it draws the
-// snapshot it receives.
+// phone at a time. It must not import the game store, nor the coin plate but through the lazy WatchTable: it
+// draws the snapshot it receives.
 
 // The app's own cards, with their drawings: only for a game that uses them
 const CardPlay = lazy(() => import('./CardPlay'));
 const DeckPicker = lazy(() => import('./DeckPicker'));
 
-const noop = () => {};
-const timeFormat = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
+// The plate with its coins: only while it is shown
+const WatchTable = lazy(() => import('./WatchTable'));
+
+/** Without the plate (its download failed) the page goes on as if it were hidden. */
+class PlateBoundary extends React.Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
 
 const Message: React.FC<{ children: React.ReactNode; action?: React.ReactNode }> = ({ children, action }) => (
   <main className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center font-sans text-felt-text">
@@ -149,101 +158,154 @@ const Table: React.FC<{
   onSound: () => void;
 }> = ({ roomId, snapshot, meId, watch, link, onChange, sound, onSound }) => {
   const me = snapshot.players.find(p => p.id === meId)!;
+  const cards = snapshot.table;
   const [skin, setSkin] = useState(() => loadSettings().cardSkin);
   const [pickingDeck, setPickingDeck] = useState(false);
-  const stale = staleSeconds(watch, watch.now);
-  const seated: Player[] = snapshot.players
-    .filter(p => !p.away)
-    .map(p => ({ id: p.id, name: p.name, isDealer: p.isDealer, roundsPlayed: 0, bot: p.bot }));
-  const left = snapshot.players.filter(p => p.away);
+  const [plateOn, setPlateOn] = useState(() => loadPlateShown());
+  const [plateFailed, setPlateFailed] = useState(false);
+  const togglePlate = () => {
+    savePlateShown(!plateOn);
+    setPlateOn(!plateOn);
+    setPlateFailed(false);
+  };
+
+  const live = watch.phase === 'live';
+  const over = watch.phase === 'ended' || watch.phase === 'newer';
+  const myTurn = !cards && !over && isMyTurn(snapshot, me.id);
+  // On your turn with a real deck the keys take the plate's place: all of it fits one screen
+  const plate = plateOn && !plateFailed && !over && !myTurn;
   const dealer = snapshot.players.find(p => p.id === snapshot.dealerId);
-  const challenger = snapshot.players.find(p => p.id === snapshot.challengerId);
-  const balances = Object.fromEntries(snapshot.players.map(p => [p.id, p.balance]));
-  const played = snapshot.players.filter(p => p.played).map(p => p.id);
+  const left = snapshot.players.filter(p => p.away);
+  const giro = giroText(snapshot.giro, snapshot.giriPerDealer);
+  const potInHeader = !plate || !!cards; // under the cards the plate may be below the fold
 
   const status =
     watch.phase === 'offline'
-      ? `Non aggiornato da ${stale ?? 0} s`
+      ? `Non aggiornato da ${staleSeconds(watch, watch.now) ?? 0} s`
       : watch.phase === 'ended'
         ? 'La partita non esiste o è finita.'
         : watch.phase === 'newer'
           ? 'Questa pagina è vecchia: aggiornala per vedere la partita.'
           : 'In diretta';
 
-  // The same on both pages, with a real deck and with the app's cards
-  const identityRow = (
-    <div className="mt-1 flex items-center justify-center">
-      <Button variant="quiet" onClick={onChange}>
-        Non sei tu?
-      </Button>
-      {snapshot.table && (
-        <Button variant="quiet" aria-haspopup="dialog" onClick={() => setPickingDeck(true)}>
-          Mazzo
-        </Button>
+  const figure = 'font-display text-[34px] leading-[1.1] font-bold tabular-nums';
+  const header = (
+    <header className="flex flex-col gap-2 rounded-2xl bg-felt-deep px-4 py-3 shadow-lg">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-base font-semibold">Il tuo saldo</h1>
+          <p data-testid="my-balance" aria-label={`Il tuo saldo: ${formatBalance(me.balance)}`} className={`${figure} text-white`}>{formatBalance(me.balance)}</p>
+        </div>
+        {potInHeader ? (
+          <div className="text-right">
+            <p className="text-base font-semibold">Piatto</p>
+            <p data-testid="pot-amount" className={`${figure} text-gold-text`}>{formatEuro(snapshot.pot)}</p>
+          </div>
+        ) : (
+          <div className="min-w-0 text-right">
+            <p className="text-base font-semibold">{giro}</p>
+            {dealer && <p className="truncate text-body text-felt-soft">mazziere {dealer.name}</p>}
+          </div>
+        )}
+      </div>
+      {potInHeader && (
+        <p className="flex flex-wrap items-center gap-x-1.5 text-body leading-snug text-felt-soft">
+          <span>{dealer && <>Mazziere {dealer.name} · </>}{giro.toLowerCase()}</span>
+          {cards && <>· <DeckCount left={cards.left}>{cards.left === 1 ? '1 carta' : `${cards.left} carte`}</DeckCount></>}
+        </p>
       )}
-      <button
-        type="button"
-        aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
-        aria-pressed={sound}
-        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-felt-text cursor-pointer"
-        onClick={onSound}
-      >
-        {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
-      </button>
-    </div>
+    </header>
   );
-  const statusLine = (
-    <p data-testid="watch-status" className="text-center text-sm text-felt-text">
-      {status} · {timeFormat.format(new Date(snapshot.at))}
+  // Good news is only a dot at the bottom; the rest is said where it is read
+  const statusNews = !live && (
+    <p data-testid="watch-status" role="status" className="rounded-2xl bg-black/30 px-4 py-2.5 text-center text-body font-semibold text-white">
+      {status}
       {watch.phase === 'ended' && <> <WayOut /></>}
-      {watch.phase === 'newer' && (
-        <>
-          {' '}
-          <Button variant="quiet" onClick={() => location.reload()}>
-            Aggiorna
-          </Button>
-        </>
-      )}
+      {watch.phase === 'newer' && <> <Button variant="quiet" onClick={() => location.reload()}>Aggiorna</Button></>}
     </p>
+  );
+
+  const table = plate ? (
+    <PlateBoundary onFail={() => setPlateFailed(true)}>
+      <Suspense fallback={<div className="watch-table" />}>
+        <WatchTable snapshot={snapshot} meId={me.id} />
+      </Suspense>
+    </PlateBoundary>
+  ) : (
+    <section>
+      <h2 className="mb-2 text-body font-semibold">Al tavolo</h2>
+      <PlayerStrip
+        players={snapshot.players.filter(p => !p.away && p.id !== me.id).map(p => ({ ...p, roundsPlayed: 0 }))}
+        dealerId={snapshot.dealerId}
+        challengerId={snapshot.roundActive ? snapshot.challengerId : null}
+        balances={Object.fromEntries(snapshot.players.map(p => [p.id, p.balance]))}
+        played={snapshot.players.filter(p => p.played).map(p => p.id)}
+      />
+    </section>
   );
   const rest = (
     <>
-      <section>
-        <PlayerStrip players={seated} dealerId={snapshot.dealerId} meId={me.id} balances={balances} played={played} cardRef={noop} />
-        {left.length > 0 && (
-          <p className="mt-2 text-sm text-felt-text">
-            Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}
+      {table}
+      {left.length > 0 && (
+        <p className="text-sm">Usciti: {left.map(p => `${p.name} ${formatBalance(p.balance)}`).join(', ')}</p>
+      )}
+      {/* It takes the room that is left, and scrolls in there */}
+      <section className="flex min-h-[132px] flex-1 flex-col">
+        <div className="flex min-h-[28px] items-center justify-between">
+          <h2 className="text-body font-semibold">Ultime mani</h2>
+          {!myTurn && !over && (
+            <Button variant="quiet" className="-my-2 pr-0!" onClick={togglePlate}>{plateOn && !plateFailed ? 'Nascondi piatto' : 'Mostra piatto'}</Button>
+          )}
+        </div>
+        <div className="relative flex-1">
+          <ul className="absolute inset-0 overflow-y-auto text-base">
+            {snapshot.recent.map(l => (
+              <li key={l.id} className="flex justify-between gap-3 border-b border-white/10 py-1.5">
+                <span className="min-w-0">{l.message}</span>
+                {l.amount !== undefined && <span className="shrink-0 tabular-nums">{formatBalance(l.amount)}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <footer className="flex min-h-[44px] items-center justify-between gap-1 text-body">
+        {live && (
+          <p data-testid="watch-status" className="flex shrink-0 items-center gap-2">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-win" />{status}
           </p>
         )}
-      </section>
-
-      <section>
-        <h2 className="font-display text-lg text-white mb-1">Ultime mani</h2>
-        <ul className="flex flex-col gap-1 text-sm">
-          {snapshot.recent.map(l => (
-            <li key={l.id} className="flex justify-between gap-3">
-              <span className="min-w-0">{l.message}</span>
-              {l.amount !== undefined && <span className="shrink-0 tabular-nums">{formatBalance(l.amount)}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+        <Button variant="quiet" className="min-w-0 px-2!" onClick={onChange}>
+          <span className="truncate py-1">Non sei {me.name}?</span>
+        </Button>
+        {cards && <Button variant="quiet" className="px-2!" aria-haspopup="dialog" onClick={() => setPickingDeck(true)}>Mazzo</Button>}
+        <button
+          type="button"
+          aria-label={sound ? 'Spegni il suono' : 'Accendi il suono'}
+          aria-pressed={sound}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white"
+          onClick={onSound}
+        >
+          {sound ? <Volume2 size={22} strokeWidth={1.8} /> : <VolumeX size={22} strokeWidth={1.8} />}
+        </button>
+      </footer>
     </>
   );
 
-  if (snapshot.table) {
+  // One box holds all that is above the table: the coins follow the table when it grows (WatchTable)
+  const page = 'mx-auto flex min-h-[100dvh] max-w-md flex-col gap-3.5 px-4 pt-3 pb-1 font-sans text-felt-text';
+  if (cards) {
     return (
-      <main className="card-page mx-auto flex min-h-screen max-w-md flex-col gap-4 px-4 pb-6 pt-1.5 font-sans text-felt-text">
-        <CardsBoundary>
-          <Suspense fallback={<div className="min-h-[600px]" />}>
-            <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={snapshot.table} me={me} phase={watch.phase} chime={sound} skin={skin} />
-          </Suspense>
-        </CardsBoundary>
-        {rest}
-        <div>
-          {statusLine}
-          {identityRow}
+      <main className={`card-page ${page}`}>
+        <div className="flex flex-col gap-3.5">
+          {header}
+          {statusNews}
+          <CardsBoundary>
+            <Suspense fallback={<div className="min-h-[360px]" />}>
+              <CardPlay key={me.id} roomId={roomId} snapshot={snapshot} table={cards} me={me} phase={watch.phase} chime={sound} skin={skin} />
+            </Suspense>
+          </CardsBoundary>
         </div>
+        {rest}
         {pickingDeck && (
           <SharePanelBoundary title="Mazzo" message="Non riesco a caricare i mazzi. Controlla la connessione e ricarica la pagina." onClose={() => setPickingDeck(false)}>
             <Suspense fallback={null}>
@@ -255,43 +317,28 @@ const Table: React.FC<{
     );
   }
 
+  const waiting = myTurn || over ? null : waitingText(snapshot, me.id);
   return (
-    <main className="min-h-screen px-4 py-6 font-sans text-felt-text max-w-md mx-auto flex flex-col gap-5">
-      <section className="text-center">
-        <p className="font-display text-xl text-white">{me.name}</p>
-        <p
-          data-testid="my-balance"
-          aria-label={`Il tuo saldo: ${formatBalance(me.balance)}`}
-          className={`font-display text-6xl tabular-nums leading-tight ${balanceTone(me.balance)}`}
-        >
-          {formatBalance(me.balance)}
-        </p>
-        {identityRow}
-      </section>
-
-      {statusLine}
-
-      <section className="rounded-2xl bg-black/20 px-4 py-3 text-center">
-        <p className="text-sm text-felt-soft">Piatto</p>
-        <p data-testid="pot-amount" className="font-display text-3xl text-gold-text tabular-nums">{formatEuro(snapshot.pot)}</p>
-        <p className="mt-1 text-sm text-felt-text">
-          {dealer && <>Banco: {dealer.name} · </>}
-          {giroText(snapshot.giro, snapshot.giriPerDealer)}
-        </p>
-        {/* My own turn is said by the panel below */}
-        {challenger && !isMyTurn(snapshot, me.id) && <p className="text-sm text-felt-text">Tocca a {challenger.name}</p>}
-      </section>
-
-      <ProposalPanel
-        key={me.id}
-        snapshot={snapshot}
-        me={me}
-        phase={watch.phase}
-        own={link.own}
-        send={link.send}
-        chime={sound}
-      />
-
+    <main className={page}>
+      <div className="flex flex-col gap-3.5">
+        {header}
+        {statusNews}
+        {waiting && (
+          <div role="status" className="rounded-2xl bg-black/30 px-4 py-3 text-center">
+            <p className="font-display text-[28px] leading-[1.15] font-bold text-white break-words">{waiting.title}</p>
+            {waiting.note && <p className="mt-1 text-base">{waiting.note}</p>}
+          </div>
+        )}
+        <ProposalPanel
+          key={me.id}
+          snapshot={snapshot}
+          me={me}
+          phase={watch.phase}
+          own={link.own}
+          send={link.send}
+          chime={sound}
+        />
+      </div>
       {rest}
     </main>
   );

@@ -26,7 +26,7 @@ test('alone against the app, with the network gone since before the page opens',
     await button(/Raccogli le imposte/).click();
     if (bank === 0) await button(/^Dai le carte/).click();
     await expect(async () => {
-      for (const move of [button('Punta 0,20 €'), button('Imposta'), button('Sto')]) {
+      for (const move of [button(/^Sto punti/), button(/^Imposta/), button('Sto')]) {
         if (await move.isVisible() && await move.isEnabled()) { await move.click({ timeout: 500 }); break; }
       }
       expect(await hands()).toBeGreaterThan(before);

@@ -1,24 +1,28 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useStore } from 'zustand';
-import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
+import { Undo2, Menu } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
 import { isAllInAllowed, nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
-import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../balances';
+import { computeBalances, formatAmountInput, parseAmount } from '../balances';
 import { computeStats } from '../stats';
 import { CARD_SKINS, useSettings } from '../settings';
 import { haptic } from '../haptics';
 import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
-import { betError, maximumBet } from '../tavolo/bet';
+import { betValue, isPlayable, isWholePot, maximumBet } from '../tavolo/bet';
+import { playFanfare } from '../tavolo/fanfare';
 import { Button } from './Button';
 import { revealCard, celebrateCard } from './PlayerStrip';
 import { PlayTable } from './PlayTable';
 import { HandControls, type BetMode } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
-import { ExitSummary } from './ExitSummary';
+import { ExitSummary, Standings } from './ExitSummary';
+import { GameMenu, MenuItem } from './GameMenu';
+import { VoidDialog } from './VoidDialog';
+import { DeckCount } from './DeckCount';
 import { SharePanelBoundary } from './SharePanelBoundary';
 import { WhoAmI } from './WhoAmI';
 // Only the dealer who opens the share panel downloads it
@@ -34,7 +38,7 @@ import { useSharing } from '../sync/useSharing';
 import { turnKey } from '../sync/proposal';
 import { holdsAmount, proposalFill, type Fill } from '../sync/proposalFill';
 import type { AcceptedBet } from '../sync/proposalDesk';
-import { viewersText } from '../sync/viewersText';
+import { giroText } from '../sync/giroText';
 import type { ViewBetChange } from '../sync/snapshot';
 import { loadHostedRoom, loadMe, saveMe } from '../sync/room';
 import { useChimeUnlock, useTurnChime } from '../sync/useTurnChime';
@@ -94,8 +98,6 @@ function useLiveState<T>(initial: T | (() => T)) {
   return [value, set, ref] as const;
 }
 
-const MENU_ITEMS = '[role^=menuitem]';
-
 export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) => {
   // The rules, the undo history and the autosave live in the per-game store
   const [store] = useState(() => createGameStore(initialGame));
@@ -118,7 +120,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showStandings, setShowStandings] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
+  const [voiding, setVoiding] = useState<string | null>(null); // the hand «Annulla» was asked about
   // The cards need the other people's phones: with some, the game starts from the consent to share
   const [showShare, setShowShare] = useState(
     () => !!initialGame.cards && loadHostedRoom() === null && !seatedPlayers(initialGame.state.players).every(p => p.bot || p.id === loadMe()),
@@ -139,13 +143,23 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [released, setReleased] = useState(0);
   const locked = lock > released;
 
+  const centsOf = (bet: string) => Math.round(betValue(bet) * 100);
+  const fanfare = () => { if (settings.sound) playFanfare(); };
+  // Every change made to the bet goes through here: the whole pot is greeted, however it was put together
+  const putBet = (bet: string) => {
+    const cents = centsOf(bet);
+    if (cents !== centsOf(betRef.current) && isWholePot(cents, store.getState().state.pot)) fanfare();
+    setBetAmount(bet);
+  };
   const writeProposed = (bet: AcceptedBet, at: number): Fill => {
-    setBetAmount(formatAmountInput(bet.amountCents / 100));
+    putBet(formatAmountInput(bet.amountCents / 100));
     setErrorMsg(null);
     return { turn: bet.turn, amountCents: bet.amountCents, at };
   };
   // The proposals are judged between renders, against the challenger last chosen
+  const most = maximumBet(gameState.ante, gameState.pot, isAllInAllowed(gameState));
   const sharing = useSharing(gameState, selectedChallengerId, {
+    betCents: !cards && isPlayable(betValue(betAmount), gameState.ante, gameState.pot, most) ? centsOf(betAmount) : null,
     betChange: proposed?.change ?? null,
     cards: cards ? { store, challengerId: challengerNow } : undefined,
     own: meId,
@@ -216,7 +230,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const handOpen = !!cards && isHandOpen(cards);
   // The turn that rings: with the app's cards one is up only once they are dealt, the dealer too
   const cardTurn = cards?.hand && me && whoDecides(cards.hand) === me.id ? `${cards.hand.id}:${cards.hand.phase === 'dealer'}` : null;
-  useChimeUnlock(settings.sound && meId !== null);
+  useChimeUnlock(settings.sound);
   useTurnChime(cards ? cardTurn : mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
 
   useEffect(() => {
@@ -229,8 +243,6 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const plateRef = useRef<CoinPlateHandle>(null);
   // The WebGPU table is on screen: only then is there a light to choose
   const [lit, setLit] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const seats = useRef(new Map<string, HTMLElement>()).current;
   const motionRef = useRef(settings.motion);
   motionRef.current = settings.motion;
@@ -252,23 +264,14 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => { unsubscribe(); director.dispose(); };
   }, [store, seats]);
 
-  const closeMenu = () => {
-    menuButton.current?.focus();
-    setShowMenu(false);
-  };
-
-  // The menu opens on its first item and closes on a tap outside it or on Escape, which gives the focus back to its button
-  useEffect(() => {
-    if (!showMenu) return;
-    menuRef.current?.querySelector<HTMLElement>(MENU_ITEMS)?.focus();
-    const onDown = (e: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeMenu(); };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
-  }, [showMenu]);
+  // With the app's cards the bet is made with the first move, on any phone: this one plays the fanfare for all
+  const fanfareRef = useRef(fanfare);
+  fanfareRef.current = fanfare;
+  useEffect(() => store.subscribe((now, before) => {
+    const hand = now.cards?.hand;
+    const was = before.cards?.hand;
+    if (hand?.betCents && was?.id === hand.id && was.betCents === null && isWholePot(hand.betCents, before.state.pot)) fanfareRef.current();
+  }), [store]);
 
   // Hide the message after a few seconds
   useEffect(() => {
@@ -277,20 +280,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     return () => clearTimeout(t);
   }, [toast]);
 
-  // The menu goes away with the item that was tapped: closing the panel gives the focus back to its button
+  // The menu closes with the item that was tapped, and gives the focus back to its button: so does what opens now
   const openFromMenu = (show: (open: boolean) => void) => {
-    closeMenu();
+    setShowMenu(false);
     show(true);
-  };
-
-  /** The arrows go round the items of the menu. */
-  const moveInMenu = (e: React.KeyboardEvent<HTMLElement>) => {
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>(MENU_ITEMS)];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at < 0 ? -1 : at - 1, Home: 0, End: -1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault(); // the page and the menu would scroll
-    items[(to + items.length) % items.length]?.focus();
   };
 
   const handleUndo = () => {
@@ -302,10 +295,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     setSelectedChallengerId(proposeChallenger(store.getState().state));
   };
 
-  // Validate bet amount
   const handleBetChange = (val: string) => {
-    setBetAmount(val);
-    setErrorMsg(betError(val, gameState.pot, maximumBet(gameState.ante, gameState.pot, isAllInAllowed(gameState))));
+    putBet(val);
+    setErrorMsg(null);
   };
 
   const chooseChallenger = (id: string) => {
@@ -364,109 +356,30 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const stats = useMemo(() => computeStats(gameState), [gameState]);
   const animated = settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
-  const barButton = 'rounded-xl min-w-[44px] min-h-[44px] px-1.5 inline-flex items-center justify-center gap-1 text-felt-text disabled:opacity-40';
+  const evening = { players: gameState.players, balances, pot: gameState.pot, stats };
+  const barButton = 'min-h-[44px] w-24 rounded-xl px-2.5 inline-flex items-center gap-1.5 text-body font-semibold text-white disabled:opacity-45 max-[359px]:w-auto max-[359px]:min-w-[44px]';
 
   return (
     <div data-light={lit ? settings.light : undefined} className="game-root font-sans text-felt-text min-h-[100dvh] flex flex-col px-4">
-      {/* The bar sits above the coins' canvas (z 5) and above the motion notice (z 10), so its menu is never covered */}
-      <div className="relative z-30 flex items-center justify-between text-body">
-        <button onClick={() => setShowExitConfirm(true)} aria-label="Esci dalla partita" className={barButton}>
-          <RotateCcw size={16} /> <span className="max-[359px]:hidden">Esci</span>
+      <div className="-mx-2.5 flex min-h-[48px] items-center justify-between">
+        <button type="button" onClick={() => setShowMenu(true)} aria-label="Menu" aria-haspopup="dialog" className={barButton}>
+          <Menu size={24} strokeWidth={1.8} />
         </button>
-        <span className="min-w-0 flex flex-col items-center leading-tight text-sm text-felt-text whitespace-nowrap text-center px-1">
-          Giro {gameState.gameRound}
-          <span className="text-xs max-[359px]:hidden">imposta {formatEuro(gameState.ante)}</span>
-        </span>
-        <div className="flex items-center">
-          <button
-            onClick={() => updateSettings({ sound: !settings.sound })}
-            aria-label={settings.sound ? 'Spegni il suono' : 'Accendi il suono'}
-            aria-pressed={settings.sound}
-            className={barButton}
-          >
-            {settings.sound ? <Volume2 size={22} /> : <VolumeX size={22} />}
-          </button>
-          <div className="relative" ref={menuRef}>
-            <button ref={menuButton} onClick={() => setShowMenu(m => !m)} aria-label="Menu" aria-haspopup="menu" aria-expanded={showMenu} className={barButton}>
-              <Menu size={22} />
-            </button>
-            {showMenu && (
-              <div role="menu" onKeyDown={moveInMenu} className="absolute right-0 top-full mt-1 w-56 max-h-[calc(100dvh-64px)] overflow-y-auto rounded-xl bg-felt-deep p-2 shadow-2xl ring-1 ring-white/10">
-                <button
-                  role="menuitem"
-                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
-                  onClick={() => openFromMenu(setShowHistory)}
-                >
-                  Storico
-                </button>
-                <button
-                  role="menuitem"
-                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
-                  onClick={() => openFromMenu(setShowWho)}
-                >
-                  {me ? <>Io sono <span className="text-gold-text">{me.name}</span></> : 'Io sono…'}
-                </button>
-                {sharing.available && (
-                  <button
-                    role="menuitem"
-                    className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10"
-                    onClick={() => openFromMenu(setShowShare)}
-                  >
-                    Condividi partita{sharing.status === 'live' && <span className="text-felt-faint"> · in diretta</span>}
-                    {!!sharing.viewers && <span className="block text-xs text-felt-faint">{viewersText(sharing.viewers)}</span>}
-                  </button>
-                )}
-                {cards && (
-                  <button
-                    role="menuitem"
-                    className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 truncate"
-                    onClick={() => openFromMenu(setShowDecks)}
-                  >
-                    Mazzo <span className="text-gold-text">{CARD_SKINS.find(s => s.id === settings.cardSkin)?.name}</span>
-                  </button>
-                )}
-                {/* The menu stays open, so the switch is seen to move */}
-                <button
-                  role="menuitemcheckbox"
-                  aria-checked={animated}
-                  className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
-                  onClick={() => updateSettings({ motion: animated ? 'none' : 'full' })}
-                >
-                  Animazioni
-                  <span className={`relative inline-block w-11 h-6 rounded-full transition-colors ${animated ? 'bg-gold' : 'bg-black/40'}`}>
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-porcelain transition-transform ${animated ? 'translate-x-5' : ''}`} />
-                  </span>
-                </button>
-                {lit && (
-                  <>
-                    <div className="px-3 pt-2 pb-1 text-xs text-felt-faint">Luce del tavolo</div>
-                    {([['alogena', 'Lampada alogena'], ['diffusa', 'Luce diffusa']] as const).map(([value, label]) => (
-                      <button
-                        key={value}
-                        role="menuitemradio"
-                        aria-checked={settings.light === value}
-                        className="w-full min-h-[44px] text-left px-3 rounded-lg hover:bg-white/10 flex justify-between items-center"
-                        onClick={() => { updateSettings({ light: value }); closeMenu(); }}
-                      >
-                        {label}
-                        {settings.light === value && <span className="text-gold-text">✓</span>}
-                      </button>
-                    ))}
-                  </>
-                )}
-                <div className="mt-1 border-t border-white/10 px-3 pt-2 pb-1 text-xs">
-                  <div className="text-felt-faint">Regole della partita</div>
-                  <p className="mt-1 text-felt-soft">Imposta {formatEuro(gameState.ante)}</p>
-                  <p className="text-felt-soft">Chiamare «banco» al primo giro: {gameState.rules.allowAllInFirstGiro ? 'permesso' : 'vietato'}</p>
-                  <p className="text-felt-soft">Giri per mazziere: {gameState.rules.giriPerDealer === null ? 'senza limite' : gameState.rules.giriPerDealer}</p>
-                </div>
-              </div>
-            )}
-          </div>
-          <button onClick={handleUndo} disabled={history.length === 0 || handOpen} className={barButton} title="Annulla l'ultima mossa" aria-label="Annulla l'ultima mossa">
-            <Undo2 size={16} /> <span className="max-[359px]:hidden">Annulla</span>
-          </button>
+        <div className="min-w-0 text-center leading-tight whitespace-nowrap" data-cards-move={animated || undefined}>
+          <p className="text-lead font-bold text-white">{giroText(gameState.gameRound, gameState.rules.giriPerDealer)}</p>
+          {cards && <p className="text-note text-felt-soft"><DeckCount left={cards.deck.length}>{cards.deck.length === 1 ? '1 carta' : `${cards.deck.length} carte`} nel mazzo</DeckCount></p>}
         </div>
+        {/* While a hand is open no money has moved: what can be taken back is the hand itself */}
+        <button
+          type="button"
+          onClick={handOpen ? () => setVoiding(cards.hand!.id) : handleUndo}
+          disabled={!handOpen && history.length === 0}
+          className={`${barButton} justify-end`}
+          title={handOpen ? 'Annulla questa mano' : "Annulla l'ultima mossa"}
+          aria-label={handOpen ? 'Annulla questa mano' : "Annulla l'ultima mossa"}
+        >
+          <Undo2 size={20} strokeWidth={1.8} /> <span className="max-[359px]:hidden">Annulla</span>
+        </button>
       </div>
 
       {showMotionNotice && (
@@ -493,6 +406,8 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             dealerId={gameState.currentDealerId}
             challengerId={selectedChallengerId}
             meId={meId}
+            asYou={alone}
+            alone={alone}
             balances={balances}
             played={gameState.playersPlayedThisRound}
             picking={gameState.roundActive}
@@ -525,10 +440,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
                 message={toast}
                 skin={settings.cardSkin}
                 sound={settings.sound}
-                moves={settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion)}
+                moves={animated}
                 onShare={() => setShowShare(true)}
                 onPlay={alone ? playHere : sharing.play}
-                onVoid={voidHand}
                 onSkip={id => { store.getState().skipPlayer(id); }}
                 onCollect={startRound}
                 onCloseBank={closeBank}
@@ -540,12 +454,12 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           <HandControls
             game={gameState}
             challengerId={selectedChallengerId}
+            meId={me?.id ?? null}
             bet={betAmount}
             error={errorMsg}
             message={toast}
             proposal={proposed && proposed.bet}
             mode={proposed?.mode}
-            mine={mine}
             onEdit={editBet}
             onEditDone={finishEdit}
             onEditCancel={cancelEdit}
@@ -563,6 +477,34 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         )}
       </div>
 
+      {showMenu && (
+        <GameMenu
+          sound={settings.sound}
+          onSound={() => updateSettings({ sound: !settings.sound })}
+          animated={animated}
+          onAnimated={() => updateSettings({ motion: animated ? 'none' : 'full' })}
+          light={lit ? settings.light : null}
+          onLight={light => updateSettings({ light })}
+          ante={gameState.ante}
+          rules={gameState.rules}
+          onEnd={() => openFromMenu(setShowExitConfirm)}
+          onClose={() => setShowMenu(false)}
+        >
+          <MenuItem onClick={() => openFromMenu(setShowStandings)}>Classifica</MenuItem>
+          <MenuItem onClick={() => openFromMenu(setShowHistory)}>Storico delle mani</MenuItem>
+          {sharing.available && (
+            <MenuItem now={sharing.viewers ? `${sharing.viewers} ${sharing.viewers === 1 ? 'telefono' : 'telefoni'}` : sharing.status === 'live' ? 'in diretta' : undefined} onClick={() => openFromMenu(setShowShare)}>
+              Condividi partita
+            </MenuItem>
+          )}
+          <MenuItem now={me?.name ?? 'nessuno'} onClick={() => openFromMenu(setShowWho)}>Io sono…</MenuItem>
+          {cards && <MenuItem now={CARD_SKINS.find(s => s.id === settings.cardSkin)?.name} onClick={() => openFromMenu(setShowDecks)}>Mazzo</MenuItem>}
+        </GameMenu>
+      )}
+      {voiding !== null && handOpen && voiding === cards.hand!.id && (
+        <VoidDialog onCancel={() => setVoiding(null)} onConfirm={() => { setVoiding(null); voidHand(); }} />
+      )}
+      {showStandings && <Standings {...evening} onClose={() => setShowStandings(false)} />}
       {showSeats && (
         <SeatChanges
           players={gameState.players}
@@ -608,10 +550,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {showExitConfirm && (
         <ExitSummary
-          players={gameState.players}
-          balances={balances}
-          pot={gameState.pot}
-          stats={stats}
+          {...evening}
           onCancel={() => setShowExitConfirm(false)}
           onExit={onExit}
         />

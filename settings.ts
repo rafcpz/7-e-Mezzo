@@ -26,7 +26,7 @@ export interface LastGame {
   rules: GameRules;
   deck: DeckChoice;
   alone?: true;        // «Gioco da solo»: the app's cards with one person
-  table?: SavedSeat[]; // who sat at the last game with others
+  table?: SavedSeat[]; // who sat at the last game with others, and who of them played on this phone
   solo?: SavedSeat[];  // and at the last one alone
 }
 
@@ -52,7 +52,7 @@ const defaultStorage = (): Storage | undefined => {
 
 const parseSeats = (v: unknown): SavedSeat[] | undefined =>
   Array.isArray(v) && v.every(s => typeof s === 'object' && s !== null && typeof s.name === 'string')
-    ? v.map(({ name, bot }) => (bot === true ? { name, bot } : { name }))
+    ? v.map(({ name, bot, me }) => ({ name, ...(bot === true ? { bot } : {}), ...(me === true ? { me } : {}) }))
     : undefined;
 
 const parseLastGame = (v: unknown): Settings['lastGame'] => {

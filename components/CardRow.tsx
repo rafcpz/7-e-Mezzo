@@ -9,7 +9,7 @@ interface Props {
   cards: (Card | null)[]; // null = covered
   handId: string | null;
   skin: CardSkin;
-  width: number; // of a card, when there is room
+  width: string; // of a card, when there is room (CSS)
   gap: number; // between two cards when there is room; negative = they always overlap
   /** Takes the place of the first card: the central phone's own, seen only while it is pressed. */
   cover?: React.ReactNode;
@@ -49,7 +49,7 @@ export const CardRow: React.FC<Props> = ({ cards, handId, skin, width, gap, cove
 
 const Line: React.FC<Props & { gone?: boolean }> = ({ cards, handId, skin, width, gap, cover, gone }) => {
   const others = Math.max(1, cards.length - 1);
-  const w = `min(${width}px, 100cqw / ${1 + SHOWN * (cards.length - 1)})`;
+  const w = `min(${width}, 100cqw / ${1 + SHOWN * (cards.length - 1)})`;
   return (
     <div
       aria-hidden={gone}

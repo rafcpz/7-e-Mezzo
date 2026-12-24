@@ -17,9 +17,5 @@ export function points(cards: readonly Card[]): number {
   return cards.includes(MATTA) ? withMatta(others) : others;
 }
 
-/** «mezzo», «7», «6 e mezzo». */
-export function pointsText(half: number): string {
-  if (half === 1) return 'mezzo';
-  const whole = Math.floor(half / 2);
-  return half % 2 === 0 ? `${whole}` : `${whole} e mezzo`;
-}
+/** In figures, as the cards write it: «7», «6½», «½». */
+export const pointsFigure = (half: number): string => `${half === 1 ? '' : Math.floor(half / 2)}${half % 2 ? '½' : ''}`;
