@@ -99,8 +99,7 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
             ))}
           </div>
           <p role="status" className="mt-2 text-body leading-snug text-felt-soft">
-            {!rules.recoverGiri ? 'Chi viene sbancato ha finito il suo turno.'
-              : `Chi viene sbancato riprende il banco più avanti, finché non ${giri === 1 ? "l'ha fatto" : 'li ha fatti'}.`}
+            {rules.recoverGiri ? 'Chi viene sbancato riprende il banco se gli mancano dei giri.' : 'Chi viene sbancato ha finito il suo turno.'}
           </p>
         </div>
       )}
