@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { CardsBoundary } from './CardsBoundary';
 import { SharePanelBoundary } from './SharePanelBoundary';
+import { PrivacyLink } from './PrivacyLink';
 import { PlayerStrip, balanceTone } from './PlayerStrip';
 import { ProposalPanel } from './ProposalPanel';
 import { formatBalance, formatEuro } from '../balances';
@@ -102,6 +103,10 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
             );
           })}
         </ul>
+        <p className="mt-5 text-sm">
+          Il tuo telefono si collega a Google Firebase: nomi, saldi e puntate della partita passano da lì, e li vede chi ha il link.
+        </p>
+        <PrivacyLink className="-ml-3" />
       </main>
     );
   }
@@ -225,6 +230,7 @@ const Table: React.FC<{
           ))}
         </ul>
       </section>
+      <p className="text-center"><PrivacyLink /></p>
     </>
   );
 

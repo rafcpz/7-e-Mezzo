@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { HostStatus } from '../sync/hostSync';
 import { watchUrl } from '../sync/room';
 import { viewersText } from '../sync/viewersText';
+import { PrivacyLink } from './PrivacyLink';
 import { QrCode } from './QrCode';
 
 interface Props {
@@ -70,7 +71,8 @@ export const SharePanel: React.FC<Props> = ({ roomId, status, viewers, cards = f
               <p className="text-sm text-felt-soft">
                 I nomi e i saldi di questa partita verranno inviati a Google Firebase finché condividi. Chiunque abbia il link può vederli. Si cancellano con «Smetti di condividere» o «Esci»; se chiudi l'app senza farlo, restano online finché non vengono cancellati. {cards ? 'Anche le carte passano da Google Firebase.' : 'Chi ha il link può anche proporre puntate: le confermi sempre tu.'}
               </p>
-              <div className="mt-4 flex gap-3 justify-end">
+              <PrivacyLink className="-ml-3 mt-1" />
+              <div className="mt-3 flex gap-3 justify-end">
                 <button onClick={onClose} className={`${btn} text-felt-soft ring-1 ring-white/20`}>Annulla</button>
                 <button onClick={onStart} className={`${btn} bg-gold text-ink`}>Condividi</button>
               </div>

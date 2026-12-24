@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { GameSetup } from './components/GameSetup';
 import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
+import { PrivacyLink } from './components/PrivacyLink';
+import { isPrivacyHash } from './legal';
 import { GameRules, GameView, SavedGame } from './types';
 import { createGameState, type Seat } from './gameState';
 import { loadSettings, saveSettings, type DeckChoice } from './settings';
@@ -19,6 +21,7 @@ const closeHostedRoom = () => {
 
 // The watch page never touches the game store, the sounds or the plate: its own chunk
 const WatchView = lazy(() => import('./components/WatchView'));
+const PrivacyPage = lazy(() => import('./components/PrivacyPage'));
 
 function App() {
   const [hash, setHash] = useState(() => location.hash);
@@ -35,9 +38,9 @@ function App() {
   useEffect(() => {
     const onHashChange = () => {
       setHash(location.hash);
-      // The watch page takes the game screen down. Coming back, that screen must not restart from
+      // The watch page and the privacy page take the game screen down. Coming back, that screen must not restart from
       // the `game` it was first given (its store would save it over the real one): offer the save.
-      if (parseWatchHash(location.hash).kind !== 'none') {
+      if (parseWatchHash(location.hash).kind !== 'none' || isPrivacyHash(location.hash)) {
         setGame(null);
         setCurrentView(GameView.SETUP);
         setSaved(loadGame());
@@ -80,6 +83,14 @@ function App() {
     setCurrentView(GameView.SETUP);
   };
 
+  if (isPrivacyHash(hash)) {
+    return (
+      <Suspense fallback={<p role="status" className="p-6 text-center font-sans text-felt-text">Carico la pagina…</p>}>
+        <PrivacyPage />
+      </Suspense>
+    );
+  }
+
   // Watching a shared game: no saved game, no "Riprendi"
   const route = parseWatchHash(hash);
   if (route.kind !== 'none') {
@@ -101,6 +112,7 @@ function App() {
       ) : (
         <GameSetup onStartGame={handleStartGame} />
       )}
+      {!(currentView === GameView.PLAY && game) && <p className="pb-4 text-center"><PrivacyLink /></p>}
     </div>
   );
 }
