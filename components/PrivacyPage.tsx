@@ -59,14 +59,15 @@ export const PrivacyPage: React.FC = () => (
       </Section>
 
       <Section title="Chi risponde dei dati">
-        {OWNER ? (
+        <p>Il titolare del trattamento è {OWNER.name}.</p>
+        {OWNER.email ? (
           <p>
-            Il titolare del trattamento è {OWNER.name}. Per qualsiasi richiesta scrivi a{' '}
+            Per qualsiasi richiesta scrivi a{' '}
             <a href={`mailto:${OWNER.email}`} className="text-white underline">{OWNER.email}</a>.
           </p>
         ) : (
           <p role="alert" className="font-semibold text-gold">
-            Da completare prima di pubblicare: nome e indirizzo email del titolare.
+            Da completare prima di pubblicare: indirizzo email del titolare.
           </p>
         )}
       </Section>
