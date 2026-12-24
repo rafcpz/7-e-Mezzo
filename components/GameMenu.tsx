@@ -2,6 +2,7 @@
 import React from 'react';
 import { ChevronRight } from 'lucide-react';
 import type { GameRules } from '../types';
+import { endText } from '../stats';
 import { formatEuro } from '../balances';
 import type { TableLight } from '../settings';
 import { Button } from './Button';
@@ -74,6 +75,7 @@ export const GameMenu: React.FC<Props> = ({ sound, onSound, animated, onAnimated
           <h4 className="font-bold text-white">Regole della partita</h4>
           <p>Imposta {formatEuro(ante)} · {giri === null ? 'giri senza limite' : `${giri} ${giri === 1 ? 'giro' : 'giri'} per mazziere`}</p>
           <p>{rules.allowAllInFirstGiro ? 'Al primo giro si può chiamare «banco»' : 'Al primo giro non si chiama «banco»'}</p>
+          <p>{endText(rules)}</p>
         </div>
         <Button variant="end" className="w-full" onClick={onEnd}>Chiudi la serata</Button>
       </div>

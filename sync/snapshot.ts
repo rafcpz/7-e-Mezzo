@@ -3,6 +3,7 @@ import { computeBalances, shownAmount } from '../balances';
 import { isAllInAllowed } from '../gameState';
 import { isCents, minimumBet } from '../tavolo/bet';
 import { parseTable, type TableView } from './tableView';
+import { buildViewStats, parseViewStats, type ViewStats } from './viewStats';
 
 // What a viewer sees of a game. Built by a pure function from the game state;
 // nothing here feeds back into the rules, and nothing internal (undo history,
@@ -57,6 +58,8 @@ export interface ViewSnapshot {
   recent: ViewLog[]; // newest first
   betCents?: number; // with a real deck: what the challenger is betting, once it is a bet that can be played
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
+  stats?: ViewStats; // the numbers of the evening so far
+  ended?: true; // everybody has had their giri at the bank, and nobody has gone on yet
   table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
 
@@ -100,6 +103,7 @@ export function buildSnapshot(
     }),
     ...(betCents && state.roundActive && challengerId !== '' && !table ? { betCents } : {}),
     ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
+    ...buildViewStats(state),
     ...(table ? { table } : {}),
   };
 }
@@ -174,6 +178,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
     const recent = parseAll(raw.recent, parseLog);
     if (players === null || recent === null) return INVALID;
     const betChange = parseBetChange(raw.betChange);
+    const stats = parseViewStats(raw.stats);
     return {
       ok: true,
       snapshot: {
@@ -181,6 +186,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
         dealerId, challengerId, allInAllowed, minBet, players, recent,
         ...(isCents(raw.betCents) ? { betCents: raw.betCents } : {}), // an extra too
         ...(betChange ? { betChange } : {}),
+        ...(stats ? { stats, ...(raw.ended === true ? { ended: true as const } : {}) } : {}),
         ...(table ? { table } : {}),
       },
     };

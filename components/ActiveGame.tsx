@@ -5,7 +5,8 @@ import { GameState, SavedGame } from '../types';
 import { isAllInAllowed, nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { computeBalances, formatAmountInput, parseAmount } from '../balances';
-import { computeStats } from '../stats';
+import { computeStats, matchEnd } from '../stats';
+import { useEnding } from './useEnding';
 import { CARD_SKINS, useSettings } from '../settings';
 import { haptic } from '../haptics';
 import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
@@ -32,7 +33,8 @@ const CardTable = lazy(() => import('./CardTable'));
 const DeckPicker = lazy(() => import('./DeckPicker'));
 import { CardsBoundary } from './CardsBoundary';
 import { isHandOpen } from '../carte/hand';
-import { cardChallengerId, whoDecides, type PickedSeat } from '../carte/turn';
+import { points } from '../carte/score';
+import { cardChallengerId, dealTurn, whoDecides, type PickedSeat } from '../carte/turn';
 import type { MoveKind } from '../sync/cardMove';
 import { useSharing } from '../sync/useSharing';
 import { turnKey } from '../sync/proposal';
@@ -230,8 +232,23 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const handOpen = !!cards && isHandOpen(cards);
   // The turn that rings: with the app's cards one is up only once they are dealt, the dealer too
   const cardTurn = cards?.hand && me && whoDecides(cards.hand) === me.id ? `${cards.hand.id}:${cards.hand.phase === 'dealer'}` : null;
+  const shown = cards?.hand;
+  const myDeal = alone || !cards ? null : dealTurn(
+    { roundActive: gameState.roundActive, dealerId: gameState.currentDealerId, giro: gameState.gameRound, anyPlayed: gameState.playersPlayedThisRound.length > 0 },
+    shown ? { id: shown.id, phase: shown.phase, dealerId: shown.dealerId, challengerPoints: points(shown.challenger) } : null,
+    me?.id ?? null,
+  );
+  const stats = useMemo(() => computeStats(gameState), [gameState]);
+  const end = useMemo(() => matchEnd(gameState, stats), [gameState, stats]);
+  // With a real deck the bank itself rings, when it passes
+  const myBank = !!me && !gameState.roundActive && gameState.logs.length > 0 && gameState.currentDealerId === me.id && end === null;
   useChimeUnlock(settings.sound);
-  useTurnChime(cards ? cardTurn : mine ? turnKey(gameState, selectedChallengerId) : null, settings.sound);
+  useTurnChime(cards ? cardTurn ?? myDeal : mine ? turnKey(gameState, selectedChallengerId) : myBank ? 'bank' : null, settings.sound);
+
+  // «Partita finita», once: over the last hand after a while, or in the place of the antes of who is quicker
+  const endDue = useEnding(end);
+  const [endAsked, setEndAsked] = useState<string | null>(null);
+  const [endTold, setEndTold] = useState<string | null>(null);
 
   useEffect(() => {
     if (!lock) return;
@@ -324,6 +341,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
 
   const startRound = () => {
+    if (end !== null && endTold !== end) {
+      setEndAsked(end);
+      return;
+    }
     setSelectedChallengerId(store.getState().collectAntes());
   };
 
@@ -353,10 +374,10 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     () => computeBalances(gameState.players.map(p => p.id), gameState.logs),
     [gameState.players, gameState.logs],
   );
-  const stats = useMemo(() => computeStats(gameState), [gameState]);
   const animated = settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
-  const evening = { players: gameState.players, balances, pot: gameState.pot, stats };
+  const evening = { players: gameState.players, balances, pot: gameState.pot, stats, rules: gameState.rules };
+  const panelOpen = showMenu || showStandings || showSeats || showShare || showWho || showDecks || showHistory || showExitConfirm;
   const barButton = 'min-h-[44px] w-24 rounded-xl px-2.5 inline-flex items-center gap-1.5 text-body font-semibold text-white disabled:opacity-45 max-[359px]:w-auto max-[359px]:min-w-[44px]';
 
   return (
@@ -548,6 +569,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
         </SharePanelBoundary>
       )}
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
+      {end !== null && endTold !== end && (endDue || endAsked === end) && !panelOpen && (
+        <ExitSummary {...evening} over onCancel={() => setEndTold(end)} onExit={onExit} />
+      )}
       {showExitConfirm && (
         <ExitSummary
           {...evening}

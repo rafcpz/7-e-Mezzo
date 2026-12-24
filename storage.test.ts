@@ -100,7 +100,7 @@ describe('storage', () => {
     });
 
     it('rejects invalid rules', () => {
-      for (const rules of [{ allowAllInFirstGiro: 'x', giriPerDealer: null }, { allowAllInFirstGiro: true, giriPerDealer: 0 }, { allowAllInFirstGiro: true, giriPerDealer: 1.5 }]) {
+      for (const rules of [{ allowAllInFirstGiro: 'x', giriPerDealer: null }, { allowAllInFirstGiro: true, giriPerDealer: 0 }, { allowAllInFirstGiro: true, giriPerDealer: 1.5 }, { allowAllInFirstGiro: true, giriPerDealer: 3, recoverGiri: 'si' }]) {
         const s = fake();
         s.setItem(STORAGE_KEY, JSON.stringify({ ...game, state: { ...game.state, rules } }));
         expect(loadGame(s)).toBeNull();

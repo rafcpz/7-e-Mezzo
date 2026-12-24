@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createGameState, DEFAULT_RULES } from '../gameState';
 import type { GameState } from '../types';
 import { act, deal, newCards, voidHand } from './hand';
-import { cardChallengerId, whoDecides } from './turn';
+import { cardChallengerId, dealTurn, whoDecides } from './turn';
 import { listOf, outcomeText, spokenPoints, stakeText, to, waitingFor } from './words';
 
 const game = (extra: Partial<GameState> = {}): GameState => {
@@ -66,4 +66,26 @@ it('stakeText: the bet, once there is one', () => {
   expect(stakeText({ challengerId: 'p2', betCents: null }, 1, nameOf, 'p2')).toBe('');
   expect(stakeText({ challengerId: 'p2', betCents: 20 }, 1, nameOf, 'p2')).toBe('Hai puntato 0,20 €');
   expect(stakeText({ challengerId: 'p2', betCents: 100 }, 1, nameOf, null)).toBe('Anna ha puntato 1,00 €: tutto il banco');
+});
+
+describe('dealTurn', () => {
+  const bank = { roundActive: true, dealerId: 'p1', giro: 1, anyPlayed: false };
+  const done = { id: 'h', phase: 'done', dealerId: 'p1', challengerPoints: 16 };
+
+  it('rings for the first hand of a bank, also with the last one of the old bank on show', () => {
+    expect(dealTurn(bank, null, 'p1')).toBe('deal:first');
+    expect(dealTurn(bank, { ...done, dealerId: 'p4', challengerPoints: 10 }, 'p1')).toBe('deal:first');
+    expect(dealTurn(bank, null, 'p2')).toBeNull();
+    expect(dealTurn(bank, null, null)).toBeNull();
+    expect(dealTurn({ ...bank, roundActive: false }, null, 'p1')).toBeNull();
+    expect(dealTurn(bank, { ...done, phase: 'bet' }, 'p1')).toBeNull();
+  });
+
+  it('then only after a challenger gone over', () => {
+    const later = { ...bank, anyPlayed: true };
+    expect(dealTurn(later, done, 'p1')).toBe('deal:h');
+    expect(dealTurn({ ...bank, giro: 2 }, done, 'p1')).toBe('deal:h');
+    expect(dealTurn(later, { ...done, challengerPoints: 15 }, 'p1')).toBeNull();
+    expect(dealTurn(later, null, 'p1')).toBeNull(); // called off, or taken back
+  });
 });

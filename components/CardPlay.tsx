@@ -6,7 +6,7 @@ import { PlayingCard } from '../carte/PlayingCard';
 import type { Card } from '../carte/deck';
 import { points } from '../carte/score';
 import { skinOf } from '../carte/skin';
-import { whoDecides } from '../carte/turn';
+import { dealTurn, whoDecides } from '../carte/turn';
 import { outcomeText, stakeText, to, waitingFor } from '../carte/words';
 import { haptic } from '../haptics';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
@@ -43,7 +43,12 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   const myTurn = decider === me.id;
   const over = phase === 'ended' || phase === 'newer';
   // The dealer's phase rings too: their phone may have been lying on the table all along
-  useTurnChime(myTurn && !over ? `${table.handId}:${table.phase === 'dealer'}` : null, chime);
+  const myDeal = dealTurn(
+    { roundActive: snapshot.roundActive, dealerId: snapshot.dealerId, giro: snapshot.giro, anyPlayed: snapshot.players.some(p => p.played) },
+    { id: table.handId, phase: table.phase, dealerId: table.dealerId, challengerPoints: table.challengerPoints },
+    me.id,
+  );
+  useTurnChime(over ? null : myTurn ? `${table.handId}:${table.phase === 'dealer'}` : myDeal, chime);
 
   const myCard = link.card && link.card.playerId === me.id && link.card.handId === table.handId ? link.card.card : null;
 
@@ -170,7 +175,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
             )}
           </div>
         )}
-        {!over && passed && (
+        {!over && passed && !snapshot.ended && (
           <p className="text-center text-body text-felt-text">
             {table.phase === 'done' && snapshot.dealerId !== table.dealerId
               ? `Il banco passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le imposte dal telefono al centro.`
