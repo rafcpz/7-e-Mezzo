@@ -30,7 +30,7 @@ export const Sheet: React.FC<Props> = ({ title, onClose, closeLabel = 'Chiudi', 
       onCancel={e => { e.preventDefault(); onClose(); }}
       // Only the dimmed page around it has the dialog itself as target: its children cover the rest
       onClick={e => { if (!centered && e.target === e.currentTarget) onClose(); }}
-      className={`flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden bg-felt-deep font-sans text-felt-text shadow-2xl backdrop:bg-black/60 animate-[fade-in_0.2s_ease-out] sm:max-h-[90vh] ${
+      className={`flex max-h-[calc(100dvh-24px)] flex-col overflow-hidden bg-felt-deep text-left font-sans text-felt-text shadow-2xl backdrop:bg-black/60 animate-[fade-in_0.2s_ease-out] sm:max-h-[90vh] ${
         centered ? 'm-auto w-[calc(100%-24px)] max-w-sm rounded-3xl' : 'mx-auto mt-auto w-full max-w-[440px] rounded-t-3xl sm:mb-auto sm:rounded-3xl'
       }`}
     >

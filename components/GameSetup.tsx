@@ -8,6 +8,7 @@ import { freeBotName } from '../carte/bots';
 import { cryptoInt } from '../carte/deck';
 import { BotMark } from './BotMark';
 import { Button } from './Button';
+import { InstallApp } from './InstallApp';
 import { isNameTaken } from '../names';
 import { Bot, Users, Plus, Trash2, PlayCircle, Coins, GripVertical, Edit2, Check, X, ArrowUp, ArrowDown } from 'lucide-react';
 
@@ -455,6 +456,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           </Button>
         </div>
       </div>
+      <InstallApp />
     </div>
   );
 };
