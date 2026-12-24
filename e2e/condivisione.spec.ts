@@ -85,7 +85,7 @@ test('leaving the table closes the room', async ({ browser }) => {
   await expect(balance(viewer)).toBeVisible();
 
   await fromMenu(host, 'Chiudi la serata');
-  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
+  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Chiudi la serata' }).click();
   await expect(viewer.getByText('La partita non esiste o è finita.')).toBeVisible();
   await context.close();
 });
@@ -169,7 +169,7 @@ test('a new game is not shared without asking again', async ({ browser }) => {
   await startShared(host);
 
   await fromMenu(host, 'Chiudi la serata');
-  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
+  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Chiudi la serata' }).click();
   await startGame(host); // the same names, proposed again
 
   await host.getByRole('button', { name: 'Menu' }).click();

@@ -142,7 +142,7 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   expect(copied).toContain('Chi ha sbancato: nessuno');
   expect(copied).toContain('Giri da mazziere: Giocatore 1 1, Giocatore 2 0');
 
-  await summary.getByRole('button', { name: 'Annulla' }).click();
+  await summary.getByRole('button', { name: 'Continua a giocare' }).click();
   await expect(summary).toBeHidden();
 });
 

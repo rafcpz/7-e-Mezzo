@@ -68,7 +68,7 @@ export const ResumeGame: React.FC<ResumeGameProps> = ({ game, onResume, onNewGam
               <p className="text-felt-muted text-sm">Il piatto, i saldi e lo storico della partita in corso verranno persi.</p>
             </div>
             <div className="flex bg-black/20 p-2 gap-2">
-              <Button size="sm" className="flex-1" onClick={() => setConfirming(false)}>Annulla</Button>
+              <Button size="sm" className="flex-1" onClick={() => setConfirming(false)}>No, tienila</Button>
               <Button variant="danger" size="sm" className="flex-1" onClick={onNewGame}>Sì, nuova partita</Button>
             </div>
           </>
