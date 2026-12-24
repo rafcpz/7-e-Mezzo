@@ -13,6 +13,7 @@ test('from the setup it opens beside the names being typed', async ({ page, cont
   await expect(privacy.getByRole('heading', { name: 'Privacy e licenze' })).toBeVisible();
   await expect(privacy.getByText('chiudi questa scheda')).toBeVisible();
   await expect(privacy.getByRole('heading', { name: 'Solo un gioco' })).toBeVisible();
+  await expect(privacy.getByText('Il titolare del trattamento è Raffaele Capozzi.')).toBeVisible();
   await expect(privacy.getByRole('heading', { name: 'I tuoi diritti' })).toBeVisible();
   await expect(page.getByPlaceholder('Nome nuovo giocatore...')).toHaveValue('Ann');
 });
