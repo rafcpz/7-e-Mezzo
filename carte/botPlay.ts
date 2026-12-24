@@ -61,7 +61,7 @@ const BEST = 14;
 function betCents({ card, potCents, minCents, allInAllowed }: BotView, style: BotStyle, random: RandomInt): number {
   const chance = (percent: number) => random(100) < percent;
   const value = points([card]);
-  // A part of the pot, in coins of 5 cents; the whole of it only through «Tutto»
+  // A part of the pot, in coins of 5 cents; the whole of it only through «Banco!»
   const part = (from: number, to: number) => {
     const wanted = Math.round((potCents * (from + random(to - from + 1))) / 500) * 5;
     return Math.max(minCents, wanted < potCents ? wanted : minCents);

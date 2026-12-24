@@ -59,7 +59,7 @@ test('in the installed app: no button, and a way out of a dead link', async ({ b
   const page = await context.newPage();
   await page.goto(`${APP}#/partecipa/sbagliato`);
   await page.getByRole('link', { name: 'Vai alla schermata iniziale' }).click();
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
   await expect(install(page)).toHaveCount(0);
   await context.close();
 });

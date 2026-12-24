@@ -98,7 +98,12 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 /* The table takes the height the controls leave; under 220px the seats would pile up, so the page scrolls */
 .play-area { flex: 1 1 0%; }
 .play-table { position: relative; flex: 1 1 0%; min-height: 220px; margin-inline: -8px; }
-.setup-card { display: flex; flex-direction: column; }
+/* Setup: the page scrolls, never the list, and the button to start stays at the bottom of the screen.
+   What gets the focus stops above it */
+.setup-wrap { max-width: 440px; }
+.setup-columns { display: grid; gap: 1rem; }
+.setup-footer { position: sticky; bottom: 0; margin-top: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--color-felt-dark); box-shadow: 0 -8px 20px rgba(0,0,0,.25); }
+.setup-wrap :is(button, input) { scroll-margin-block: 1rem 10rem; }
 /* The controls keep the room of the betting keys in every phase, or the table would change shape under
    the coins each time they come and go */
 .hand-controls { padding-top: .75rem; gap: .625rem; --keys: 324px; min-height: calc(var(--keys) + var(--typed, 0px)); }
@@ -142,10 +147,8 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
   .game-layout > .hand-controls { min-height: 0; margin-top: 0; padding-top: 0; align-self: center; }
 
   .setup-wrap { max-width: 56rem; }
-  .setup-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .setup-players { border-right: 1px solid rgba(255,255,255,.1); }
-  .setup-ante { border-top: 0; }
-  .setup-footer, .setup-deck { grid-column: 1 / -1; }
+  .setup-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .setup-footer { padding-top: 8px; }
 }
 @media (min-width: 768px) and (min-height: 561px) {
   .hand-controls { padding-top: 0; }

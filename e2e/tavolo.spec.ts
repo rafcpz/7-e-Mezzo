@@ -1,6 +1,7 @@
 // The table: its shape through the phases of the game, and the WebGPU drawing. WebGPU runs here on a
 // software GPU, small and quick ('prova'); how it looks and how fast it is are checked on real phones.
 import { test, expect, type Page } from '@playwright/test';
+import { setAnte } from './helpers';
 
 const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 test.use({
@@ -27,7 +28,7 @@ async function start(page: Page, graphics: '2d' | 'prova', ante = '3,50') {
   // Kept across reloads: only the first load writes the settings
   await page.addInitScript(g => { localStorage.setItem('7-e-mezzo:grafica', g); }, graphics);
   await page.goto('/7-e-Mezzo/');
-  await page.getByLabel('Imposta in euro').fill(ante);
+  await setAnte(page, ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
 }
 async function still(page: Page) {

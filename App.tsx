@@ -4,7 +4,7 @@ import { ActiveGame } from './components/ActiveGame';
 import { ResumeGame } from './components/ResumeGame';
 import { GameRules, GameView, SavedGame } from './types';
 import { createGameState, type Seat } from './gameState';
-import { loadSettings, saveSettings, type DeckChoice } from './settings';
+import type { DeckChoice } from './settings';
 import { newGameCards } from './carte/newGame';
 import { clearGame, loadGame } from './storage';
 import { endHosting, loadHostedRoom, parseWatchHash, saveMe } from './sync/room';
@@ -60,8 +60,6 @@ function App() {
   };
 
   const handleStartGame = (seats: Seat[], anteAmount: number, rules: GameRules, deck: DeckChoice) => {
-    // Remember the choices for the next game; before ActiveGame mounts, so its settings load sees them
-    saveSettings({ ...loadSettings(), lastGame: { ante: anteAmount, rules, deck } });
     const state = createGameState(seats, anteAmount, rules);
     // One person against the app's players: this phone is theirs
     const people = state.players.filter(p => !p.bot);

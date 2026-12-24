@@ -19,6 +19,17 @@ describe('settings', () => {
     expect(loadSettings(storage).lastGame).toEqual(lastGame);
   });
 
+  it('remembers who played, and forgets only the names when they are damaged', () => {
+    const storage = fakeStorage();
+    const played = { ...lastGame, deck: 'app' as const, alone: true as const, table: [{ name: 'Anna' }, { name: '' }], solo: [{ name: 'Anna' }, { name: 'Gino', bot: true as const }] };
+    saveSettings({ ...DEFAULT_SETTINGS, lastGame: played }, storage);
+    expect(loadSettings(storage).lastGame).toEqual(played);
+    for (const table of ['x', [null], [{ name: 3 }], {}]) {
+      const damaged = fakeStorage(JSON.stringify({ ...DEFAULT_SETTINGS, lastGame: { ...lastGame, table, alone: 'si' } }));
+      expect(loadSettings(damaged).lastGame).toEqual(lastGame);
+    }
+  });
+
   it('a stored object without lastGame loads it as null', () => {
     const storage = fakeStorage(JSON.stringify({ sound: false, motion: 'full', motionNoticeDismissed: true }));
     expect(loadSettings(storage)).toEqual({ sound: false, motion: 'full', motionNoticeDismissed: true, light: 'alogena', cardSkin: 'gioco', lastGame: null });

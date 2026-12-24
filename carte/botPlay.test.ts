@@ -62,7 +62,7 @@ describe('the bet', () => {
             expect(cents).toBeGreaterThanOrEqual(min);
             expect(cents).toBeLessThanOrEqual(max);
             if (cents !== min && cents !== max) expect(cents % 5).toBe(0);
-            if (gameRound === 1 && min < max) expect(cents).toBeLessThan(max); // «Tutto» is forbidden
+            if (gameRound === 1 && min < max) expect(cents).toBeLessThan(max); // «Banco!» is forbidden
           }
         }
       }
