@@ -15,6 +15,16 @@ export async function openSetup(page: Page) {
   await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
 }
 
+/** The rules as someone left them who lets «banco» be called at the first giro: bets go up to the whole pot at once. */
+export const allowBanco = (on: Page | BrowserContext) =>
+  on.addInitScript(() => {
+    if (localStorage.getItem('7-e-mezzo:impostazioni')) return;
+    localStorage.setItem('7-e-mezzo:impostazioni', JSON.stringify({
+      sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: 'gioco',
+      lastGame: { ante: 0.2, rules: { allowAllInFirstGiro: true, giriPerDealer: 3 }, deck: 'nostro' },
+    }));
+  });
+
 /** The names in the setup, in table order; who has none goes by the grey text of the field. */
 export const nameFields = (page: Page) => page.getByRole('textbox', { name: /^Nome del giocatore/ });
 

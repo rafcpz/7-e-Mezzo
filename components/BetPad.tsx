@@ -4,7 +4,7 @@ import { formatAmountInput, formatEuro, toCurrency } from '../balances';
 import { haptic } from '../haptics';
 import { coinImage, coinsPainted, noteImage, paintCoins } from '../tavolo/coinArt';
 import { NOTE_MM } from '../tavolo/coinPhysics';
-import { addToBet, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
+import { addToBet, betValue, isAboveMaximum, isAtLeastMinimum, maximumBet, minimumBet, pieceLabel, piecesFor } from '../tavolo/bet';
 
 // The keys that build a bet: the dealer's screen (HandControls) and the challenger's own phone
 // (ProposalPanel) use the same ones. It holds no amount: `bet` is the text of the bet field.
@@ -64,8 +64,9 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
   const tooLittle = pot < ante;
   const pieceOfPot = Math.max(0, toCurrency(pot - ante));
   const minBet = minimumBet(ante, pot);
+  const most = maximumBet(ante, pot, !allInDisabled);
   const smallUnlocked = isAtLeastMinimum(current, ante, pot);
-  const canAdd = (euros: number) => !hasError && toCurrency(current + euros) <= pot + 0.001;
+  const canAdd = (euros: number) => !hasError && !isAboveMaximum(current + euros, most);
   const pieces = current > 0 && Number.isFinite(current) ? piecesFor(current * 100).map(pieceLabel).join(' + ') : '';
 
   return (
@@ -135,13 +136,13 @@ export const BetPad: React.FC<Props> = ({ bet, onBet, error, ante, pot, allInDis
         <button className={quick} disabled={tooLittle || hasError} onClick={() => { tap(6); onBet(formatAmountInput(ante)); }}>
           Imposta
         </button>
-        <button className={quick} disabled={pieceOfPot <= 0 || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
+        <button className={quick} disabled={pieceOfPot < minBet || hasError} onClick={() => { tap(6); onBet(formatAmountInput(pieceOfPot)); }}>
           Banco − imposta
         </button>
         <button
           className={quick}
-          disabled={allInDisabled || hasError}
-          title={allInDisabled ? 'Non disponibile al primo giro del mazziere' : 'Punta tutto il piatto'}
+          disabled={most < pot || hasError}
+          title={most < pot ? 'Non disponibile al primo giro del mazziere' : 'Punta tutto il piatto'}
           onClick={() => { tap(6); onBet(formatAmountInput(pot)); }}
         >
           Banco!

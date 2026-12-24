@@ -6,9 +6,12 @@ import { createGameState, DEFAULT_RULES } from '../gameState';
 
 // A real game at its first hand. `turn` is what HostSync would say: snapshots `from`..`next - 1`
 // show the current turn (the tests of HostSync check how those numbers follow the game).
+// Bets up to the whole pot from the first giro: the limit has its own tests
+const ANY_BET = { ...DEFAULT_RULES, allowAllInFirstGiro: true };
+
 function setup(names = ['Carla', 'Anna', 'Bruno']) {
   let n = 0;
-  const initial = createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`); // p1 deals
+  const initial = createGameState(names, 0.2, ANY_BET, () => `p${++n}`); // p1 deals
   const store = createGameStore(
     { version: 1, state: initial, history: [] },
     { save: () => {}, newId: () => `l${++n}`, now: () => 1 },

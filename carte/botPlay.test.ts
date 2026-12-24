@@ -53,16 +53,16 @@ describe('«Carta» or «Sto»', () => {
 describe('the bet', () => {
   it.each(BOT_STYLES)('%s stays within the limits with any card, pot and ante', (style) => {
     for (const card of ['coppe-10', 'coppe-3', 'coppe-6', 'coppe-7', MATTA] as Card[]) {
-      for (const [ante, pot] of [[0.2, 4], [0.2, 0.05], [0.5, 0.33], [0.33, 0.99], [1, 1.03], [0.2, 0.2], [0.2, 0.22]]) {
+      for (const [ante, pot] of [[0.2, 4], [0.2, 0.05], [0.5, 0.33], [0.33, 0.99], [1, 1.03], [0.2, 0.2], [0.2, 0.22], [0.2, 0.5]]) {
         for (const gameRound of [1, 2]) {
           const min = Math.round(Math.min(ante, pot) * 100);
-          const max = Math.round(pot * 100);
+          // «Banco!» is forbidden in the first giro: the ante stays in the pot, if it is not too low for that
+          const max = gameRound === 1 ? Math.max(min, Math.round((pot - ante) * 100)) : Math.round(pot * 100);
           for (const cents of bets(style, card, game({ ante, pot, gameRound }))) {
             expect(Number.isInteger(cents)).toBe(true);
             expect(cents).toBeGreaterThanOrEqual(min);
             expect(cents).toBeLessThanOrEqual(max);
             if (cents !== min && cents !== max) expect(cents % 5).toBe(0);
-            if (gameRound === 1 && min < max) expect(cents).toBeLessThan(max); // «Banco!» is forbidden
           }
         }
       }

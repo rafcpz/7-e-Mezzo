@@ -15,6 +15,9 @@ const stateWithPot = (pot: number): GameState => {
   return { ...createGameState(['Anna', 'Bruno'], 0.2, DEFAULT_RULES, () => `p${++n}`), pot };
 };
 
+// Bets up to the whole pot from the first giro: the limit has its own tests
+const ANY_BET = { ...DEFAULT_RULES, allowAllInFirstGiro: true };
+
 interface FakeChannel extends SyncChannel {
   published: string[];
   closed: string[];
@@ -299,7 +302,7 @@ describe('HostSync, proposals and connected phones', () => {
   // A real game at its first hand (p1 deals, p2 is up), shared by a HostSync whose first seq is 5000
   const shared = (names = ['Carla', 'Anna'], ch = tableChannel()) => {
     let n = 0;
-    const initial = createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`);
+    const initial = createGameState(names, 0.2, ANY_BET, () => `p${++n}`);
     const store = createGameStore(
       { version: 1, state: initial, history: [] },
       { save: () => {}, newId: () => `l${++n}`, now: () => 1 },

@@ -1,4 +1,5 @@
 import { formatAmountInput, formatEuro, isApproximatelyZero, parseAmount, toCurrency, validateAmount } from '../balances';
+import { isAllInAllowed } from '../gameState';
 import type { GameState } from '../types';
 import { toCoins, type Denom } from './coinPhysics';
 
@@ -11,17 +12,27 @@ export function betValue(bet: string): number {
 /** The bet field's text plus a coin, written with the Italian comma. An empty or invalid field counts as 0. */
 export const addToBet = (bet: string, euros: number): string => formatAmountInput(betValue(bet) + euros);
 
-/** Why this text can't be the bet, as shown under the field; null when it can, or nothing is typed yet. */
-export function betError(bet: string, pot: number): string | null {
+/** Why this text can't be the bet, as shown under the field; null when it can, or nothing is typed yet.
+    `most` is the largest bet allowed (`maximumBet`). */
+export function betError(bet: string, pot: number, most = pot): string | null {
   const invalid = validateAmount(bet);
   if (invalid) return invalid;
   const amount = betValue(bet);
   // A small tolerance for a typed "all in"
-  return amount > pot && !isApproximatelyZero(amount - pot) ? 'La puntata non può superare il piatto!' : null;
+  if (amount > pot && !isApproximatelyZero(amount - pot)) return 'La puntata non può superare il piatto!';
+  return most < pot && isAboveMaximum(amount, most) ? `Al primo giro si punta al massimo ${formatEuro(most)}` : null;
 }
 
 /** The smallest bet allowed: the ante, or the whole pot when the pot is lower than the ante. */
 export const minimumBet = (ante: number, pot: number): number => toCurrency(Math.min(ante, pot));
+
+/** The largest bet allowed: the whole pot, or the pot less the ante while «Banco!» is forbidden (the dealer's
+    first giro). Never below the minimum bet, or a low pot would leave nobody able to play. */
+export const maximumBet = (ante: number, pot: number, allInAllowed: boolean): number =>
+  allInAllowed ? pot : Math.max(minimumBet(ante, pot), toCurrency(pot - ante));
+
+/** Whether a bet goes over the largest one allowed, compared in whole cents. */
+export const isAboveMaximum = (bet: number, most: number): boolean => Math.round(bet * 100) > Math.round(most * 100);
 
 /** Whether a bet has reached the minimum (with float tolerance): from here 5 and 10 cent coins unlock. */
 export const isAtLeastMinimum = (bet: number, ante: number, pot: number): boolean => bet + 0.001 >= minimumBet(ante, pot);
@@ -48,5 +59,6 @@ export function isValidBet(playerId: string, amountCents: number, state: GameSta
   const player = state.players.find((p) => p.id === playerId);
   if (!player || player.away || state.playersPlayedThisRound.includes(playerId)) return false;
   if (!isCents(amountCents) || validateAmount(formatAmountInput(amountCents / 100)) !== null) return false;
-  return isAtLeastMinimum(amountCents / 100, state.ante, state.pot) && amountCents <= Math.round(state.pot * 100);
+  return isAtLeastMinimum(amountCents / 100, state.ante, state.pot)
+    && !isAboveMaximum(amountCents / 100, maximumBet(state.ante, state.pot, isAllInAllowed(state)));
 }

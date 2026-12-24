@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useState, useEffect, useRef, useMemo, useCallbac
 import { useStore } from 'zustand';
 import { Undo2, Volume2, VolumeX, Menu, RotateCcw } from 'lucide-react';
 import { GameState, SavedGame } from '../types';
-import { nextChallengerId, seatedPlayers } from '../gameState';
+import { isAllInAllowed, nextChallengerId, seatedPlayers } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { computeBalances, formatAmountInput, formatEuro, parseAmount } from '../balances';
 import { computeStats } from '../stats';
@@ -11,7 +11,7 @@ import { haptic } from '../haptics';
 import { isMotionReduced, type CoinPlateHandle } from '../tavolo/CoinPlate';
 import { PlateDirector } from '../tavolo/plateDirector';
 import { useWakeLock } from '../tavolo/useWakeLock';
-import { betError } from '../tavolo/bet';
+import { betError, maximumBet } from '../tavolo/bet';
 import { Button } from './Button';
 import { revealCard, celebrateCard } from './PlayerStrip';
 import { PlayTable } from './PlayTable';
@@ -305,7 +305,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   // Validate bet amount
   const handleBetChange = (val: string) => {
     setBetAmount(val);
-    setErrorMsg(betError(val, gameState.pot));
+    setErrorMsg(betError(val, gameState.pot, maximumBet(gameState.ante, gameState.pot, isAllInAllowed(gameState))));
   };
 
   const chooseChallenger = (id: string) => {

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { formatEuro } from '../balances';
 import { haptic } from '../haptics';
-import { betError, betValue, isAtLeastMinimum, minimumBet } from '../tavolo/bet';
+import { betError, betValue, isAboveMaximum, isAtLeastMinimum, maximumBet, minimumBet } from '../tavolo/bet';
 import { BetPad } from './BetPad';
 import { Button } from './Button';
 
@@ -37,11 +37,12 @@ export const CardActions: React.FC<Props> = ({ phase, ante, pot, allInDisabled, 
       </section>
     );
   }
-  const error = betError(bet, pot);
+  const most = maximumBet(ante, pot, !allInDisabled);
+  const error = betError(bet, pot, most);
   const current = betValue(bet);
   // In whole cents: `betError` lets a hair more than the pot through, which here nobody would clamp
   const cents = Math.round(current * 100);
-  const ready = !error && current > 0 && cents <= Math.round(pot * 100) && isAtLeastMinimum(current, ante, pot);
+  const ready = !error && current > 0 && !isAboveMaximum(current, most) && isAtLeastMinimum(current, ante, pot);
   return (
     <section aria-labelledby="mossa" data-typing={field[0] || undefined} className="card-actions flex flex-col gap-2">
       <h2 id="mossa" className="text-center font-display text-xl leading-tight text-white">Tocca a te: quanto punti?</h2>

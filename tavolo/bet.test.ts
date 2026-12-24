@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addToBet, betError, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor, minimumHint } from './bet';
+import { addToBet, betError, betValue, isAtLeastMinimum, maximumBet, minimumBet, pieceLabel, piecesFor, minimumHint } from './bet';
 
 describe('addToBet', () => {
   it('starts from an empty bet', () => expect(addToBet('', 0.2)).toBe('0,20'));
@@ -50,7 +50,24 @@ describe('betValue', () => {
   });
 });
 
+describe('maximumBet', () => {
+  it('is the whole pot, or the pot less the ante while «Banco!» is forbidden', () => {
+    expect(maximumBet(0.2, 0.8, true)).toBe(0.8);
+    expect(maximumBet(0.2, 0.8, false)).toBe(0.6);
+  });
+  it('never goes below the minimum bet: a low pot must not stop the game', () => {
+    expect(maximumBet(0.2, 0.3, false)).toBe(0.2);
+    expect(maximumBet(0.2, 0.2, false)).toBe(0.2);
+    expect(maximumBet(0.2, 0.15, false)).toBe(0.15);
+  });
+});
+
 describe('betError', () => {
+  it('stops a typed bet at the most the first giro allows', () => {
+    expect(betError('0,60', 0.8, 0.6)).toBeNull();
+    expect(betError('0,61', 0.8, 0.6)).toBe('Al primo giro si punta al massimo 0,60 €');
+    expect(betError('0,90', 0.8, 0.6)).toBe('La puntata non può superare il piatto!');
+  });
   it('accepts an empty field and any amount up to the pot', () => {
     expect(betError('', 0.8)).toBeNull();
     expect(betError('0,40', 0.8)).toBeNull();

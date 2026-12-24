@@ -2,7 +2,7 @@
 // public table, the same that goes to every phone, and their own covered card. Never the hand or the deck.
 import { giroLimitReached, isAllInAllowed } from '../gameState';
 import { buildTable, type TableView } from '../sync/tableView';
-import { minimumBet } from '../tavolo/bet';
+import { maximumBet, minimumBet } from '../tavolo/bet';
 import type { GameState } from '../types';
 import type { BotStyle } from './bots';
 import { FULL_DECK, MATTA, type Card, type RandomInt } from './deck';
@@ -15,6 +15,7 @@ export interface BotView {
   card: Card; // the own covered one
   potCents: number;
   minCents: number;
+  maxCents: number;
   allInAllowed: boolean;
 }
 
@@ -26,6 +27,7 @@ export function botView(state: GameState, cards: CardsState, botId: string): Bot
     card: cards.hand[cards.hand.phase === 'dealer' ? 'dealer' : 'challenger'][0],
     potCents: Math.round(state.pot * 100),
     minCents: Math.round(minimumBet(state.ante, state.pot) * 100),
+    maxCents: Math.round(maximumBet(state.ante, state.pot, isAllInAllowed(state)) * 100),
     allInAllowed: isAllInAllowed(state),
   };
 }
@@ -58,15 +60,16 @@ export function decide(view: BotView, style: BotStyle, random: RandomInt): HandA
 const GOOD = 12;
 const BEST = 14;
 
-function betCents({ card, potCents, minCents, allInAllowed }: BotView, style: BotStyle, random: RandomInt): number {
+function betCents({ card, potCents, minCents, maxCents, allInAllowed }: BotView, style: BotStyle, random: RandomInt): number {
   const chance = (percent: number) => random(100) < percent;
   const value = points([card]);
   // A part of the pot, in coins of 5 cents; the whole of it only through «Banco!»
+  const most = Math.min(maxCents, potCents - 1);
   const part = (from: number, to: number) => {
     const wanted = Math.round((potCents * (from + random(to - from + 1))) / 500) * 5;
-    return Math.max(minCents, wanted < potCents ? wanted : minCents);
+    return Math.max(minCents, wanted <= most ? wanted : minCents);
   };
-  const double = () => (minCents * 2 < potCents && minCents % 5 === 0 ? minCents * 2 : minCents);
+  const double = () => (minCents * 2 <= most && minCents % 5 === 0 ? minCents * 2 : minCents);
   if (style === 'prudente') return chance(value >= GOOD ? 35 : 5) ? double() : minCents;
   if (style === 'equilibrato') return chance(value >= GOOD ? 88 : 10) ? part(20, 30) : minCents;
   if (value >= BEST && allInAllowed && chance(45)) return potCents;
