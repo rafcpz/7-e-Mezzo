@@ -57,7 +57,7 @@ test('alone: one tap and three opponents are there, and the names come back next
   await nameFields(page).first().fill('Anna');
   const table = await names(page);
   await start(page).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0); // nothing to share
   await leave(page);
   await expect(mode(page, 'Gioco da solo')).toBeChecked();
@@ -95,7 +95,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await panel.getByRole('button', { name: 'Fatto' }).click();
   await expect(line).toContainText('Imposta 0,20 €');
   await start(page).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,40 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,40 €\)/ })).toBeVisible();
 });
 
 test('where there is room the rules are always open', async ({ page }) => {
