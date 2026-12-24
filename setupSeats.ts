@@ -7,11 +7,12 @@ import { isNameTaken } from './names';
 /** «Ho un mazzo di carte», «Uso le carte in app», «Gioco da solo»: the last two are played with the app's cards. */
 export type SetupMode = 'nostro' | 'app' | 'solo';
 
-/** `n` is the number a person without a name goes by («Giocatore 2»); it stays theirs when the rows move. */
-export interface Row { id: number; name: string; n: number; bot?: true }
+/** `n` is the number a person without a name goes by («Giocatore 2»); it stays theirs when the rows move.
+    `me`: who plays on this phone, at most one of the people. */
+export interface Row { id: number; name: string; n: number; bot?: true; me?: true }
 
 /** What the phone remembers of the last game: the names as typed, '' for who had none. */
-export interface SavedSeat { name: string; bot?: true }
+export interface SavedSeat { name: string; bot?: true; me?: true }
 
 export const SOLO_OPPONENTS = 3;
 
@@ -56,10 +57,16 @@ export const sameNameIds = (rows: Row[]): number[] => {
 };
 
 export const toSeats = (rows: Row[]): Seat[] => rows.map(r => (r.bot ? { name: rowName(r), bot: true } : { name: rowName(r) }));
-export const toSaved = (rows: Row[]): SavedSeat[] => rows.map(r => (r.bot ? { name: r.name.trim(), bot: true } : { name: r.name.trim() }));
+export const toSaved = (rows: Row[]): SavedSeat[] => rows.map(r => ({ name: r.name.trim(), ...(r.bot ? { bot: true as const } : {}), ...(r.me ? { me: true as const } : {}) }));
+
+/** «Su questo telefono gioca»: this person, or nobody. */
+export const chooseMe = (rows: Row[], id: number | null): Row[] =>
+  rows.map(({ me: _me, ...r }) => (r.id === id && !r.bot ? { ...r, me: true } : r));
+
+const withMe = (rows: Row[], me: true | undefined): Row[] => (me ? chooseMe(rows, rows[rows.length - 1].id) : rows);
 
 const fromSaved = (saved: SavedSeat[], random: RandomInt): Row[] =>
-  saved.reduce<Row[]>((rows, s) => (!s.bot ? addPerson(rows, s.name) : s.name
+  saved.reduce<Row[]>((rows, s) => (!s.bot ? withMe(addPerson(rows, s.name), s.me) : s.name
     ? [...rows, { id: freeId(rows), name: s.name, n: 0, bot: true }]
     : addBot(rows, random)), []);
 

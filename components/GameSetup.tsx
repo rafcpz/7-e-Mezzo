@@ -1,6 +1,6 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, ArrowUp, Plus, Smartphone, User, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronRight, Plus, Smartphone, User, X } from 'lucide-react';
 import { formatAmountInput, formatEuro, parseAmount, validateAmount } from '../balances';
 import type { GameRules } from '../types';
 import { loadSettings, saveSettings, type DeckChoice } from '../settings';
@@ -8,7 +8,7 @@ import { syncAvailable } from '../sync/syncConfig';
 import { SETUP_DEFAULT_RULES, type Seat } from '../gameState';
 import { cryptoInt } from '../carte/deck';
 import {
-  addBot, addPerson, moveRow, peopleIn, renameClashingBots, rowName, sameNameIds, soloRows, tableRows, toSaved, toSeats, visibleRows,
+  addBot, addPerson, chooseMe, moveRow, peopleIn, renameClashingBots, rowName, sameNameIds, soloRows, tableRows, toSaved, toSeats, visibleRows,
   type Row, type SetupMode,
 } from '../setupSeats';
 import { BotMark } from './BotMark';
@@ -18,7 +18,7 @@ import { ANTE_PRESETS, RulesForm } from './RulesForm';
 import { Sheet } from './Sheet';
 
 interface GameSetupProps {
-  onStartGame: (seats: Seat[], ante: number, rules: GameRules, deck: DeckChoice) => void;
+  onStartGame: (seats: Seat[], ante: number, rules: GameRules, deck: DeckChoice, me: number | null) => void; // `me`: the seat of whoever plays on this phone
 }
 
 /** Two cards, one over the other. */
@@ -93,6 +93,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
   const [rules, setRules] = useState<GameRules>(last?.rules ?? SETUP_DEFAULT_RULES);
   const [reordering, setReordering] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [choosingMe, setChoosingMe] = useState(false);
   const wide = useSyncExternalStore(watchWide, () => matchMedia(WIDE).matches);
   // The app's cards travel to the other people's phones: without sharing only one person can play with them
   const [canShare] = useState(() => syncAvailable());
@@ -151,12 +152,16 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
         ...(alone ? { alone } : {}),
       },
     });
-    onStartGame(toSeats(rows), anteValue, rules, deck);
+    // One person against the app's players: this phone is theirs
+    const me = rows.findIndex(r => (alone ? !r.bot : r.me));
+    onStartGame(toSeats(rows), anteValue, rules, deck, me === -1 ? null : me);
   };
 
   const rulesForm = <RulesForm ante={ante} onAnte={setAnte} anteError={anteError} rules={rules} onRules={setRules} />;
   const problem = seatsError ?? (wide ? null : anteError);
   const giri = rules.giriPerDealer;
+  // Alone against the app's players there is nobody else it could be
+  const holder = rows.find(r => (mode === 'app' && people === 1 ? !r.bot : r.me));
 
   return (
     <div className="setup flex min-h-screen flex-col">
@@ -177,8 +182,8 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             <div ref={list}>
               {rows.map((row, i) => {
                 const name = rowName(row);
-                const me = mode === 'solo' && !row.bot;
-                const tag = [me && 'tu', i === 0 && 'mazziere'].filter(Boolean).join(' · ');
+                const alone = mode === 'solo' && !row.bot;
+                const tag = [(alone || (mode !== 'solo' && row === holder)) && 'tu', i === 0 && 'mazziere'].filter(Boolean).join(' · ');
                 const clash = sameName.includes(row.id);
                 return (
                   <div key={row.id} data-row={row.id} className="flex min-h-[48px] items-center border-t border-white/10">
@@ -203,13 +208,13 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                       className={`h-11 min-w-0 flex-1 rounded-lg px-1.5 text-lead font-semibold text-ellipsis text-white outline-none placeholder:text-felt-faint focus:ring-2 focus:ring-gold-text focus:ring-inset ${
                         row.name ? '' : 'bg-black/35'} ${clash ? 'ring-2 ring-loss ring-inset' : ''}`}
                     />
-                    {tag && <span className={`ml-1.5 shrink-0 text-sm text-gold-text ${me && !reordering ? 'mr-3.5' : 'mr-1.5'}`}>{tag}</span>}
+                    {tag && <span className={`ml-1.5 shrink-0 text-sm text-gold-text ${alone && !reordering ? 'mr-3.5' : 'mr-1.5'}`}>{tag}</span>}
                     {reordering ? (
                       <>
                         <button type="button" data-dir="-1" disabled={i === 0} onClick={() => move(row.id, -1)} aria-label={`Sposta su ${name}`} className={`${iconButton} text-white`}><ArrowUp size={20} /></button>
                         <button type="button" data-dir="1" disabled={i === rows.length - 1} onClick={() => move(row.id, 1)} aria-label={`Sposta giù ${name}`} className={`${iconButton} text-white`}><ArrowDown size={20} /></button>
                       </>
-                    ) : !me && (
+                    ) : !alone && (
                       <button type="button" onClick={() => setAll(all.filter(r => r.id !== row.id))} aria-label={`Rimuovi ${name}`} className={`${iconButton} text-felt-faint hover:text-white`}><X size={18} /></button>
                     )}
                   </div>
@@ -224,6 +229,12 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
                 <button type="button" onClick={() => setAll(addBot(all, cryptoInt))} aria-label="Aggiungi un avversario dell'app" className={addButton}><Plus size={18} aria-hidden="true" />Avversario dell'app</button>
               )}
             </div>
+            {mode !== 'solo' && (
+              <button type="button" aria-haspopup="dialog" onClick={() => setChoosingMe(true)} className="flex min-h-[48px] w-full items-center justify-between gap-3 border-t border-white/10 pr-2.5 text-left text-body font-semibold text-white">
+                <span className="shrink-0">Su questo telefono gioca</span>
+                <span className="flex min-w-0 items-center gap-1 text-gold-text"><span className="truncate">{holder ? rowName(holder) : 'nessuno'}</span><ChevronRight size={18} aria-hidden="true" className="shrink-0" /></span>
+              </button>
+            )}
           </section>
 
           {wide && (
@@ -253,6 +264,22 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
           <Button size="lg" onClick={start} disabled={!!seatsError || !!anteError} className="setup-start w-full">Inizia partita</Button>
         </div>
       </div>
+
+      {choosingMe && (
+        <Sheet title="Chi gioca su questo telefono?" onClose={() => setChoosingMe(false)}>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+            {[...rows.filter(r => !r.bot).map(r => ({ id: r.id as number | null, name: rowName(r) })), { id: null, name: 'Nessuno: fa solo da tavolo' }].map(({ id, name }) => {
+              const chosen = (holder?.id ?? null) === id;
+              return (
+                <button key={id} type="button" aria-pressed={chosen} data-autofocus={chosen || undefined} onClick={() => { setTable(chooseMe(table, id)); setChoosingMe(false); }} className="flex min-h-[52px] w-full items-center justify-between gap-3 border-t border-white/10 text-left text-lead font-semibold text-white">
+                  <span className="min-w-0 truncate">{name}</span>
+                  {chosen && <Check size={20} aria-hidden="true" className="shrink-0 text-gold" />}
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
 
       {rulesOpen && !wide && (
         <Sheet title="Regole della partita" onClose={() => setRulesOpen(false)}>

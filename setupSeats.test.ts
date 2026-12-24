@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addBot, addPerson, moveRow, renameClashingBots, rowName, sameNameIds, soloRows, tableRows, toSaved, toSeats, visibleRows, type Row } from './setupSeats';
+import { addBot, chooseMe, addPerson, moveRow, renameClashingBots, rowName, sameNameIds, soloRows, tableRows, toSaved, toSeats, visibleRows, type Row } from './setupSeats';
 
 const first = () => 0;
 const names = (rows: Row[]) => rows.map(rowName);
@@ -59,5 +59,18 @@ describe('the rows of the setup', () => {
     expect(names(tableRows([{ name: 'Gino', bot: true }, { name: 'Pina', bot: true }], first))).toEqual(['Giocatore 1', 'Giocatore 2']);
     expect(soloRows([{ name: 'Anna' }, { name: 'Bruno' }], first)).toHaveLength(4);
     expect(names(soloRows([{ name: 'Pina', bot: true }, { name: 'Anna' }], first))).toEqual(['Pina', 'Anna']);
+  });
+
+  it('at most one person plays on this phone, and is remembered', () => {
+    const rows = addBot(tableRows([{ name: 'Anna' }, { name: 'Bruno' }], first), first);
+    const who = (all: typeof rows) => all.filter(r => r.me).map(r => r.name);
+    const anna = chooseMe(rows, rows[0].id);
+    expect(who(anna)).toEqual(['Anna']);
+    const bruno = chooseMe(anna, rows[1].id);
+    expect(who(bruno)).toEqual(['Bruno']);
+    expect(who(chooseMe(bruno, null))).toEqual([]);
+    expect(who(chooseMe(bruno, rows[2].id))).toEqual([]); // not one of the app's
+    expect(who(tableRows(toSaved(bruno), first))).toEqual(['Bruno']);
+    expect(toSaved(bruno)[1]).toEqual({ name: 'Bruno', me: true });
   });
 });

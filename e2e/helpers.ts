@@ -68,8 +68,7 @@ export async function startShared(host: Page, players = ['Anna', 'Bruno']): Prom
 }
 
 export async function openSharePanel(host: Page) {
-  await host.getByRole('button', { name: 'Menu' }).click();
-  await host.getByRole('menuitem', { name: 'Condividi partita' }).click();
+  await fromMenu(host, 'Condividi partita');
   await expect(host.getByRole('dialog', { name: 'Condividi partita' })).toBeVisible();
 }
 
@@ -79,8 +78,30 @@ export async function closeSharePanel(host: Page) {
   await expect(dialog).toBeHidden();
 }
 
+/** A line of the menu, which is a panel. */
+export const menuItem = (page: Page, name: string | RegExp) => page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name });
+export async function fromMenu(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await menuItem(page, name).click();
+}
+
+/** The two outcomes of a hand with a real deck. */
+export const dealerWins = (page: Page) => page.getByTestId('dealer-wins');
+export const challengerWins = (page: Page) => page.getByTestId('challenger-wins');
+
+/** Builds this bet with the coins, from nothing. */
+export async function setBet(page: Page, amount: string) {
+  const clear = page.getByRole('button', { name: 'Azzera la puntata' });
+  if (await clear.isVisible()) await clear.click();
+  let cents = Math.round(Number(amount.replace(',', '.')) * 100);
+  for (const coin of [200, 100, 50, 20, 10, 5]) {
+    for (; cents >= coin; cents -= coin) await page.getByRole('button', { name: `Aggiungi ${(coin / 100).toFixed(2).replace('.', ',')} €` }).click();
+  }
+}
+
 export const balance = (viewer: Page) => viewer.getByTestId('my-balance');
-export const potOf = (viewer: Page) => viewer.getByTestId('pot-amount');
+/** In the figures at the top or, where the plate says it, under the plate. */
+export const potOf = (viewer: Page) => viewer.getByTestId('pot-amount').or(viewer.getByTestId('pot-total')).first();
 
 export const roomIdOf = (link: string): string => link.split('#/partecipa/')[1];
 

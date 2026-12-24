@@ -56,44 +56,35 @@ export function celebrateCard(el: Element | null | undefined, cents: number, red
 interface Props {
   players: Player[];
   dealerId: string | null;
-  meId: string;                // whoever is watching: their card stands out
+  challengerId: string | null; // whoever is playing now
   balances: Record<string, number>;
   played: string[];
-  cardRef: (id: string, el: HTMLElement | null) => void;
 }
 
-export const PlayerStrip: React.FC<Props> = ({ players, dealerId, meId, balances, played, cardRef }) => (
-  <div className="player-strip grid grid-cols-[repeat(auto-fit,minmax(84px,1fr))] gap-2 px-0.5 pt-2.5 pb-1">
+/** The other players, on the phone of one of them. */
+export const PlayerStrip: React.FC<Props> = ({ players, dealerId, challengerId, balances, played }) => (
+  <ul className="grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2">
     {players.map(p => {
-      const balance = balances[p.id] ?? 0;
-      const me = p.id === meId;
+      const turn = p.id === challengerId;
+      const dealer = p.id === dealerId;
       return (
-        <div
+        <li
           key={p.id}
-          ref={el => cardRef(p.id, el)}
-          data-testid={me ? 'my-card' : undefined}
-          className={`relative min-w-0 flex flex-col gap-0.5 rounded-xl px-2 py-1.5 ${me ? 'bg-felt-dark' : 'bg-black/25'} ${
-            p.id === dealerId
-              ? (me ? 'inset-shadow-outline-gold ring-2 ring-porcelain' : 'inset-shadow-outline-gold')
-              : me ? 'ring-2 ring-porcelain' : 'inset-shadow-hairline'
+          className={`relative flex min-w-0 flex-col items-center rounded-xl px-1 py-1.5 leading-tight ${turn ? 'bg-gold text-ink' : 'bg-felt-dark text-white'} ${
+            dealer ? 'inset-shadow-outline-gold' : 'inset-shadow-hairline'
           }`}
         >
-          {me && (
-            <span className="absolute -top-2.5 left-1.5 rounded-full bg-porcelain px-1.5 text-tag font-bold uppercase leading-[15px] text-ink">
-              <span className="sr-only">sei </span>tu
-            </span>
-          )}
-          <span className={`flex items-center gap-1 min-w-0 ${played.includes(p.id) ? 'pr-3' : ''}`} title={p.id === dealerId ? 'Mazziere (banco)' : undefined}>
-            <span className="font-display text-body leading-tight text-white truncate">{p.name}</span>
-            {p.bot && <BotMark size={14} className="text-felt-text" />}
-            {p.id === dealerId && <span role="img" aria-label="Mazziere (banco)" className="shrink-0 text-xs">🃏</span>}
+          <span className="flex max-w-full items-center gap-1">
+            <span className="truncate font-display text-lead font-bold">{p.name}</span>
+            {p.bot && <BotMark size={14} />}
+            {dealer && <span className="sr-only">, mazziere</span>}
           </span>
-          <span data-testid="card-balance" className={`text-sm leading-tight tabular-nums truncate ${balanceTone(balance)}`}>{formatBalance(balance)}</span>
+          <span data-testid="card-balance" className="max-w-full truncate text-body tabular-nums">{formatBalance(balances[p.id] ?? 0)}</span>
           {played.includes(p.id) && (
-            <Check size={12} className="text-win absolute right-1.5 top-1.5" aria-label="già giocato in questo giro" />
+            <Check size={12} className="absolute right-1.5 top-1.5 text-win" aria-label="già giocato in questo giro" />
           )}
-        </div>
+        </li>
       );
     })}
-  </div>
+  </ul>
 );

@@ -39,6 +39,7 @@
   --inset-shadow-hairline: inset 0 0 0 1px rgba(255,255,255,.12);
   --inset-shadow-outline: inset 0 0 0 1.5px rgba(255,255,255,.25);
   --inset-shadow-outline-gold: inset 0 0 0 1.5px var(--color-gold);
+  --inset-shadow-loss: inset 0 0 0 1.5px var(--color-loss);
   --inset-shadow-turn: inset 0 0 0 2px var(--color-gold);
   --inset-shadow-edge: inset 0 1px 0 rgba(255,255,255,.22);
   --inset-shadow-edge-bright: inset 0 2px 0 rgba(255,255,255,.6);
@@ -78,14 +79,15 @@ body.panno-biliardo::before { content: ""; position: fixed; inset: 0; z-index: -
    It fades in while the flat table fades out. data-light is on .game-root only while it is on screen. */
 .table-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: 0; }
 .table-canvas, .coins-canvas, .flat-table { transition: opacity .5s; }
-.game-root { --plaque-top: #FFFFFF; --plaque-mid: #F5F2EA; --plaque-low: #E9E3D4; }
-.game-root[data-light] .flat-table { opacity: 0; }
+.play-table { --plaque-top: #FFFFFF; --plaque-mid: #F5F2EA; --plaque-low: #E9E3D4; }
+[data-light] .flat-table { opacity: 0; }
 /* Under the halogen lamp the names, the pot and the buttons take a little of its warmth */
-.game-root[data-light="alogena"] { --color-porcelain: #F5E8D0; --color-felt-dark: #15200F; --color-gold: #D5A443; --color-gold-text: #E8BC60; --plaque-top: #FFF3DC; --plaque-mid: #F6E3C0; --plaque-low: #E2C794; }
+[data-light="alogena"] { --color-porcelain: #F5E8D0; --color-felt-dark: #15200F; --color-gold: #D5A443; --color-gold-text: #E8BC60; }
+[data-light="alogena"] .play-table { --plaque-top: #FFF3DC; --plaque-mid: #F6E3C0; --plaque-low: #E2C794; }
 @media (prefers-reduced-motion: reduce) { .table-canvas, .coins-canvas, .flat-table { transition: none; } }
 
 /* Keyboard focus ring on every control (inputs have their own ring classes) */
-button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemradio"]:focus-visible, [role="menuitemcheckbox"]:focus-visible {
+button:focus-visible {
   outline: 2px solid var(--color-gold-text);
   outline-offset: 2px;
 }
@@ -104,35 +106,46 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 .setup-columns { display: grid; gap: 1rem; }
 .setup-footer { position: sticky; bottom: 0; margin-top: auto; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: var(--color-felt-dark); box-shadow: 0 -8px 20px rgba(0,0,0,.25); }
 .setup-wrap :is(button, input) { scroll-margin-block: 1rem 10rem; }
+/* On a player's phone, between the other things of the page */
+.watch-table { height: 290px; }
 /* The controls keep the room of the betting keys in every phase, or the table would change shape under
    the coins each time they come and go */
-.hand-controls { padding-top: .75rem; gap: .625rem; --keys: 324px; min-height: calc(var(--keys) + var(--typed, 0px)); }
-.hand-controls[data-typing] { --typed: 50px; } /* the field of «Altro» */
-/* With the app's cards the controls hold the two hands and, on a phone that is a player's, the keys too */
-.card-controls { --keys: 380px; }
-.outcome-btn { min-height: 58px; padding-inline: 4px; box-shadow: var(--shadow-key); } /* two lines: on a 320px phone the second needs the whole width */
-.close-link { margin-block: -.25rem -.5rem; } /* 44px to the finger: part of it lies on the gaps around it */
-.player-strip { width: 100%; }
+.hand-controls { padding-top: .5rem; gap: .5rem; --keys: 308px; min-height: var(--keys); }
+/* With the app's cards: the own card beside the bet, the keys and two rows of moves */
+.card-controls { --keys: 384px; }
+.pad-head { min-height: 48px; }
+.pad-coin, .pad-coin img { height: 48px; }
+.pad-key { min-height: 52px; }
+.pad-key-small { min-height: 48px; }
+.move-btn { min-height: 62px; }
+.card-own { width: 62px; }
+:root { --hand-card: 66px; }
 
 /* Short screens (most phones in portrait): tighter spacing */
 @media (max-height: 720px) {
-  .game-root { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
-  .hand-controls { padding-top: .5rem; gap: .5rem; --keys: 312px; }
-  .card-controls { --keys: 372px; }
-  .outcome-btn { min-height: 52px; }
-  .close-link { margin-bottom: -.25rem; }
+  .game-root { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .hand-controls { gap: .375rem; --keys: 296px; }
+  .card-controls { --keys: 368px; }
+  .move-btn { min-height: 58px; }
+}
+/* With the app's cards the bet takes the most room: it gets smaller a little sooner */
+@media (max-height: 640px) {
+  .card-controls { --keys: 312px; }
+  .card-bet { gap: .25rem; }
+  .card-own { width: 46px; }
+  .card-bet .move-btn { min-height: 54px; }
+  .card-bet .pad-key { min-height: 48px; }
 }
 @media (max-height: 560px) {
   .game-root { padding-top: 0; padding-bottom: 0; }
-  .hand-controls { padding-top: 0; gap: .25rem; --keys: 296px; }
-  .card-controls { --keys: 346px; }
-  .outcome-btn { min-height: 48px; }
-  .close-link { margin-block: 0; }
+  .hand-controls { padding-top: 0; gap: .25rem; --keys: 256px; }
+  .card-controls { --keys: 296px; }
+  .pad-head { min-height: 44px; }
+  .pad-coin, .pad-coin img, .pad-key, .pad-key-small { height: 44px; min-height: 44px; }
+  .move-btn, .card-bet .move-btn { min-height: 48px; }
+  :root { --hand-card: 50px; }
+  .watch-table { height: 240px; }
 }
-
-/* Narrow phones: the quick amounts take two rows */
-@media (max-width: 339px) { .hand-controls:not(.card-controls) { --keys: 374px; } }
-@media (max-width: 339px) and (max-height: 720px) { .hand-controls:not(.card-controls) { --keys: 362px; } }
 
 @media (min-width: 768px), (orientation: landscape) and (min-width: 560px) and (max-height: 560px) {
   .game-root { max-width: 1024px; }
@@ -150,9 +163,6 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
   .setup-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .setup-footer { padding-top: 8px; }
 }
-@media (min-width: 768px) and (min-height: 561px) {
-  .hand-controls { padding-top: 0; }
-}
 
 /* ---- The app's own cards (components/CardRow.tsx) ----
    --w is the width of a card, --next what goes between one and the following (negative: they overlap) */
@@ -166,12 +176,11 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 @media (max-height: 560px) { .card-panel { padding: 4px 9px 3px; } }
 /* Held down to look at the card: no text selection, no menu, no scrolling under the finger */
 .card-peek { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 7%; }
-/* The page of a player: the hands above, the keys of the phase below; side by side on a phone lying down */
+/* The page of a player: the hands above, what to do below; side by side on a phone lying down */
 .card-play { display: grid; gap: .625rem; }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 560px) {
   .card-page { max-width: 860px; padding-top: 4px; }
   .card-play { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.25rem; align-items: center; }
-  .card-play > header { grid-column: 1 / -1; }
 }
 /* Under a finger both are at least 44px, also where they are drawn smaller */
 .card-peek::after { content: ''; position: absolute; inset: -6px 0 -6px -8px; }

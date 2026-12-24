@@ -59,13 +59,13 @@ export function proposalMessage(a: {
 }): ProposalMessage | null {
   const { sent, own, resultAt, failed, myTurn, turn, now, change } = a;
   if (!sent) return null;
-  if (failed) return { kind: 'failed', text: 'Proposta non inviata: dillo a voce al banco.' };
+  if (failed) return { kind: 'failed', text: 'Puntata non inviata: dilla a voce al banco.' };
   const amount = formatEuro(sent.amountCents / 100);
   const result = own?.seq === sent.seq ? own.result : undefined;
   if (result === 'rejected') {
     if (resultAt !== null && now - resultAt >= REJECTED_SHOWN_MS) return null;
     const why = myTurn ? 'riprova' : 'non è il tuo turno';
-    return { kind: 'rejected', text: `Proposta di ${amount} rifiutata: ${why}.` };
+    return { kind: 'rejected', text: `Puntata di ${amount} rifiutata: ${why}.` };
   }
   // Waiting or accepted only mean something while the turn they were sent in lasts
   if (turn !== sent.turn) return null;
@@ -73,8 +73,8 @@ export function proposalMessage(a: {
   if (change && change.playerId === sent.playerId && change.proposedCents === sent.amountCents) {
     return { kind: 'changed', text: `Il banco ha cambiato la tua puntata: ${formatEuro(change.amountCents / 100)}.` };
   }
-  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha ricevuto la tua proposta di ${amount}.` };
+  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha ricevuto la tua puntata di ${amount}.` };
   return now - sent.sentAt >= SILENT_AFTER_MS
-    ? { kind: 'silent', text: 'Il banco non risponde: dillo a voce.' }
+    ? { kind: 'silent', text: 'Il banco non risponde: dilla a voce.' }
     : { kind: 'waiting', text: `Inviata ${amount}: aspetto il banco…` };
 }

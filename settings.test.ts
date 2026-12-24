@@ -21,7 +21,7 @@ describe('settings', () => {
 
   it('remembers who played, and forgets only the names when they are damaged', () => {
     const storage = fakeStorage();
-    const played = { ...lastGame, deck: 'app' as const, alone: true as const, table: [{ name: 'Anna' }, { name: '' }], solo: [{ name: 'Anna' }, { name: 'Gino', bot: true as const }] };
+    const played = { ...lastGame, deck: 'app' as const, alone: true as const, table: [{ name: 'Anna', me: true as const }, { name: '' }], solo: [{ name: 'Anna' }, { name: 'Gino', bot: true as const }] };
     saveSettings({ ...DEFAULT_SETTINGS, lastGame: played }, storage);
     expect(loadSettings(storage).lastGame).toEqual(played);
     for (const table of ['x', [null], [{ name: 3 }], {}]) {

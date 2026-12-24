@@ -1,7 +1,7 @@
 // Playing with the app's own cards: the central phone deals and shows the table, each player holds
 // their covered card on their own phone. Local channel: each page is one phone.
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { allowBanco, APP, closeSharePanel, newContext, openSetup, openSharePanel, roomIdOf, setupWithCards, stackDeck, startWithCards, watchAs } from './helpers';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { allowBanco, APP, closeSharePanel, dealerWins, fromMenu, menuItem, newContext, openSetup, openSharePanel, roomIdOf, setupWithCards, stackDeck, startWithCards, watchAs } from './helpers';
 
 const CHANNEL = '7-e-mezzo:canale-locale:';
 const seat = (page: Page, name: string) => page.getByTestId('seat').and(page.getByRole('button', { name, exact: true }));
@@ -11,11 +11,14 @@ const status = (page: Page) => page.getByTestId('card-status');
 const closeBank = (page: Page) => page.getByRole('button', { name: /Chiudi banco e passa il mazzo/ });
 const undo = (page: Page) => page.getByRole('button', { name: "Annulla l'ultima mossa" });
 const hostPot = (page: Page) => page.getByTestId('pot-total');
+const callOff = (page: Page) => page.getByRole('button', { name: 'Annulla questa mano' });
+/** The cards in a panel, which also holds the figure of what they are worth. */
+const cardsIn = (where: Locator) => where.getByRole('img', { name: / di |^Carta coperta/ });
+const worth = (where: Locator, points: string) => where.getByRole('img', { name: points, exact: true });
 const cover = (page: Page) => page.getByRole('button', { name: /^La tua carta coperta/ });
 
 async function iAm(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: /^Io sono/ }).click();
+  await fromMenu(page, /^Io sono/);
   const picker = page.getByRole('dialog', { name: 'Chi sei?' });
   await picker.getByRole('button', { name: new RegExp(`^${name}`) }).click();
   await expect(picker).toBeHidden();
@@ -106,13 +109,14 @@ test('the table shows the hand, not the keypad, and waits for the phones', async
   await dealTo(host, 'ad Anna').click();
   await expect(status(host)).toHaveText('Anna sta decidendo');
   await expect(seat(host, 'Bruno')).toBeDisabled();
-  await expect(undo(host)).toBeDisabled();
+  await expect(undo(host)).toHaveCount(0);
+  await expect(callOff(host)).toBeEnabled();
   await expect(closeBank(host)).toHaveCount(0);
-  await expect(host.getByText('Restano 38 carte nel mazzo')).toBeVisible();
-  await expect(panel(host, 'Anna').getByRole('img')).toHaveCount(1);
+  await expect(host.getByText('38 carte nel mazzo')).toBeVisible();
+  await expect(cardsIn(panel(host, 'Anna'))).toHaveCount(1);
 
   await send(host, anna, link, { kind: 'bet', amountCents: 40 });
-  await expect(panel(host, 'Anna')).toContainText('0,40 €');
+  await expect(host.getByText('Anna ha puntato 0,40 €')).toBeVisible();
   await send(host, anna, link, { kind: 'card' });
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Re di bastoni' })).toBeVisible();
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Carta coperta' })).toHaveCount(1);
@@ -130,7 +134,7 @@ test('the covered card of the central phone is seen only while it is pressed', a
   };
   const shown = async () => {
     await expect(panel(host, 'Marco').getByRole('img', { name: 'Cinque di spade' })).toBeVisible();
-    await expect(panel(host, 'Marco')).toContainText('5');
+    await expect(worth(panel(host, 'Marco'), '5 punti')).toBeVisible();
   };
   await hidden();
   const box = (await cover(host).boundingBox())!;
@@ -158,13 +162,13 @@ test('the central phone plays the hand of its own player, and the money moves by
   const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-5', 'denari-5']);
   await dealTo(host, 'ad Anna').click();
   await send(host, anna, link, { kind: 'bet', amountCents: 40 });
-  await expect(panel(host, 'Anna')).toContainText('0,40 €');
+  await expect(host.getByText('Anna ha puntato 0,40 €')).toBeVisible();
   await send(host, anna, link, { kind: 'stand' });
-  await expect(host.getByRole('heading', { name: "Un'altra carta?" })).toBeVisible();
+  await expect(status(host)).toHaveText('Tocca a te!');
   await expect(panel(host, 'Marco').getByRole('img', { name: 'Cinque di spade' })).toBeVisible();
   await host.getByRole('button', { name: 'Carta', exact: true }).click();
   await expect(status(host)).toHaveText('Vince Anna: +0,40 €');
-  await expect(panel(host, 'Marco')).toContainText('10, sballato');
+  await expect(worth(panel(host, 'Marco'), '10 punti, sballato')).toBeVisible();
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
   await expect(hostPot(host)).toHaveText('0,20 €');
   await expect(dealTo(host, 'a Bruno')).toBeVisible();
@@ -178,8 +182,8 @@ test('the central phone plays the hand of its own player, and the money moves by
   if (process.env.SHOT) await host.screenshot({ path: process.env.SHOT });
   await expect(hostPot(host)).toHaveText('0,60 €');
   await expect(dealTo(host, 'ad Anna')).toBeEnabled();
-  await expect(panel(host, 'Anna').getByRole('img')).toHaveCount(0);
-  await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible({ timeout: 8000 });
+  await expect(cardsIn(panel(host, 'Anna'))).toHaveCount(0);
+  await expect(host.getByText('37 carte nel mazzo')).toBeVisible({ timeout: 8000 });
 });
 
 test('the challenger can be the central phone', async ({ browser }) => {
@@ -190,14 +194,16 @@ test('the challenger can be the central phone', async ({ browser }) => {
   await iAm(host, 'Anna');
   await watchAs(context, link, 'Marco');
   await host.getByRole('button', { name: 'Dai tu le carte' }).click(); // the bank is on Marco's phone
-  await expect(host.getByRole('heading', { name: 'Tocca a te: quanto punti?' })).toBeVisible();
-  await expect(host.getByRole('button', { name: 'Punta almeno 0,20 €' })).toBeDisabled();
-  await host.getByRole('button', { name: 'Imposta', exact: true }).click();
-  await host.getByRole('button', { name: 'Punta 0,20 €' }).click();
-  await host.getByRole('button', { name: 'Carta', exact: true }).click();
+  await expect(host.getByRole('heading', { name: /Quanto punti\?$/ })).toBeVisible();
+  // The bet is made looking at the own card, which is covered here too
+  await expect(cover(host)).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Carta almeno 0,20 €' })).toBeDisabled();
+  await expect(host.getByRole('button', { name: 'Bene banco dal 2° giro' })).toBeDisabled();
+  await host.getByRole('button', { name: /^Imposta/ }).click();
+  await host.getByRole('button', { name: 'Carta punti 0,20 €' }).click();
   // Seven and a half: it stops by itself and is shown at once
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Sette di denari, matta' })).toBeVisible();
-  await expect(panel(host, 'Anna')).toContainText('7 e mezzo');
+  await expect(worth(panel(host, 'Anna'), '7 punti e mezzo')).toBeVisible();
   await expect(status(host)).toHaveText('Marco sta decidendo');
 });
 
@@ -210,7 +216,7 @@ test('a hand is called off only after a confirmation, and no money moves', async
   const dialog = host.getByRole('dialog', { name: 'Annullare questa mano?' });
   await dialog.getByRole('button', { name: 'No, si continua' }).click();
   await expect(dialog).toBeHidden();
-  await expect(panel(host, 'Anna').getByRole('img')).toHaveCount(1);
+  await expect(cardsIn(panel(host, 'Anna'))).toHaveCount(1);
   await host.getByRole('button', { name: 'Annulla questa mano' }).click();
   await dialog.getByRole('button', { name: 'Sì, annulla la mano' }).click();
   await expect(status(host)).toHaveText('Mano annullata');
@@ -269,11 +275,11 @@ test('a reload in the middle of a hand finds the same cards; without sharing the
   const { host, anna, link } = await marcoDeals(context, ['coppe-2', 'spade-5', 'bastoni-10']);
   await dealTo(host, 'ad Anna').click();
   await send(host, anna, link, { kind: 'bet', amountCents: 40 });
-  await expect(panel(host, 'Anna')).toContainText('0,40 €');
+  await expect(host.getByText('Anna ha puntato 0,40 €')).toBeVisible();
   await host.reload();
   await host.getByRole('button', { name: 'Riprendi' }).click();
-  await expect(panel(host, 'Anna')).toContainText('0,40 €');
-  await expect(host.getByText('Restano 38 carte nel mazzo')).toBeVisible();
+  await expect(host.getByText('Anna ha puntato 0,40 €')).toBeVisible();
+  await expect(host.getByText('38 carte nel mazzo')).toBeVisible();
   await send(host, anna, link, { kind: 'card' });
   await expect(panel(host, 'Anna').getByRole('img', { name: 'Re di bastoni' })).toBeVisible();
 
@@ -281,7 +287,7 @@ test('a reload in the middle of a hand finds the same cards; without sharing the
   await host.getByRole('button', { name: 'Smetti di condividere' }).click();
   await closeSharePanel(host);
   await expect(host.getByRole('button', { name: 'Condividi la partita' })).toBeVisible();
-  await expect(panel(host, 'Anna')).toContainText('0,40 €');
+  await expect(host.getByText('Anna ha puntato 0,40 €')).toBeVisible();
 });
 
 test('each phone chooses its deck, in the middle of a hand too, and keeps it', async ({ browser }) => {
@@ -290,7 +296,7 @@ test('each phone chooses its deck, in the middle of a hand too, and keeps it', a
   const context = await newContext(browser);
   const { host, anna } = await marcoDeals(context, ['coppe-5', 'spade-6']);
   await dealTo(host, 'ad Anna').click();
-  const mine = anna.getByRole('group', { name: 'Le tue carte' }).getByRole('img', { name: 'Cinque di coppe' });
+  const mine = anna.getByRole('img', { name: 'Cinque di coppe' });
   await expect(mine).toBeVisible();
   const [neapolitan, neapolitanCover] = [await mine.innerHTML(), await cover(host).innerHTML()];
 
@@ -306,12 +312,11 @@ test('each phone chooses its deck, in the middle of a hand too, and keeps it', a
   await expect(mine).toBeVisible();
   expect(await mine.innerHTML()).toBe(sicilian);
 
-  await host.getByRole('button', { name: 'Menu' }).click();
-  await host.getByRole('menuitem', { name: /^Mazzo/ }).click();
+  await fromMenu(host, /^Mazzo/);
   await host.getByRole('dialog', { name: 'Mazzo' }).getByRole('button', { name: 'Trevisane' }).click();
   await expect.poll(() => cover(host).innerHTML()).not.toBe(neapolitanCover);
   await host.getByRole('button', { name: 'Menu' }).click();
-  await expect(host.getByRole('menuitem', { name: 'Mazzo Trevisane' })).toBeVisible();
+  await expect(menuItem(host, 'Mazzo Trevisane')).toBeVisible();
   expect(await mine.innerHTML()).toBe(sicilian);
   expect(await host.evaluate(() => JSON.parse(localStorage.getItem('7-e-mezzo:impostazioni')!).cardSkin)).toBe('trevisane');
 });
@@ -324,7 +329,7 @@ test('with a real deck nothing of the cards is there', async ({ browser }) => {
   await openSetup(host);
   await host.getByRole('button', { name: 'Inizia Partita' }).click();
   await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
-  await expect(host.getByRole('button', { name: /Vince il banco/ })).toBeVisible();
+  await expect(dealerWins(host)).toBeVisible();
   await expect(host.getByRole('dialog')).toHaveCount(0);
   expect(asked.some(p => /CardTable|DeckPicker|PlayingCard|carte\/art|cardDesk/.test(p))).toBe(false);
   expect(await host.evaluate(() => 'cards' in JSON.parse(localStorage.getItem('7-e-mezzo:partita')!))).toBe(false);
@@ -348,9 +353,10 @@ const said = (page: Page) => page.getByTestId('card-status');
 const balance = (page: Page) => page.getByTestId('my-balance');
 const card = (page: Page) => page.getByRole('button', { name: 'Carta', exact: true });
 const stay = (page: Page) => page.getByRole('button', { name: 'Sto', exact: true });
-async function bet(page: Page, twenties: number) {
+/** The bet and the first move are one tap. */
+async function bet(page: Page, twenties: number, then: 'Carta' | 'Sto') {
   for (let i = 0; i < twenties; i++) await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await page.getByRole('button', { name: `Punta 0,${twenties * 2}0 €` }).click();
+  await page.getByRole('button', { name: `${then} punti 0,${twenties * 2}0 €` }).click();
 }
 
 test('while the bank is on another phone, the central one waits for it and deals only as a second choice', async ({ browser }) => {
@@ -366,11 +372,10 @@ test('while the bank is on another phone, the central one waits for it and deals
   await expect(closeBank(host)).toBeInViewport({ ratio: 1 });
   if (process.env.SHOT) await host.screenshot({ path: process.env.SHOT });
   await instead.click();
-  await expect(mine(anna).getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
+  await expect(anna.getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
   await expect(wait).toHaveCount(0);
-  await bet(anna, 1);
-  await stay(anna).click();
-  await expect(said(marco)).toHaveText('');
+  await bet(anna, 1, 'Sto');
+  await expect(said(marco)).toHaveText('Tocca a te!');
   await stay(marco).click();
   await expect(status(host)).toHaveText('Vince il banco: Anna −0,20 €');
   await expect(wait).toBeVisible();
@@ -391,8 +396,7 @@ test.describe("a player's phone", () => {
     const context = await newContext(browser);
     const { link, marco, bruno, anna } = await threePhones(context, ['coppe-6', 'spade-5', 'bastoni-10', 'denari-5']);
     await dealTo(marco, 'ad Anna').click();
-    await expect(mine(anna).getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
-    await expect(mine(anna)).toContainText('La vedi solo tu');
+    await expect(anna.getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
     await expect(mine(marco).getByRole('img', { name: 'Cinque di spade' })).toBeVisible();
     const noLeak = async () => {
       expect(await bruno.content()).not.toMatch(/Sei di coppe|Cinque di spade|coppe-6|spade-5/);
@@ -403,18 +407,17 @@ test.describe("a player's phone", () => {
     await noLeak();
     await expect(said(bruno)).toHaveText('Anna sta decidendo');
     await expect(card(bruno).or(stay(bruno))).toHaveCount(0);
-    await bet(anna, 2);
+    await bet(anna, 2, 'Carta');
     await expect(anna.getByText('Hai puntato 0,40 €')).toBeVisible();
-    await card(anna).click();
-    await expect(mine(anna)).toContainText('6 e mezzo');
-    await expect(panel(bruno, 'Anna').getByRole('img')).toHaveCount(2);
+    await expect(worth(mine(anna), '6 punti e mezzo')).toBeVisible();
+    await expect(cardsIn(panel(bruno, 'Anna'))).toHaveCount(2);
     await noLeak();
     await stay(anna).click();
     await expect(panel(anna, 'Marco').getByRole('img', { name: 'Cinque di spade' })).toBeVisible();
     await card(marco).click();
     await expect(said(anna)).toHaveText('Vinci tu: +0,40 €');
     await expect(said(marco)).toHaveText('Vince Anna: +0,40 €');
-    await expect(mine(marco)).toContainText('10, sballato');
+    await expect(worth(mine(marco), '10 punti, sballato')).toBeVisible();
     await expect(balance(anna)).toHaveText('+0,20 €');
     await expect(anna.getByText('Adesso tocca a Bruno')).toBeVisible();
     await expect(bruno.getByText('Adesso tocca a te')).toBeVisible();
@@ -424,23 +427,20 @@ test.describe("a player's phone", () => {
     const context = await newContext(browser);
     const { marco, bruno, anna } = await threePhones(context, ['coppe-6', 'spade-7', 'coppe-5', 'spade-2', 'denari-6', 'coppe-4', 'spade-4']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
-    await stay(anna).click();
+    await bet(anna, 1, 'Sto');
     await stay(marco).click();
     await expect(said(anna)).toHaveText('Vince il banco: −0,20 €');
     await expect(balance(anna)).toHaveText('−0,40 €');
 
     await dealTo(marco, 'a Bruno').click();
-    await bet(bruno, 1);
-    await card(bruno).click();
-    await expect(mine(bruno)).toContainText('11, sballato');
+    await bet(bruno, 1, 'Carta');
+    await expect(worth(mine(bruno), '11 punti, sballato')).toBeVisible();
     await expect(said(bruno)).toHaveText('Vince il banco: −0,20 €');
     await expect(panel(anna, 'Bruno').getByRole('img', { name: 'Cinque di coppe' })).toBeVisible();
     await expect(panel(anna, 'Marco').getByRole('img', { name: 'Due di spade' })).toBeVisible();
 
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
-    await stay(anna).click();
+    await bet(anna, 1, 'Sto');
     await stay(marco).click();
     await expect(said(anna)).toHaveText('Vince il banco: −0,20 €');
   });
@@ -450,9 +450,8 @@ test.describe("a player's phone", () => {
     await allowBanco(context);
     const { host, marco, anna } = await threePhones(context, ['coppe-7', 'spade-6', 'spade-9', 'bastoni-7']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 3);
-    await card(anna).click();
-    await expect(mine(anna)).toContainText('7 e mezzo');
+    await bet(anna, 3, 'Carta');
+    await expect(worth(mine(anna), '7 punti e mezzo')).toBeVisible();
     await expect(card(anna)).toHaveCount(0);
     await expect(panel(marco, 'Anna').getByRole('img', { name: 'Sette di coppe' })).toBeVisible();
     await card(marco).click();
@@ -467,20 +466,26 @@ test.describe("a player's phone", () => {
     const context = await newContext(browser);
     const { host, marco, anna } = await threePhones(context, ['coppe-1', 'spade-5', 'coppe-2', 'spade-1', 'denari-1']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
+    const twiceOn = (b: HTMLElement) => { b.click(); b.click(); };
+    await anna.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
+    const first = anna.getByRole('button', { name: 'Carta punti 0,20 €' });
+    await expect(first).toBeEnabled();
+    await first.evaluate(twiceOn);
+    await expect(cardsIn(mine(anna))).toHaveCount(2);
+    await expect(host.getByText('37 carte nel mazzo')).toBeVisible();
     await expect(card(anna)).toBeEnabled();
-    await card(anna).evaluate((b: HTMLElement) => { b.click(); b.click(); });
-    await expect(mine(anna).getByRole('img')).toHaveCount(2);
-    await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible();
-    await expect(mine(anna)).toContainText('3');
-    await expect(host.getByText('Restano 37 carte nel mazzo')).toBeVisible();
+    await card(anna).evaluate(twiceOn);
+    await expect(cardsIn(mine(anna))).toHaveCount(3);
+    await expect(worth(mine(anna), '4 punti')).toBeVisible();
+    await expect(host.getByText('36 carte nel mazzo')).toBeVisible();
   });
 
   test('a phone reloaded, or changed, in the middle of a hand finds its card', async ({ browser }) => {
     const context = await newContext(browser);
-    const { link, marco, anna } = await threePhones(context, ['coppe-6', 'spade-5']);
+    const { link, marco, anna } = await threePhones(context, ['coppe-6', 'spade-5', 'bastoni-10']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
+    await bet(anna, 1, 'Carta');
+    await expect(card(anna)).toBeEnabled();
     await anna.reload();
     await expect(mine(anna).getByRole('img', { name: 'Sei di coppe' })).toBeVisible();
     await anna.close();
@@ -493,9 +498,9 @@ test.describe("a player's phone", () => {
 
   test('without the central phone everything waits, and goes on when it is back', async ({ browser }) => {
     const context = await newContext(browser);
-    const { host, marco, anna } = await threePhones(context, ['coppe-6', 'spade-5', 'bastoni-10']);
+    const { host, marco, anna } = await threePhones(context, ['coppe-6', 'spade-5', 'bastoni-10', 'coppe-10']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
+    await bet(anna, 1, 'Carta');
     await expect(card(anna)).toBeEnabled();
     await host.goto('about:blank');
     await expect(anna.getByText('Il telefono al centro non è collegato')).toBeVisible();
@@ -505,7 +510,7 @@ test.describe("a player's phone", () => {
     await host.getByRole('button', { name: 'Riprendi' }).click();
     await expect(card(anna)).toBeEnabled();
     await card(anna).click();
-    await expect(mine(anna)).toContainText('6 e mezzo');
+    await expect(worth(mine(anna), '7 punti')).toBeVisible();
   });
 
   test('a small phone shows nine cards and the buttons without scrolling', async ({ browser }) => {
@@ -513,11 +518,11 @@ test.describe("a player's phone", () => {
     const figures = ['coppe-8', 'spade-5', 'coppe-9', 'coppe-10', 'denari-8', 'denari-9', 'denari-10', 'spade-8', 'spade-9', 'spade-10'];
     const { marco, anna } = await threePhones(context, figures);
     await dealTo(marco, 'ad Anna').click();
-    await expect(anna.getByRole('button', { name: 'Punta almeno 0,20 €' })).toBeInViewport({ ratio: 1 });
-    await bet(anna, 1);
+    await expect(anna.getByRole('button', { name: 'Bene banco' })).toBeInViewport({ ratio: 1 });
+    await bet(anna, 1, 'Carta');
     for (let n = 2; n <= 9; n++) {
-      await card(anna).click();
-      await expect(mine(anna).getByRole('img')).toHaveCount(n);
+      if (n > 2) await card(anna).click();
+      await expect(cardsIn(mine(anna))).toHaveCount(n);
     }
     await expect(card(anna)).toBeInViewport({ ratio: 1 });
     await expect(stay(anna)).toBeInViewport({ ratio: 1 });
@@ -558,7 +563,7 @@ test('the page of who watches a game with a real deck asks for no cards', async 
   context.on('request', r => asked.push(new URL(r.url()).pathname));
   const phone = await watchAs(context, link, 'Giocatore 2');
   await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
-  await expect(phone.getByRole('heading', { name: 'Tocca a te' })).toBeVisible();
+  await expect(phone.getByRole('heading', { name: /^Tocca a te!/ })).toBeVisible();
   expect(asked.some(p => /CardPlay|DeckPicker|PlayingCard|carte\/art/.test(p))).toBe(false);
 });
 
@@ -578,15 +583,14 @@ test.describe('movement', () => {
       await watchMoves(context);
       const { host, marco, anna } = await threePhones(context, ['coppe-1', 'spade-5', 'coppe-2', 'spade-1', 'bastoni-1', 'spade-2']);
       await dealTo(marco, 'ad Anna').click();
-      await bet(anna, 1);
-      await card(anna).click();
-      await expect(mine(anna).getByRole('img')).toHaveCount(2);
+      await bet(anna, 1, 'Carta');
+      await expect(cardsIn(mine(anna))).toHaveCount(2);
       // The second card is still on its way: the next tap is taken all the same
       await card(anna).click();
-      await expect(mine(anna).getByRole('img')).toHaveCount(3);
+      await expect(cardsIn(mine(anna))).toHaveCount(3);
       await stay(anna).click();
       await card(marco).click();
-      await expect(mine(marco).getByRole('img')).toHaveCount(2);
+      await expect(cardsIn(mine(marco))).toHaveCount(2);
       await stay(marco).click();
       await expect(said(anna)).toHaveText('Vince il banco: −0,20 €');
       await dealTo(marco, 'a Bruno').click(); // the old cards go away
@@ -615,19 +619,19 @@ test.describe('taps too close together', () => {
     const context = await newContext(browser);
     const { marco, anna } = await threePhones(context, ['coppe-1', 'spade-5', 'coppe-2', 'spade-1', 'denari-1']);
     await dealTo(marco, 'ad Anna').click();
-    await bet(anna, 1);
+    await bet(anna, 1, 'Carta');
     await expect(card(anna)).toBeEnabled();
     // The second tap falls right after the answer: the button is there again, on a new step
     await anna.evaluate(async () => {
       const button = () => [...document.querySelectorAll('button')].find(e => e.textContent!.trim() === 'Carta');
       const drawn = () => document.querySelectorAll('[aria-label="Le tue carte"] .card-row > :not(.card-gone) > .card-slot').length;
       button()!.click();
-      while (drawn() < 2) await new Promise(r => requestAnimationFrame(r));
+      while (drawn() < 3) await new Promise(r => requestAnimationFrame(r));
       await new Promise(r => setTimeout(r, 60));
       button()?.click();
       await new Promise(r => setTimeout(r, 700));
     });
-    await expect(mine(anna).getByRole('img')).toHaveCount(2);
+    await expect(cardsIn(mine(anna))).toHaveCount(3);
     await expect(card(anna)).toBeEnabled();
   });
 
@@ -636,8 +640,7 @@ test.describe('taps too close together', () => {
     const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-7']);
     await watchAs(context, link, 'Bruno');
     await dealTo(host, 'ad Anna').click();
-    await bet(anna, 1);
-    await stay(anna).click();
+    await bet(anna, 1, 'Sto');
     await expect(stay(host)).toBeEnabled();
     await twice(host, 'Sto', /^Dai le carte/);
     await expect(status(host)).toHaveText('Vince il banco: Anna −0,20 €');
@@ -648,9 +651,10 @@ test.describe('taps too close together', () => {
 test('the question about calling off a hand goes away with that hand', async ({ browser }) => {
   const context = await newContext(browser);
   const { host, anna, link } = await marcoDeals(context, ['coppe-6', 'spade-7', 'coppe-5']);
-  await watchAs(context, link, 'Bruno');
   await dealTo(host, 'ad Anna').click();
-  await bet(anna, 1);
+  await send(host, anna, link, { kind: 'bet', amountCents: 20 });
+  await expect(card(anna)).toBeEnabled();
+  await watchAs(context, link, 'Bruno');
   const dialog = host.getByRole('dialog', { name: 'Annullare questa mano?' });
   await host.getByRole('button', { name: 'Annulla questa mano' }).click();
   await expect(dialog).toBeVisible();
@@ -669,9 +673,28 @@ test('a bet one cent over the pot is not offered', async ({ browser }) => {
   await iAm(host, 'Marco');
   const anna = await watchAs(context, link, 'Anna');
   await dealTo(host, 'ad Anna').click();
-  await anna.getByRole('button', { name: 'Altro' }).click();
-  await anna.getByRole('textbox', { name: 'Puntata in euro' }).fill('0,41');
-  await expect(anna.getByRole('button', { name: /^Punta( 0,41 €)?$/ })).toBeDisabled();
-  await anna.getByRole('textbox', { name: 'Puntata in euro' }).fill('0,40');
-  await expect(anna.getByRole('button', { name: 'Punta 0,40 €' })).toBeEnabled();
+  await anna.getByRole('button', { name: /^Banco − 0,20 €/ }).click();
+  await anna.getByRole('button', { name: 'Aggiungi 0,10 €' }).click();
+  await anna.getByRole('button', { name: 'Aggiungi 0,10 €' }).click();
+  await expect(anna.getByRole('button', { name: /^Sto punti 0,40 €/ })).toBeEnabled();
+  for (const coin of ['0,05', '0,10', '0,20']) await expect(anna.getByRole('button', { name: `Aggiungi ${coin} €` })).toBeDisabled();
+});
+
+test('«Bene banco» and «Carta e banco» bet the whole pot, after seeing the own card', async ({ browser }) => {
+  const context = await newContext(browser);
+  await allowBanco(context);
+  const { host, anna, link } = await marcoDeals(context, ['coppe-5', 'spade-6', 'bastoni-1', 'coppe-4', 'spade-7']);
+  const bruno = await watchAs(context, link, 'Bruno');
+  await dealTo(host, 'ad Anna').click();
+  await expect(anna.getByRole('img', { name: 'Cinque di coppe' })).toBeVisible();
+  await anna.getByRole('button', { name: 'Carta e banco punti 0,60 €' }).click();
+  await expect(anna.getByText('Hai puntato 0,60 €: tutto il banco')).toBeVisible();
+  await expect(worth(mine(anna), '6 punti')).toBeVisible(); // the card came with the same tap
+  await stay(anna).click();
+  await stay(host).click(); // a tie: the bank wins
+  await expect(hostPot(host)).toHaveText('1,20 €');
+  await dealTo(host, 'a Bruno').click();
+  await bruno.getByRole('button', { name: 'Bene banco punti 1,20 €' }).click();
+  await expect(cardsIn(panel(host, 'Bruno'))).toHaveCount(1);
+  await expect(status(host)).toHaveText('Tocca a te!');
 });

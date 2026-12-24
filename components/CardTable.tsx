@@ -10,8 +10,7 @@ import { PlayingCard } from '../carte/PlayingCard';
 import { points } from '../carte/score';
 import { skinOf, type CardSkin } from '../carte/skin';
 import { whoDecides } from '../carte/turn';
-import { cardsLeft, outcomeText, sum, to, waitingFor } from '../carte/words';
-import { formatEuro } from '../balances';
+import { outcomeText, stakeText, to, waitingFor } from '../carte/words';
 import { giroLimitReached, isAllInAllowed } from '../gameState';
 import { haptic } from '../haptics';
 import type { MoveKind } from '../sync/cardMove';
@@ -21,11 +20,11 @@ import { AnteControls } from './HandControls';
 import { BotMark } from './BotMark';
 import { Button } from './Button';
 import { CardActions } from './CardActions';
+import { CardBet } from './CardBet';
 import { useBots } from './useBots';
 import { useSettled } from './useSettled';
 import { CardRow } from './CardRow';
-import { DeckCount } from './DeckCount';
-import { Sheet } from './Sheet';
+import { HandPoints } from './HandPoints';
 
 interface Props {
   store: GameStore; // for the app's players, who are moved from here
@@ -44,7 +43,6 @@ interface Props {
   moves: boolean; // the cards fly, or just appear
   onShare: () => void;
   onPlay: (playerId: string, kind: MoveKind, amountCents?: number) => boolean;
-  onVoid: () => void;
   onSkip: (playerId: string) => void;
   onCollect: () => void;
   onCloseBank: () => void;
@@ -78,8 +76,7 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
   </button>
 );
 
-export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single, game, cards, challengerId, me, sharing, missing, refused, message, skin: skinId, sound, moves, onShare, onPlay, onVoid, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
-  const [confirming, setConfirming] = useState<string | null>(null); // the hand it was asked about
+export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single, game, cards, challengerId, me, sharing, missing, refused, message, skin: skinId, sound, moves, onShare, onPlay, onSkip, onCollect, onCloseBank, onSeatChanges }) => {
   const [heldStep, setHeldStep] = useState<number | null>(null); // the step the own card is being looked at in
   const skin = skinOf(skinId);
   const view = buildTable(cards, game.currentDealerId, challengerId, missing ?? []);
@@ -103,39 +100,33 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
   const mine = me !== null && decider === me.id && connected;
   // A finished hand on show is not the next one: who is waited for is who plays that
   const nextMissing = [game.currentDealerId, challengerId].filter((id): id is string => !!id && !!missing?.includes(id));
-  const compact = mine && view.phase === 'bet'; // the keys need the room
+  // The bet is made looking at the own card alone: the keys need the room
+  const betting = mine && view.phase === 'bet';
+
+  const ownCard = (card: Card) => single
+    ? <PlayingCard card={card} skin={skin} />
+    : <Peek card={card} skin={skin} held={heldStep === cards.step} onHold={is => setHeldStep(is ? cards.step : null)} />;
 
   const side = (who: 'dealer' | 'challenger') => {
     const id = who === 'dealer' ? view.dealerId : view.challengerId;
     const shown = view[who];
     const own = me !== null && id === me.id && cards.hand && shown[0] === null ? cards.hand[who] : null;
-    const held = own !== null && (single || heldStep === cards.step);
-    const total = held ? points(own) : view[`${who}Points`];
+    const total = own !== null && (single || heldStep === cards.step) ? points(own) : view[`${who}Points`];
     return (
       <div
         role="group"
         aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
-        className={`card-panel ${compact ? 'flex items-center gap-2' : ''} min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'inset-shadow-turn' : ''}`}
+        className={`card-panel min-w-0 rounded-2xl bg-felt-deep ${decider !== null && decider === id ? 'inset-shadow-outline-gold' : ''}`}
       >
-        <div className={compact ? 'min-w-0 flex-1' : 'mb-1.5 flex items-baseline justify-between gap-2'}>
-          <span className="block min-w-0 truncate font-display text-lg leading-tight text-white">
-            {nameOf(id) || '—'}{playerOf(id)?.bot && <BotMark className="ml-1 text-felt-text" />}
-          </span>
-          <span className={`shrink-0 text-sm font-bold ${who === 'challenger' && view.betCents !== null ? 'text-gold-text tabular-nums' : 'text-felt-text'}`}>
-            {who === 'dealer' ? 'banco' : view.betCents !== null ? formatEuro(view.betCents / 100) : ''}
-          </span>
+        <div className="mb-1 flex h-7 items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate font-display text-xl leading-tight font-bold text-white">
+            {single && me !== null && id === me.id ? 'Tu' : nameOf(id) || '—'}{playerOf(id)?.bot && !single && <BotMark className="ml-1 text-felt-text" />}
+          </h2>
+          {total !== null ? <HandPoints half={total} />
+            : own ? <span className="shrink-0 text-note text-felt-text">tieni premuto</span>
+            : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">mazziere</span>}
         </div>
-        <div className={compact ? 'w-9 shrink-0' : undefined}><CardRow
-          cards={shown}
-          handId={view.handId}
-          skin={skin}
-          width={compact ? 36 : 58}
-          gap={-14}
-          cover={own && (single ? <PlayingCard card={own[0]} skin={skin} /> : <Peek card={own[0]} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} />)}
-        /></div>
-        {!compact && <p className={`mt-1.5 min-h-[20px] truncate text-sm font-bold leading-5 ${total !== null && total > 15 ? 'text-loss' : 'text-gold-text'}`}>
-          {total !== null ? sum(total) : own ? <span className="text-note font-medium text-felt-text">Tieni premuto</span> : ''}
-        </p>}
+        <CardRow cards={shown} handId={view.handId} skin={skin} width="var(--hand-card)" gap={-14} cover={own && ownCard(own[0])} />
       </div>
     );
   };
@@ -145,8 +136,9 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
     : open
       ? decider !== null && missing?.includes(decider)
         ? `Il telefono di ${nameOf(decider)} non è collegato`
-        : mine ? '' : `${nameOf(decider)} sta decidendo`
+        : mine ? (betting ? '' : 'Tocca a te!') : `${nameOf(decider)} sta decidendo`
       : view.voided ? 'Mano annullata' : '';
+  const stake = open ? stakeText(view, game.pot, nameOf, me?.id ?? null) : '';
 
   // One of the app's players has the bank: it deals, and passes it on, by itself. After «Annulla» it waits
   const botBank = playerOf(game.currentDealerId)?.bot === true && !bots.held;
@@ -160,31 +152,24 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
   );
 
   // Between two banks, with no hand to show, the antes stand alone as with a real deck
-  const alone = !game.roundActive && view.phase === 'deal';
+  const antesOnly = !game.roundActive && view.phase === 'deal';
 
   let actions: React.ReactNode;
   if (open) {
     actions = (
       <>
-        {unshared ? <ShareAgain onShare={onShare} /> : mine && (
+        {unshared ? <ShareAgain onShare={onShare} /> : mine && !betting && (
           <CardActions
-            key={view.handId}
-            phase={view.phase === 'bet' ? 'bet' : 'cards'}
-            ante={game.ante}
-            pot={game.pot}
-            allInDisabled={!isAllInAllowed(game)}
             sound={sound}
             disabled={!settled}
-            onBet={cents => onPlay(me.id, 'bet', cents)}
             onCard={() => onPlay(me.id, 'card')}
             onStand={() => onPlay(me.id, 'stand')}
           />
         )}
-        {!compact && <Button variant="quiet" className="self-center" onClick={() => setConfirming(view.handId)}>Annulla questa mano</Button>}
       </>
     );
   } else if (!game.roundActive) {
-    actions = <AnteControls message={alone ? message : null} disabled={!settled} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
+    actions = <AnteControls message={message} meId={me?.id ?? null} bare={!antesOnly} disabled={!settled} game={game} sound={sound} onCollect={onCollect} onSeatChanges={onSeatChanges} />;
   } else {
     actions = (
       <>
@@ -213,7 +198,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
   }
 
   return (
-    <div data-cards-move={moves || undefined} className="hand-controls card-controls mt-auto flex flex-col justify-center">
+    <div data-cards-move={moves || undefined} className="hand-controls card-controls mt-auto flex flex-col">
       {refused && (
         <p role="alert" className="rounded-xl bg-black/30 px-3 py-2 text-center text-sm font-semibold text-loss">
           Non riesco a dare le carte: le regole di Firebase vanno aggiornate.
@@ -222,28 +207,39 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
       {(sharing === 'offline' || sharing === 'error') && (
         <p className="text-center text-sm text-felt-text">Gli altri telefoni non si aggiornano: controlla la connessione.</p>
       )}
-      {!alone && (
-        <div className="grid grid-cols-2 gap-2.5" data-compact={compact || undefined}>
-          {side('dealer')}
+      {betting ? (
+        <CardBet
+          key={view.handId}
+          card={ownCard(cards.hand!.challenger[0])}
+          hint={single ? undefined : 'Tieni premuta la carta per guardarla'}
+          ante={game.ante}
+          pot={game.pot}
+          allInDisabled={!isAllInAllowed(game)}
+          sound={sound}
+          disabled={!settled}
+          onPlay={(cents, move) => { if (onPlay(me.id, 'bet', cents)) onPlay(me.id, move); }}
+        />
+      ) : !antesOnly && (
+        <div className="grid grid-cols-2 gap-2.5">
           {side('challenger')}
+          {side('dealer')}
         </div>
       )}
-      <div className={alone ? 'sr-only' : 'text-center'}>
-        <p role="status" data-testid="card-status" className={said ? 'font-display text-figure leading-tight text-white' : undefined}>{said}</p>
-        {message && !alone
-          ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-xs leading-5 text-white truncate">{message}</p>
+      <div className={antesOnly || betting ? 'sr-only' : 'text-center'}>
+        <p role="status" data-testid="card-status" className={said ? 'font-display text-2xl leading-tight font-bold text-white' : undefined}>{said}</p>
+        {message && !antesOnly
+          ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-sm leading-5 text-white truncate">{message}</p>
+          : stake
+          ? <p className="mt-1 text-base">{stake}</p>
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-body font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
-          : theirs
-          ? <p className="text-lead font-semibold text-white">
+          : theirs && (
+            <p className="text-lead font-semibold text-white">
               {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa il mazzo' : 'sta per dare le carte'}`}
             </p>
-          : !mine && !alone && <p className="text-sm text-felt-text"><DeckCount left={view.left}>{cardsLeft(view.left)}</DeckCount></p>}
+          )}
       </div>
       {actions}
-      {open && confirming !== null && confirming === view.handId && (
-        <VoidDialog onCancel={() => setConfirming(null)} onConfirm={() => { setConfirming(null); onVoid(); }} />
-      )}
     </div>
   );
 };
@@ -253,19 +249,6 @@ const ShareAgain: React.FC<{ onShare: () => void }> = ({ onShare }) => (
     <p className="text-center text-body text-felt-text">Ognuno vede la sua carta sul proprio telefono: per giocare bisogna condividere la partita.</p>
     <Button size="lg" className="w-full" onClick={onShare}>Condividi la partita</Button>
   </>
-);
-
-const VoidDialog: React.FC<{ onCancel: () => void; onConfirm: () => void }> = ({ onCancel, onConfirm }) => (
-  <Sheet title="Annullare questa mano?" bare onClose={onCancel}>
-    <div className="p-5">
-      <h3 className="font-display text-xl text-white">Annullare questa mano?</h3>
-      <p className="mt-2 text-sm text-felt-soft">Nessun soldo si muove e le carte si danno di nuovo. Tutti leggeranno che la mano è stata annullata.</p>
-      <div className="mt-4 flex justify-end gap-3">
-        <Button variant="secondary" size="sm" data-autofocus onClick={onCancel}>No, si continua</Button>
-        <Button variant="danger" size="sm" onClick={onConfirm}>Sì, annulla la mano</Button>
-      </div>
-    </div>
-  </Sheet>
 );
 
 export default CardTable;

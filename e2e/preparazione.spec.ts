@@ -1,6 +1,6 @@
 // The first screen: how to play, who plays, the rules in a line, and the button to start always in reach.
 import { expect, test, type Page } from '@playwright/test';
-import { addPlayer, nameFields, openSetup } from './helpers';
+import { addPlayer, menuItem, nameFields, openSetup } from './helpers';
 
 const PHONE = { width: 390, height: 664 };
 const start = (page: Page) => page.getByRole('button', { name: 'Inizia partita' });
@@ -95,7 +95,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await panel.getByRole('button', { name: 'Fatto' }).click();
   await expect(line).toContainText('Imposta 0,20 €');
   await start(page).click();
-  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,40 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raccogli le imposte · 0,40 €' })).toBeVisible();
 });
 
 test('where there is room the rules are always open', async ({ page }) => {
@@ -131,4 +131,43 @@ test('the arrows keep the focus while a player moves', async ({ page }) => {
   await page.keyboard.press('Enter');
   expect(await names(page)).toEqual(['Giocatore 2', 'Anna', 'Giocatore 1']);
   await expect(page.getByRole('button', { name: 'Sposta su Giocatore 1' })).toBeFocused(); // at the end only up is left
+});
+
+test('who plays on this phone is said before starting, and proposed again', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openSetup(page);
+  const row = page.getByRole('button', { name: /^Su questo telefono gioca/ });
+  const panel = page.getByRole('dialog', { name: 'Chi gioca su questo telefono?' });
+  await expect(row).toContainText('nessuno');
+  await nameFields(page).first().fill('Anna');
+  await row.click();
+  await expect(panel.getByRole('button', { name: 'Nessuno: fa solo da tavolo' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Giocatore 2' }).click();
+  await expect(panel).toBeHidden();
+  await expect(row).toContainText('Giocatore 2');
+  await start(page).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(menuItem(page, /^Io sono/)).toContainText('Giocatore 2');
+  await page.keyboard.press('Escape');
+  await leave(page);
+  await expect(row).toContainText('Giocatore 2');
+
+  // Who goes away does not play here any more
+  await addPlayer(page, 'Bruno');
+  await page.getByRole('button', { name: 'Rimuovi Giocatore 2' }).click();
+  await expect(row).toContainText('nessuno');
+  await start(page).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(menuItem(page, /^Io sono/)).toContainText('nessuno');
+  await page.keyboard.press('Escape');
+  await leave(page);
+
+  // The app's players are not offered, and alone there is nothing to ask
+  await mode(page, 'Uso le carte in app').click();
+  await page.getByRole('button', { name: "Aggiungi un avversario dell'app" }).click();
+  await row.click();
+  await expect(panel.locator('[aria-pressed]')).toHaveText(['Anna', 'Bruno', 'Nessuno: fa solo da tavolo']);
+  await page.keyboard.press('Escape');
+  await mode(page, 'Gioco da solo').click();
+  await expect(row).toHaveCount(0);
 });

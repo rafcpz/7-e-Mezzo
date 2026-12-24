@@ -1,14 +1,13 @@
 // A player's own phone with the app's cards: the two hands and, in their phase, the keys. It draws the
 // public table of the snapshot; the one covered card it knows came to this phone alone. It must not
 // import the game store, the coin sounds or the coin plate.
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlayingCard } from '../carte/PlayingCard';
 import type { Card } from '../carte/deck';
 import { points } from '../carte/score';
 import { skinOf } from '../carte/skin';
 import { whoDecides } from '../carte/turn';
-import { outcomeText, sum, to, waitingFor } from '../carte/words';
-import { formatBalance, formatEuro } from '../balances';
+import { outcomeText, stakeText, to, waitingFor } from '../carte/words';
 import { haptic } from '../haptics';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
 import type { TableView } from '../sync/tableView';
@@ -18,10 +17,10 @@ import type { WatchPhase } from '../sync/watchState';
 import { BotMark } from './BotMark';
 import { Button } from './Button';
 import { CardActions } from './CardActions';
+import { CardBet, type FirstMove } from './CardBet';
 import { CardRow } from './CardRow';
-import { DeckCount } from './DeckCount';
+import { HandPoints } from './HandPoints';
 import { useSettled } from './useSettled';
-import { balanceTone } from './PlayerStrip';
 
 interface Props {
   roomId: string;
@@ -47,7 +46,16 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   useTurnChime(myTurn && !over ? `${table.handId}:${table.phase === 'dealer'}` : null, chime);
 
   const myCard = link.card && link.card.playerId === me.id && link.card.handId === table.handId ? link.card.card : null;
-  const watching = me.id !== table.dealerId && me.id !== table.challengerId;
+
+  // The bet and the first move are one tap here and two moves on the way: the second one goes as soon as the
+  // table shows the first. Should this phone go away in between, «Carta» and «Sto» are still there.
+  const [followUp, setFollowUp] = useState<{ handId: string | null; move: FirstMove } | null>(null);
+  useEffect(() => {
+    if (!followUp || (followUp.handId === table.handId && table.phase === 'bet')) return;
+    setFollowUp(null);
+    if (followUp.handId === table.handId && table.phase === 'challenger' && table.challenger.length === 1) link.play(followUp.move);
+  }, [followUp, table.step]);
+
   const side = (who: 'dealer' | 'challenger') => {
     const id = who === 'dealer' ? table.dealerId : table.challengerId;
     const mine = id === me.id;
@@ -55,29 +63,25 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
     const secret = mine && covered && myCard !== null;
     const cards = secret ? [myCard, ...table[who].slice(1)] : table[who];
     const total = secret ? points(cards as Card[]) : table[`${who}Points`];
-    const role = who === 'dealer' ? 'banco' : table.betCents !== null ? `ha puntato ${formatEuro(table.betCents / 100)}` : '';
     return (
       <section
         role="group"
         aria-label={mine ? 'Le tue carte' : `Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
-        className={`card-panel min-w-0 rounded-2xl bg-[rgba(9,33,20,.5)] ${decider !== null && decider === id ? 'inset-shadow-turn' : ''}`}
+        className={`card-panel min-w-0 rounded-2xl bg-felt-deep ${decider !== null && decider === id ? 'inset-shadow-outline-gold' : ''}`}
       >
-        <div className="mb-1.5 flex items-baseline justify-between gap-3">
-          <h2 className="min-w-0 truncate font-display text-lg leading-tight text-white">
-            {mine ? 'Le tue carte' : nameOf(id) || '—'}
+        <div className="mb-1 flex h-7 items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate font-display text-xl leading-tight font-bold text-white">
+            {mine ? 'Tu' : nameOf(id) || '—'}
             {snapshot.players.find(p => p.id === id)?.bot && <BotMark className="ml-1 text-felt-text" />}
-            {role && !(mine && who === 'challenger') && <span className="ml-2 font-sans text-sm font-medium text-felt-text">{role}</span>}
           </h2>
-          <span className={`shrink-0 font-bold ${mine ? 'text-lg leading-tight' : 'text-sm'} ${total !== null && total > 15 ? 'text-loss' : 'text-gold-text'}`}>
-            {total !== null ? sum(total) : ''}
-          </span>
+          {total !== null ? <HandPoints half={total} /> : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">mazziere</span>}
         </div>
         <CardRow
           cards={cards}
           handId={table.handId}
           skin={skin}
-          width={mine ? 66 : watching ? 52 : 40}
-          gap={8}
+          width="var(--hand-card)"
+          gap={-14}
           // Never turned over: its owner has seen it from the start
           cover={mine && cards[0] && <PlayingCard card={cards[0]} skin={skin} />}
         />
@@ -89,19 +93,19 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
       </section>
     );
   };
-  // One's own cards are nearer, at the bottom; who watches has the challenger's there
-  const below = table.dealerId === me.id ? 'dealer' : 'challenger';
-  const above = below === 'dealer' ? 'challenger' : 'dealer';
-
+  // The bet is made looking at the own card alone: the keys need the room
+  const betting = myTurn && table.phase === 'bet' && !over;
   const said = table.phase === 'done'
     ? outcomeText(table, nameOf, me.id)
     : open
       ? myTurn
-        ? ''
+        ? betting ? '' : 'Tocca a te!' // the heading of the bet says it
         : table.missing.includes(decider ?? '')
           ? `Il telefono di ${nameOf(decider)} non è collegato`
           : `${nameOf(decider)} sta decidendo`
       : table.voided ? 'Mano annullata' : '';
+
+  const stake = open ? stakeText(table, snapshot.pot, nameOf, me.id) : '';
 
   // The next hand: also while the last one is still on show
   const next = !open ? snapshot.challengerId : null;
@@ -109,7 +113,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   const missing = next ? [snapshot.dealerId, next].filter((id): id is string => !!id && table.missing.includes(id)) : [];
   const passed = !open && !next;
   const limit = snapshot.giriPerDealer;
-  const off = !settled || link.pending || link.host === false || phase !== 'live';
+  const off = !settled || link.pending || (followUp !== null && !link.noAnswer) || link.host === false || phase !== 'live';
 
   const news = over
     ? null
@@ -123,52 +127,33 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
 
   return (
     <div data-cards-move="auto" className="card-play">
-      <header className="flex items-end justify-between gap-3 rounded-2xl bg-[rgba(9,33,20,.5)] px-3 py-1.5">
-        <div className="min-w-0">
-          <p className="truncate font-display text-lg leading-tight text-white">{me.name}</p>
-          <p
-            data-testid="my-balance"
-            aria-label={`Il tuo saldo: ${formatBalance(me.balance)}`}
-            className={`font-display text-figure-lg leading-none tabular-nums ${balanceTone(me.balance)}`}
-          >
-            {formatBalance(me.balance)}
-          </p>
+      {!betting && (
+        <div className="grid min-w-0 grid-cols-2 gap-2.5">
+          {side('challenger')}
+          {side('dealer')}
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-sm leading-tight text-felt-text">
-            Piatto <span data-testid="pot-amount" className="ml-1 font-display text-2xl leading-none text-gold-text tabular-nums">{formatEuro(snapshot.pot)}</span>
-          </p>
-          <p className="mt-1 min-h-[18px] text-note leading-[18px] text-felt-text">
-            {open && table.challengerId === me.id && table.betCents !== null
-              ? `Hai puntato ${formatEuro(table.betCents / 100)}`
-              : <DeckCount left={table.left}>{table.left === 1 ? '1 carta' : `${table.left} carte`} nel mazzo</DeckCount>}
-          </p>
-        </div>
-      </header>
-
-      <div className="flex min-w-0 flex-col gap-2.5">
-        {side(above)}
-        {side(below)}
-      </div>
+      )}
 
       <div className="flex min-w-0 flex-col gap-2.5">
         <div className={said ? 'text-center' : 'sr-only'}>
-          <p role="status" data-testid="card-status" className="font-display text-2xl leading-tight text-white">{said}</p>
+          <p role="status" data-testid="card-status" className="font-display text-2xl leading-tight font-bold text-white">{said}</p>
+          {stake && <p className="mt-1 text-base">{stake}</p>}
         </div>
         {news && <p role="alert" className="rounded-xl bg-black/30 px-3 py-2 text-center text-sm font-semibold text-loss">{news}</p>}
-        {!over && myTurn && (
-          <CardActions
+        {betting ? (
+          <CardBet
             key={table.handId}
-            phase={table.phase === 'bet' ? 'bet' : 'cards'}
+            card={<PlayingCard card={myCard} skin={skin} />}
+            hint={myCard ? undefined : 'La tua carta sta arrivando'}
             ante={snapshot.ante}
             pot={snapshot.pot}
             allInDisabled={!snapshot.allInAllowed}
             sound
             disabled={off}
-            onBet={cents => link.play('bet', cents)}
-            onCard={() => link.play('card')}
-            onStand={() => link.play('stand')}
+            onPlay={(cents, move) => { setFollowUp({ handId: table.handId, move }); link.play('bet', cents); }}
           />
+        ) : !over && myTurn && (
+          <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} />
         )}
         {!over && next && (
           <div className="flex flex-col gap-2 text-center text-body text-felt-text">

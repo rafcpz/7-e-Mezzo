@@ -36,7 +36,7 @@ export const Sheet: React.FC<Props> = ({ title, onClose, closeLabel = 'Chiudi', 
     >
       {!bare && (
         <div className="flex shrink-0 items-center justify-between px-5 pt-4 pb-1">
-          <h3 className="font-display text-xl text-white">{title}</h3>
+          <h3 className="font-display text-2xl font-bold text-white">{title}</h3>
           <button type="button" onClick={onClose} aria-label={closeLabel} className="grid min-h-[44px] min-w-[44px] place-items-center rounded-xl text-felt-soft"><X size={20} /></button>
         </div>
       )}

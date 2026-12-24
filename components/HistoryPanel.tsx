@@ -29,7 +29,7 @@ export const HistoryPanel: React.FC<Props> = ({ logs, onClose }) => {
   // The pot after each entry, replayed from the movements (newest entries are at the top)
   const pots = potAfterLogs(logs);
   return (
-    <Sheet title="Storico" closeLabel="Chiudi lo storico" onClose={onClose}>
+    <Sheet title="Storico delle mani" closeLabel="Chiudi lo storico" onClose={onClose}>
       <ul className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 divide-y divide-white/10">
         {logs.length === 0 ? (
           <li className="py-8 text-center text-felt-faint">Nessun movimento registrato</li>

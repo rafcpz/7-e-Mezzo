@@ -1,19 +1,18 @@
 // «Io sono»: the phone that runs the table belongs to one of the players too.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { APP, closeSharePanel, newContext, newPhone, openSharePanel, roomIdOf, startGame, startShared, watchAs } from './helpers';
+import { APP, closeSharePanel, fromMenu, newContext, newPhone, openSharePanel, roomIdOf, startGame, startShared, watchAs } from './helpers';
 
 const seat = (page: Page, name: string) =>
   page.getByTestId('seat').and(page.getByRole('button', { name, exact: true }));
 const mine = (page: Page) => page.getByTestId('my-seat');
 const controls = (page: Page) => page.locator('.hand-controls');
-const myTurn = (page: Page) => controls(page).getByText('Tocca a te');
+const myTurn = (page: Page) => controls(page).getByRole('heading', { name: /^Tocca a te!/ });
 const picker = (page: Page) => page.getByRole('dialog', { name: 'Chi sei?' });
 // A held name says so after it, so the button's name only starts with the player's
 const choice = (page: Page, name: string) => picker(page).getByRole('button', { name: new RegExp(`^${name}`) });
 
 async function openPicker(page: Page) {
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: /^Io sono/ }).click();
+  await fromMenu(page, /^Io sono/);
   await expect(picker(page)).toBeVisible();
 }
 
@@ -58,14 +57,16 @@ test('the table knows who you are: your seat, your turn and its sound', async ({
   await expect(host.getByRole('button', { name: /^Vince Bruno/ })).toBeVisible();
 
   // Sound off, no chime
-  await host.getByRole('button', { name: 'Spegni il suono' }).click();
+  await host.getByRole('button', { name: 'Menu' }).click();
+  await host.getByRole('switch', { name: 'Suoni' }).click();
+  await host.keyboard.press('Escape');
   await seat(host, 'Anna').click();
   await expect(myTurn(host)).toBeVisible();
   await host.waitForTimeout(300);
   expect(await chimeNotes(host)).toBe(2);
 
   // Your own hand is played right here
-  await controls(host).getByRole('button', { name: 'Imposta', exact: true }).click();
+  await controls(host).getByRole('button', { name: /^Imposta/ }).click();
   await host.getByRole('button', { name: /^Vinci tu/ }).click();
   await expect(seat(host, 'Anna')).toContainText('0,00 €');
 
@@ -146,7 +147,7 @@ for (const keys of ['away', 'out', 'editing'] as const) {
       // An amount the dealer typed first keeps the keys out
       if (keys === 'out') await host.getByRole('button', { name: 'Aggiungi 0,50 €' }).click();
       await player.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-      await player.getByRole('button', { name: /^Proponi/ }).click();
+      await player.getByRole('button', { name: /^Punta 0/ }).click();
       await expect(host.getByTestId('proposal-notice')).toBeVisible();
       if (keys === 'editing') await host.getByRole('button', { name: 'Modifica' }).click();
       const places = () => host.locator('.hand-controls button, .play-table button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
@@ -162,7 +163,8 @@ for (const keys of ['away', 'out', 'editing'] as const) {
 
       const message = host.getByRole('status').filter({ hasText: 'Anna è già su un altro telefono' });
       await expect(message).toBeInViewport({ ratio: 1 });
-      await expect(host.getByTestId('proposal-notice')).toBeVisible();
+      // While editing, the proposed amount is the one in the field: there is nothing to offer
+      if (keys !== 'editing') await expect(host.getByTestId('proposal-notice')).toBeVisible();
       await expect(mine(host)).toHaveCount(0);
       // On a phone on its side any hint line between the keys and the outcomes moves them by half its height
       const allowed = keys === 'out' && width > height ? 8 : 0;
@@ -171,7 +173,8 @@ for (const keys of ['away', 'out', 'editing'] as const) {
       expect(Math.max(...after.map((top, i) => Math.abs(top - before[i])))).toBeLessThan(allowed + 1);
       const covered = await message.evaluate((el) => {
         const m = el.getBoundingClientRect();
-        return [...document.querySelectorAll('button, [data-testid="pot-total"], [data-testid="proposal-notice"], [data-testid="bet-amount"]')].filter((b) => {
+        // «Usa» takes the tap around it too, which draws nothing
+        return [...document.querySelectorAll('button:not([data-testid="proposal-notice"] + button), [data-testid="proposal-notice"] + button > span, [data-testid="pot-total"], [data-testid="proposal-notice"], [data-testid="bet-amount"]')].filter((b) => {
           const r = b.getBoundingClientRect();
           return r.left < m.right - .5 && m.left < r.right - .5 && r.top < m.bottom - .5 && m.top < r.bottom - .5;
         }).map((b) => b.textContent);
@@ -187,7 +190,7 @@ test('a new evening starts with nobody', async ({ browser }) => {
   const host = await context.newPage();
   await startGame(host, { players: ['Anna'] });
   await iAm(host, 'Anna');
-  await host.getByRole('button', { name: 'Esci dalla partita' }).click();
+  await fromMenu(host, 'Chiudi la serata');
   await host.getByRole('button', { name: 'Esci', exact: true }).click();
   expect(await host.evaluate(() => localStorage.getItem('7-e-mezzo:io-sono'))).toBeNull();
   await context.close();
