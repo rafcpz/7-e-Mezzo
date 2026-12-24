@@ -513,14 +513,18 @@ test('the bet cannot be below the ante or above the pot', async ({ browser }) =>
   await field.fill('0,90');
   await expect(viewer.getByRole('alert')).toContainText('La puntata non può superare il piatto!');
   await expect(proposeButton(viewer)).toBeDisabled();
+  // The first giro: the whole pot is «banco», which cannot be called yet
   await field.fill('0,80');
+  await expect(viewer.getByRole('alert')).toContainText('Al primo giro si punta al massimo 0,60 €');
+  await expect(proposeButton(viewer)).toBeDisabled();
+  await field.fill('0,60');
   await expect(proposeButton(viewer)).toBeEnabled();
   await field.fill('0,20');
   await expect(proposeButton(viewer)).toBeEnabled();
   await expect(hint).toHaveCount(0);
 
   // And on the dealer's, which does not trust the page that wrote the proposal
-  for (const [uid, amountCents] of [['poco', 10], ['troppo', 90]] as const) {
+  for (const [uid, amountCents] of [['poco', 10], ['troppo', 90], ['banco', 80]] as const) {
     await writeProposal(viewer, roomId, { uid, player: 'Giocatore 2', amountCents });
     await expect.poll(() => answerTo(viewer, roomId, uid)).toBe('rejected');
   }

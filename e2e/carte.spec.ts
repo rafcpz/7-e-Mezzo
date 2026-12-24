@@ -1,7 +1,7 @@
 // Playing with the app's own cards: the central phone deals and shows the table, each player holds
 // their covered card on their own phone. Local channel: each page is one phone.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { APP, closeSharePanel, newContext, openSetup, openSharePanel, roomIdOf, setupWithCards, stackDeck, startWithCards, watchAs } from './helpers';
+import { allowBanco, APP, closeSharePanel, newContext, openSetup, openSharePanel, roomIdOf, setupWithCards, stackDeck, startWithCards, watchAs } from './helpers';
 
 const CHANNEL = '7-e-mezzo:canale-locale:';
 const seat = (page: Page, name: string) => page.getByTestId('seat').and(page.getByRole('button', { name, exact: true }));
@@ -447,6 +447,7 @@ test.describe("a player's phone", () => {
 
   test('seven and a half stops by itself, and the bank is broken', async ({ browser }) => {
     const context = await newContext(browser);
+    await allowBanco(context);
     const { host, marco, anna } = await threePhones(context, ['coppe-7', 'spade-6', 'spade-9', 'bastoni-7']);
     await dealTo(marco, 'ad Anna').click();
     await bet(anna, 3);
@@ -662,6 +663,7 @@ test('the question about calling off a hand goes away with that hand', async ({ 
 
 test('a bet one cent over the pot is not offered', async ({ browser }) => {
   const context = await newContext(browser);
+  await allowBanco(context);
   const host = await context.newPage();
   const link = await startWithCards(host, ['Marco', 'Anna']); // 0,40 in the pot: 0,41 − 0,40 is a hair under a cent
   await iAm(host, 'Marco');

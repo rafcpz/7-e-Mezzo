@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { addPlayer, setAnte } from './helpers';
+import { addPlayer, allowBanco, setAnte } from './helpers';
 
 const APP = '/7-e-Mezzo/';
 
@@ -164,6 +164,7 @@ test('the menu closes on Escape and on a tap outside it', async ({ page }) => {
 });
 
 test('5 and 10 cent coins unlock once the bet reaches the minimum', async ({ page }) => {
+  await allowBanco(page);
   await startGame(page);                       // ante 0,20, pot 0,40
   const c5 = page.getByRole('button', { name: 'Aggiungi 0,05 €' });
   const c10 = page.getByRole('button', { name: 'Aggiungi 0,10 €' });
@@ -206,6 +207,7 @@ test('5 and 10 cent coins unlock once the bet reaches the minimum', async ({ pag
 });
 
 test('5 € and 10 € banknotes: bet buttons, paper on the plate, big payouts', async ({ page }) => {
+  await allowBanco(page);
   await startGame(page, { ante: '5,00' });      // 2 players: two 5 € notes are thrown in, pot 10,00 €
   await expect(pot(page)).toHaveText('10,00 €');
   await waitForPlateIdle(page);
@@ -585,3 +587,21 @@ for (const [width, height] of [[340, 740], [350, 740], [360, 740], [375, 740], [
     expect(new Set(rows).size).toBe(1);
   });
 }
+
+test('at the first giro no way of betting takes the whole pot', async ({ page }) => {
+  await startGame(page, { players: ['Anna', 'Bruno'], ante: '0.20' });
+  await expect(pot(page)).toHaveText('0,80 €');
+  const coin = (amount: string) => page.getByRole('button', { name: `Aggiungi ${amount} €`, exact: true });
+  const wins = page.getByRole('button', { name: /Vince il banco/ });
+  await coin('0,50').click();
+  await expect(coin('0,20')).toBeDisabled();
+  await coin('0,10').click();
+  await expect(coin('0,05')).toBeDisabled();
+  await expect(wins).toBeEnabled();
+  await page.getByRole('button', { name: 'Altro', exact: true }).click();
+  await page.getByLabel('Puntata in euro').fill('0,80');
+  await expect(page.getByRole('alert')).toContainText('Al primo giro si punta al massimo 0,60 €');
+  await expect(wins).toBeDisabled();
+  await page.getByLabel('Puntata in euro').fill('0,60');
+  await expect(wins).toBeEnabled();
+});

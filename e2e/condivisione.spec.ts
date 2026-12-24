@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { APP, balance, newContext, openSharePanel, potOf, startGame, startShared } from './helpers';
+import { allowBanco, APP, balance, newContext, openSharePanel, potOf, startGame, startShared } from './helpers';
 
 test('a player watches the table live', async ({ browser }) => {
   const context = await newContext(browser);
@@ -34,6 +34,7 @@ test('a player watches the table live', async ({ browser }) => {
 
 test('a sbancato shows its amount once, in the history and to the viewer', async ({ browser }) => {
   const context = await newContext(browser);
+  await allowBanco(context);
   const host = await context.newPage();
   const viewer = await context.newPage();
   const link = await startShared(host);
