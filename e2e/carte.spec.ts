@@ -698,3 +698,31 @@ test('«Bene banco» and «Carta e banco» bet the whole pot, after seeing the o
   await expect(cardsIn(panel(host, 'Bruno'))).toHaveCount(1);
   await expect(status(host)).toHaveText('Tocca a te!');
 });
+
+test('the cards fly in without widening the page of who looks on, which would swell the table', async ({ browser }) => {
+  // As on a real phone: there a page wider than the screen is laid out again, with the coins' canvas
+  const context = await newContext(browser, { viewport: { width: 360, height: 760 }, isMobile: true, hasTouch: true });
+  const host = await context.newPage();
+  await stackDeck(host, ['coppe-2', 'spade-2', 'bastoni-1', 'denari-1']);
+  const link = await startWithCards(host);
+  const marco = await watchAs(context, link, 'Marco');
+  const anna = await watchAs(context, link, 'Anna');
+  const bruno = await watchAs(context, link, 'Bruno');
+  await expect(bruno.getByTestId('watch-table')).toBeVisible();
+  await bruno.evaluate(() => {
+    const w = window as unknown as { widest: number };
+    w.widest = innerWidth;
+    const look = () => { w.widest = Math.max(w.widest, innerWidth, document.documentElement.scrollWidth); requestAnimationFrame(look); };
+    look();
+  });
+  await dealTo(marco, 'ad Anna').click();
+  await anna.getByRole('button', { name: /^Imposta/ }).click();
+  await anna.getByRole('button', { name: /^Sto/ }).click();
+  for (const held of [2, 3]) {
+    await marco.getByRole('button', { name: 'Carta', exact: true }).click();
+    await expect(cardsIn(panel(bruno, 'Marco'))).toHaveCount(held);
+    await bruno.waitForTimeout(500); // the flight
+  }
+  expect(await bruno.evaluate(() => (window as unknown as { widest: number }).widest)).toBe(360);
+  await context.close();
+});
