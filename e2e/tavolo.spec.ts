@@ -10,8 +10,10 @@ test.use({
     executablePath: chromiumPath,
     args: [
       '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-webgpu-adapter=swiftshader',
-      // On Windows the page is put together with Direct3D: with this the device is lost at the first drawing
-      ...(process.platform === 'win32' ? [] : ['--use-angle=vulkan']),
+      // The page is put together on Chromium's own software driver too. 'vulkan' looks for one on the machine: without it
+      // there is no device, or the page is put together without the GPU and the WebGPU canvas stays out of the screenshots.
+      // On Windows the page is put together with Direct3D: with 'vulkan' the device is lost at the first drawing
+      ...(process.platform === 'win32' ? [] : ['--use-angle=swiftshader']),
     ],
   },
 });
@@ -109,6 +111,8 @@ test('the WebGPU table takes over, comes to rest and changes light', async ({ pa
   await page.waitForTimeout(300);
   await still(page);
   const plain = await plateColour(page);
+  // Porcelain in every channel: the WebGPU plate is in the screenshot, not the green felt under a canvas that is missing
+  for (const colour of [warm, plain]) expect(Math.min(...colour)).toBeGreaterThan(150);
   expect(warm[0] / warm[2]).toBeGreaterThan(plain[0] / plain[2] + .03); // redder under the halogen lamp
 
   // The choice is kept
