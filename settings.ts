@@ -1,4 +1,5 @@
 import type { GameRules } from './types';
+import type { SavedSeat } from './setupSeats';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
@@ -6,7 +7,7 @@ export const SETTINGS_KEY = '7-e-mezzo:impostazioni';
 /** 'auto' (until the user touches the switch) follows prefers-reduced-motion; 'full' and 'none' are their choice. */
 export type Motion = 'auto' | 'full' | 'none';
 export type TableLight = 'alogena' | 'diffusa';
-/** «Con il nostro mazzo» or «Con le carte dell'app». */
+/** «Ho un mazzo di carte», or the app's cards. */
 export type DeckChoice = 'nostro' | 'app';
 
 /** The decks this version draws, the first is the default. Only names here: the drawings (carte/skin.ts)
@@ -20,13 +21,22 @@ export const CARD_SKINS = [
 ] as const;
 export type CardSkinId = (typeof CARD_SKINS)[number]['id'];
 
+export interface LastGame {
+  ante: number;
+  rules: GameRules;
+  deck: DeckChoice;
+  alone?: true;        // «Gioco da solo»: the app's cards with one person
+  table?: SavedSeat[]; // who sat at the last game with others, and who of them played on this phone
+  solo?: SavedSeat[];  // and at the last one alone
+}
+
 export interface Settings {
   sound: boolean;
   motion: Motion;
   motionNoticeDismissed: boolean; // the user chose "Va bene così" on the reduced-motion notice
   light: TableLight; // the lamp over the table, in the WebGPU drawing only
   cardSkin: string; // how this phone draws the app's cards; ids in carte/skin.ts
-  lastGame: { ante: number; rules: GameRules; deck: DeckChoice } | null; // the setup proposes these next time
+  lastGame: LastGame | null; // the setup proposes these next time
 }
 
 export const DEFAULT_SETTINGS: Settings = { sound: true, motion: 'auto', motionNoticeDismissed: false, light: 'alogena', cardSkin: CARD_SKINS[0].id, lastGame: null };
@@ -40,15 +50,29 @@ const defaultStorage = (): Storage | undefined => {
   }
 };
 
+const parseSeats = (v: unknown): SavedSeat[] | undefined =>
+  Array.isArray(v) && v.every(s => typeof s === 'object' && s !== null && typeof s.name === 'string')
+    ? v.map(({ name, bot, me }) => ({ name, ...(bot === true ? { bot } : {}), ...(me === true ? { me } : {}) }))
+    : undefined;
+
 const parseLastGame = (v: unknown): Settings['lastGame'] => {
   if (typeof v !== 'object' || v === null) return null;
-  const { ante, rules, deck } = v as { ante?: unknown; rules?: unknown; deck?: unknown };
+  const { ante, rules, deck, alone, table, solo } = v as Record<string, unknown>;
   if (typeof ante !== 'number' || !Number.isFinite(ante) || ante <= 0) return null;
   if (typeof rules !== 'object' || rules === null) return null;
   const { allowAllInFirstGiro, giriPerDealer } = rules as Record<string, unknown>;
   if (typeof allowAllInFirstGiro !== 'boolean') return null;
   if (giriPerDealer !== null && !(typeof giriPerDealer === 'number' && Number.isInteger(giriPerDealer) && giriPerDealer >= 1)) return null;
-  return { ante, rules: { allowAllInFirstGiro, giriPerDealer }, deck: deck === 'app' ? 'app' : 'nostro' };
+  const seats = parseSeats(table);
+  const soloSeats = parseSeats(solo);
+  return {
+    ante,
+    rules: { allowAllInFirstGiro, giriPerDealer },
+    deck: deck === 'app' ? 'app' : 'nostro',
+    ...(alone === true ? { alone } : {}),
+    ...(seats ? { table: seats } : {}),
+    ...(soloSeats ? { solo: soloSeats } : {}),
+  };
 };
 
 // Never throws: missing, unreadable or wrongly typed data gives the defaults.

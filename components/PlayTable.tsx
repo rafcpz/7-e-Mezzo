@@ -1,5 +1,6 @@
-// The dealer's screen: the table seen from above and in relief, the plate in the middle and the players
-// around it, each in a fixed place in table order. A tap on a seat chooses who plays.
+// The table seen from above and in relief, the plate in the middle and the players around it, each in a fixed
+// place in table order. On the dealer's screen a tap on a seat chooses who plays; on a player's phone
+// (WatchTable) it is only to be looked at.
 import React, { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Check } from 'lucide-react';
 import { Player } from '../types';
@@ -7,7 +8,6 @@ import { formatBalance, formatEuro } from '../balances';
 import CoinPlate, { type CoinPlateHandle } from '../tavolo/CoinPlate';
 import type { Motion, TableLight } from '../settings';
 import { SEAT_PAD, balanceSize, tableLayout } from '../tavolo/tableLayout';
-import { balanceTone } from './PlayerStrip';
 import { BotMark } from './BotMark';
 
 interface Props {
@@ -15,11 +15,13 @@ interface Props {
   dealerId: string | null;
   challengerId: string;
   meId?: string | null;        // the player this phone belongs to
+  asYou?: boolean;             // nobody else looks at this screen: that player's seat just says «Tu»
+  alone?: boolean;             // all the others are the app's: no need to mark each of them
   balances: Record<string, number>;
   played: string[];
-  picking: boolean;            // a giro is on: a seat chooses who plays
+  picking: boolean;            // a giro is on: one of them plays
   fixed?: boolean;             // who plays cannot be changed now (the cards are out)
-  onPick: (id: string) => void;
+  onPick?: (id: string) => void; // without it the seats are not buttons
   cardRef: (id: string, el: HTMLElement | null) => void;
   plate: Ref<CoinPlateHandle>;
   sound: boolean;
@@ -27,6 +29,7 @@ interface Props {
   light: TableLight;
   onGraphics: (on: boolean) => void; // the WebGPU drawing covers the flat one, or no longer
   pot: number;
+  shift?: number;              // changes when something outside moves the table on the page: the coins follow it
 }
 
 // The box is measured: every child is placed by hand, so none of them gives it its size.
@@ -51,7 +54,7 @@ function useBoxSize() {
 const oval: React.CSSProperties = { position: 'absolute', borderRadius: '50%' };
 const FRAME = 13; // width of the wooden rim
 
-export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, balances, played, picking, fixed = false, onPick, cardRef, plate, sound, motion, light, onGraphics, pot }) => {
+export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, meId = null, asYou = false, alone = false, balances, played, picking, fixed = false, onPick, cardRef, plate, sound, motion, light, onGraphics, pot, shift = 0 }) => {
   const [box, { width, height }] = useBoxSize();
   const t = tableLayout(width, height, Math.max(players.length, 2));
   const id = useId();
@@ -67,7 +70,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
       </div>
 
       <div style={{ position: 'absolute', left: t.plate.cx - t.plate.d / 2, top: t.plate.cy - t.plate.d / 2, ['--plate-size' as string]: `${t.plate.d}px` }}>
-        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d}`}
+        <CoinPlate ref={plate} sound={sound} motion={motion} size={`${t.plate.d}px`} place={`${t.plate.cx},${t.plate.cy},${t.plate.d},${shift}`}
           table={{ x: top.left + top.width / 2 - t.plate.cx, y: top.top + top.height / 2 - t.plate.cy, a: top.width / 2, b: top.height / 2 }}
           light={light} onGraphics={onGraphics}>
           <div
@@ -90,7 +93,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
         </CoinPlate>
       </div>
 
-      <div role="group" aria-label={picking ? 'Chi gioca' : 'Giocatori'} className="absolute inset-0 pointer-events-none">
+      <div role="group" aria-label={picking && onPick ? 'Chi gioca' : 'Giocatori'} className="absolute inset-0 pointer-events-none">
         {players.map((p, i) => {
           const spot = t.seats[i];
           const dealer = p.id === dealerId;
@@ -98,58 +101,79 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
           const me = p.id === meId;
           const pickable = picking && !dealer && !done;
           const turn = pickable && p.id === challengerId;
+          const name = me && asYou ? 'Tu' : p.name;
+          const bot = p.bot && !alone;
           const balance = balances[p.id] ?? 0;
           const about = `${id}-${p.id}`;
-          // A narrow seat keeps its whole width for the name: the marks move to the corner, and a long
-          // name takes a smaller type and, on a tall seat, two lines
+          // Where there is room, a word over the seat says what it is; elsewhere the marks go to its corner
+          const tag = [me && !asYou && 'tu', dealer && 'mazziere', done && 'ha giocato'].filter(Boolean).join(' · ');
+          // A long name takes a smaller type and, on a tall seat, two lines
           const narrow = spot.w < 100;
-          const long = p.name.length > 7 && spot.w < 108;
-          const size = long ? (spot.w < 80 ? 'text-tag' : 'text-note') : t.compact ? 'text-sm' : 'text-base';
-          const marks = (dealer || done || p.bot) && (
-            <span className={narrow ? 'absolute -top-2 -right-1 flex items-center gap-0.5' : 'flex shrink-0 items-center gap-0.5'}>
-              {p.bot && <BotMark size={narrow ? 14 : 15} className={narrow ? 'rounded-full bg-felt-dark p-px text-felt-text' : ''} />}
-              {dealer && <span role="img" aria-label="Mazziere (banco)" className="text-sm leading-none">🃏</span>}
-              {done && <Check size={12} className={narrow ? 'rounded-full bg-felt-dark p-px text-win' : 'text-win'} aria-label="già giocato in questo giro" />}
-            </span>
+          const long = name.length > 7 && spot.w < 108;
+          const size = long ? (spot.w < 80 ? 'text-tag' : 'text-note') : t.compact ? 'text-sm' : 'text-lg';
+          const Seat = onPick ? 'button' : 'div';
+          const content = (
+            <>
+              {t.tagH > 0 && tag && (
+                <span
+                  data-testid={me && !asYou ? 'my-seat' : undefined}
+                  aria-hidden="true"
+                  className={`absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-felt-dark px-2 text-xs font-bold text-gold-text ring-1 ring-gold ${t.tagH < 14 ? '-mb-1 leading-[14px]' : '-mb-1 leading-4'}`}
+                >
+                  {tag}
+                </span>
+              )}
+              {t.tagH === 0 && me && !asYou && (
+                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-2 -left-1 rounded-full bg-porcelain px-1.5 text-tag font-bold uppercase leading-[15px] text-ink shadow-tag">tu</span>
+              )}
+              {(t.tagH === 0 && (dealer || done) || (bot && narrow)) && (
+                <span className={`absolute -right-1 flex items-center gap-0.5 ${t.tagH === 0 ? '-top-2' : '-bottom-1.5'}`}>
+                  {bot && narrow && <BotMark size={14} className="rounded-full bg-felt-dark p-px text-felt-text" />}
+                  {t.tagH === 0 && dealer && <span aria-hidden="true" className="text-sm leading-none">🃏</span>}
+                  {t.tagH === 0 && done && <Check size={12} className="rounded-full bg-felt-dark p-px text-win" aria-hidden="true" />}
+                </span>
+              )}
+              <span className="flex max-w-full items-center gap-0.5">
+                <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{name}</span>
+                {bot && !narrow && <BotMark />}
+              </span>
+              <span
+                data-testid="seat-balance"
+                style={{ fontSize: balanceSize(formatBalance(balance), spot.w, t.compact) }}
+                className="max-w-full truncate leading-[1.15] font-medium tabular-nums"
+              >
+                {formatBalance(balance)}
+              </span>
+              <span id={about} className="sr-only">
+                {me && 'sei tu, '}{p.bot && "giocatore dell'app, "}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}{!onPick && turn && ', sta giocando'}
+              </span>
+            </>
           );
           return (
-            <button
+            <Seat
               key={p.id}
-              type="button"
               data-testid="seat"
-              ref={el => cardRef(p.id, el)}
-              aria-label={p.name}
-              aria-describedby={about}
-              aria-pressed={pickable ? turn : undefined}
-              disabled={!pickable || fixed}
-              onClick={() => onPick(p.id)}
-              className={`pointer-events-auto absolute flex flex-col items-center justify-center rounded-xl leading-tight disabled:cursor-default ${
+              ref={(el: HTMLElement | null) => cardRef(p.id, el)}
+              data-turn={turn || undefined}
+              {...(onPick ? {
+                type: 'button' as const,
+                'aria-label': p.name,
+                'aria-describedby': about,
+                'aria-pressed': pickable ? turn : undefined,
+                disabled: !pickable || fixed,
+                onClick: () => onPick(p.id),
+              } : {})}
+              className={`absolute flex flex-col items-center justify-center rounded-xl leading-tight ${onPick ? 'pointer-events-auto disabled:cursor-default' : ''} ${
                 turn
                   ? 'bg-gold text-ink shadow-seat-turn inset-shadow-edge-bright'
                   : dealer
                     ? 'bg-felt-dark text-white shadow-seat inset-shadow-outline-gold'
                     : 'bg-felt-dark text-white shadow-seat inset-shadow-edge'
               }`}
-              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH, paddingInline: SEAT_PAD }}
+              style={{ left: spot.x - spot.w / 2, top: spot.y - t.seatH / 2, width: spot.w, height: t.seatH, paddingInline: SEAT_PAD, paddingTop: t.compact && t.tagH > 0 && tag ? 5 : 0 }}
             >
-              {me && (
-                <span data-testid="my-seat" aria-hidden="true" className="absolute -top-1.5 -left-0.5 rounded-full bg-porcelain px-1.5 text-tag font-bold uppercase leading-[15px] text-ink shadow-tag">tu</span>
-              )}
-              <span className="flex max-w-full items-center gap-0.5">
-                <span className={`min-w-0 font-display font-semibold leading-[1.05] ${t.compact ? 'truncate' : 'line-clamp-2 break-words text-center'} ${size}`}>{p.name}</span>
-                {marks}
-              </span>
-              <span
-                data-testid="seat-balance"
-                style={{ fontSize: balanceSize(formatBalance(balance), spot.w, t.compact) }}
-                className={`max-w-full truncate leading-[1.15] tabular-nums ${turn ? 'font-bold' : balanceTone(balance)}`}
-              >
-                {formatBalance(balance)}
-              </span>
-              <span id={about} className="sr-only">
-                {me && 'sei tu, '}{p.bot && "giocatore dell'app, "}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}
-              </span>
-            </button>
+              {content}
+            </Seat>
           );
         })}
       </div>

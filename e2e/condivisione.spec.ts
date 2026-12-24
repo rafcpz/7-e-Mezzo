@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { APP, balance, newContext, openSharePanel, potOf, startGame, startShared } from './helpers';
+import { allowBanco, APP, balance, challengerWins, dealerWins, fromMenu, menuItem, newContext, openSharePanel, potOf, setBet, startGame, startShared, watchAs } from './helpers';
 
 test('a player watches the table live', async ({ browser }) => {
   const context = await newContext(browser);
@@ -19,7 +19,7 @@ test('a player watches the table live', async ({ browser }) => {
 
   // The host plays a hand: the viewer's own balance and the pot move without reloading the viewer
   await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await host.getByRole('button', { name: /Vince il banco/ }).click();
+  await dealerWins(host).click();
   await expect(balance(viewer)).toHaveText('−0,40 €');
   await expect(potOf(viewer)).toHaveText('1,00 €');
   await expect(viewer.getByText('Ultime mani')).toBeVisible();
@@ -34,6 +34,7 @@ test('a player watches the table live', async ({ browser }) => {
 
 test('a sbancato shows its amount once, in the history and to the viewer', async ({ browser }) => {
   const context = await newContext(browser);
+  await allowBanco(context);
   const host = await context.newPage();
   const viewer = await context.newPage();
   const link = await startShared(host);
@@ -42,13 +43,12 @@ test('a sbancato shows its amount once, in the history and to the viewer', async
 
   // The first challenger takes the whole pot (0,80 €): the bank is broken
   for (let i = 0; i < 4; i++) await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await host.getByRole('button', { name: /Vince Giocatore 2/ }).click();
+  await challengerWins(host).click();
   await expect(potOf(viewer)).toHaveText('0,00 €');
   await expect(viewer.getByText(/SBANCATO!/)).toBeVisible();
   await expect(viewer.getByText('+0,80 €', { exact: true })).toHaveCount(1);
 
-  await host.getByRole('button', { name: 'Menu' }).click();
-  await host.getByRole('menuitem', { name: 'Storico' }).click();
+  await fromMenu(host, 'Storico');
   const history = host.getByRole('dialog', { name: 'Storico' });
   await expect(history.getByText(/SBANCATO!/)).toBeVisible();
   await expect(history.getByText('+0,80 €', { exact: true })).toHaveCount(1);
@@ -68,8 +68,8 @@ test('the viewer remembers who you are after a reload', async ({ browser }) => {
   await expect(balance(viewer)).toHaveText('−0,20 €');
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeHidden();
 
-  // "Non sei tu?" asks again
-  await viewer.getByRole('button', { name: 'Non sei tu?' }).click();
+  // "Non sei Anna?" asks again
+  await viewer.getByRole('button', { name: 'Non sei Anna?' }).click();
   await expect(viewer.getByRole('heading', { name: 'Chi sei?' })).toBeVisible();
   await context.close();
 });
@@ -84,8 +84,8 @@ test('leaving the table closes the room', async ({ browser }) => {
   await viewer.getByRole('button', { name: 'Bruno' }).click();
   await expect(balance(viewer)).toBeVisible();
 
-  await host.getByRole('button', { name: 'Esci dalla partita' }).click();
-  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
+  await fromMenu(host, 'Chiudi la serata');
+  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Chiudi la serata' }).click();
   await expect(viewer.getByText('La partita non esiste o è finita.')).toBeVisible();
   await context.close();
 });
@@ -168,12 +168,12 @@ test('a new game is not shared without asking again', async ({ browser }) => {
   const host = await context.newPage();
   await startShared(host);
 
-  await host.getByRole('button', { name: 'Esci dalla partita' }).click();
-  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Esci', exact: true }).click();
-  await startGame(host, { players: ['Anna', 'Bruno'], ante: '0.20' });
+  await fromMenu(host, 'Chiudi la serata');
+  await host.getByRole('dialog', { name: 'Riepilogo della serata' }).getByRole('button', { name: 'Chiudi la serata' }).click();
+  await startGame(host); // the same names, proposed again
 
   await host.getByRole('button', { name: 'Menu' }).click();
-  const item = host.getByRole('menuitem', { name: /Condividi partita/ });
+  const item = menuItem(host, /Condividi partita/);
   await expect(item).toBeVisible();
   await expect(item).not.toContainText('in diretta');
   await item.click();
@@ -204,8 +204,7 @@ test('the share panel says so when it cannot load, and the game stays', async ({
   await startGame(host);
   await host.route('**/components/SharePanel.tsx*', route => route.abort());
 
-  await host.getByRole('button', { name: 'Menu' }).click();
-  await host.getByRole('menuitem', { name: 'Condividi partita' }).click();
+  await fromMenu(host, 'Condividi partita');
   const dialog = host.getByRole('dialog', { name: 'Condividi partita' });
   await expect(dialog).toContainText('Controlla la connessione');
   await expect(host.getByTestId('pot-total')).toBeVisible();
@@ -236,7 +235,7 @@ test("opening the watch link in the dealer's own tab and going back keeps the ga
   const host = await context.newPage();
   const link = await startShared(host);
   await host.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await host.getByRole('button', { name: /Vince il banco/ }).click();
+  await dealerWins(host).click();
   await expect(host.getByTestId('pot-total')).toHaveText('1,00 €');
 
   await host.goto(link);
@@ -257,31 +256,74 @@ test("opening the watch link in the dealer's own tab and going back keeps the ga
   await context.close();
 });
 
-test("the viewer's own card stands out among those at the table", async ({ browser }) => {
+test('the phone says who is playing, how much and who is next', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const link = await startShared(host); // Giocatore 1 deals; then Giocatore 2, Anna, Bruno
+  const anna = await watchAs(context, link, 'Anna');
+  const box = anna.getByRole('status').filter({ hasText: /Sta giocando|banco/ });
+  await expect(box).toHaveText('Sta giocando Giocatore 2sta puntando… · poi tocca a te');
+  await setBet(host, '0,40');
+  await expect(box).toContainText('sta puntando 0,40 € · poi tocca a te');
+  await dealerWins(host).click();
+  await expect(anna.getByRole('heading', { name: /^Tocca a te!/ })).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await setBet(host, '0,20');
+  await dealerWins(host).click();
+  await expect(box).toContainText('Sta giocando Bruno');
+  await expect(box).toContainText('poi tocca a Giocatore 2'); // the next giro
+  await host.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
+  await expect(box).toContainText('Giocatore 2 tiene il banco');
+  await context.close();
+});
+
+test('the plate is on the phone too, and can be put away for good', async ({ browser }) => {
   const context = await newContext(browser);
   const host = await context.newPage();
   const link = await startShared(host);
-  const viewer = await context.newPage();
-  await viewer.setViewportSize({ width: 360, height: 640 });
-  await viewer.goto(link);
-  await viewer.getByRole('button', { name: 'Anna' }).click();
-  const mine = viewer.getByTestId('my-card');
-  await expect(mine).toHaveCount(1);
-  await expect(mine).toContainText('Anna');
-  await expect(mine).toContainText('sei tu');
-  const card = (el: Element) => { const s = getComputedStyle(el); return { background: s.backgroundColor, shadow: s.boxShadow }; };
-  const others = await viewer.locator('.player-strip > :not([data-testid="my-card"])').evaluateAll(
-    (all) => all.map((el) => { const s = getComputedStyle(el); return s.backgroundColor + s.boxShadow; }));
-  const own = await mine.evaluate(card);
-  expect(others).toHaveLength(3);
-  expect(others).not.toContain(own.background + own.shadow);
-  // The balances on the cards are readable and whole
-  for (const b of await viewer.getByTestId('card-balance').evaluateAll((all) => all.map((el) => ({ size: parseFloat(getComputedStyle(el).fontSize), cut: el.scrollWidth > el.clientWidth })))) {
-    expect(b).toEqual({ size: 14, cut: false });
-  }
-  // It follows the choice
-  await viewer.getByRole('button', { name: 'Non sei tu?' }).click();
-  await viewer.getByRole('button', { name: 'Giocatore 1' }).click();
-  await expect(mine).toContainText('Giocatore 1');
+  const viewer = await watchAs(context, link, 'Anna');
+  await viewer.setViewportSize({ width: 360, height: 740 });
+  const plate = viewer.getByTestId('watch-table');
+  const seats = plate.getByTestId('seat');
+  await expect(seats).toHaveCount(4);
+  await expect(seats.nth(2)).toContainText('Tu');
+  await expect(plate.getByRole('button')).toHaveCount(0); // only to be looked at
+  await expect(plate.getByTestId('pot-total')).toHaveText('0,80 €');
+  await expect(viewer.locator('canvas').first()).toBeAttached();
+  // Where the coins are, against the plate: they follow it, also when the text above it takes another line
+  const coins = () => viewer.evaluate(() => {
+    const c = document.querySelector('canvas');
+    if (!c?.width) return null;
+    const k = c.width / innerWidth;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    const p = document.querySelector('[style*="aspect-ratio"]')!.getBoundingClientRect();
+    let n = 0, out = 0;
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) {
+      if (d[(y * c.width + x) * 4 + 3] < 200) continue;
+      n++;
+      if (Math.hypot(x / k - p.left - p.width / 2, y / k - p.top - p.height / 2) > p.width / 2) out++;
+    }
+    return { painted: n > 50, out: out > 20 };
+  });
+  await expect.poll(coins).toEqual({ painted: true, out: false });
+
+  await viewer.getByRole('button', { name: 'Nascondi piatto' }).click();
+  await expect(plate).toHaveCount(0);
+  await expect(viewer.locator('canvas')).toHaveCount(0); // nothing goes on drawing
+  await expect(potOf(viewer)).toHaveText('0,80 €');
+  // The others are listed, with whole and readable balances; the own one is at the top
+  const others = viewer.getByTestId('card-balance');
+  await expect(others).toHaveCount(3);
+  expect(await others.evaluateAll(all => all.filter(el => el.scrollWidth > el.clientWidth || parseFloat(getComputedStyle(el).fontSize) < 14).length)).toBe(0);
+  await viewer.reload();
+  await expect(viewer.getByRole('button', { name: 'Mostra piatto' })).toBeVisible();
+  await expect(plate).toHaveCount(0);
+  await viewer.getByRole('button', { name: 'Mostra piatto' }).click();
+  await expect.poll(coins).toEqual({ painted: true, out: false });
+  // On your turn the keys take its place
+  await setBet(host, '0,20');
+  await dealerWins(host).click();
+  await expect(viewer.getByRole('button', { name: /^Punta almeno/ })).toBeInViewport({ ratio: 1 });
+  await expect(plate).toHaveCount(0);
   await context.close();
 });

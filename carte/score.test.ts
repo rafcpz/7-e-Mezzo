@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './deck';
-import { points, pointsText, SEVEN_AND_A_HALF } from './score';
+import { points, pointsFigure, SEVEN_AND_A_HALF } from './score';
 
 describe('points, in half points', () => {
   const cases: Array<[string, Card[], number]> = [
@@ -21,6 +21,6 @@ describe('points, in half points', () => {
 
   it('reads them out', () => {
     expect(SEVEN_AND_A_HALF).toBe(15);
-    expect([1, 2, 13, 14, 15, 16, 17].map(pointsText)).toEqual(['mezzo', '1', '6 e mezzo', '7', '7 e mezzo', '8', '8 e mezzo']);
+    expect([1, 2, 13, 14, 15, 16, 17].map(pointsFigure)).toEqual(['½', '1', '6½', '7', '7½', '8', '8½']);
   });
 });

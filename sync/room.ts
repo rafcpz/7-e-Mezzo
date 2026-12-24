@@ -100,6 +100,25 @@ export const saveTurnSound = (on: boolean, storage: KeyValueStorage | undefined 
   }
 };
 
+// «Nascondi piatto» on a player's phone
+export const PLATE_KEY = '7-e-mezzo:piatto';
+
+export const loadPlateShown = (storage: KeyValueStorage | undefined = defaultStorage()): boolean => {
+  try {
+    return storage?.getItem(PLATE_KEY) !== 'nascosto';
+  } catch {
+    return true;
+  }
+};
+
+export const savePlateShown = (on: boolean, storage: KeyValueStorage | undefined = defaultStorage()): void => {
+  try {
+    storage?.setItem(PLATE_KEY, on ? 'mostrato' : 'nascosto');
+  } catch {
+    // ignore
+  }
+};
+
 // «Io sono»: which player the phone that runs the table belongs to
 export const ME_KEY = '7-e-mezzo:io-sono';
 

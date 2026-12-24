@@ -100,7 +100,7 @@ describe('rules in the game state', () => {
     expect(createGameState(['A', 'B'], 0.2, rules).rules).toEqual(rules);
   });
 
-  it('allows "Tutto" from the second giro, or always when the rule says so', () => {
+  it('allows «Banco!» from the second giro, or always when the rule says so', () => {
     const s = createGameState(['A', 'B'], 0.2);
     expect(isAllInAllowed(s)).toBe(false);
     expect(isAllInAllowed({ ...s, gameRound: 2 })).toBe(true);

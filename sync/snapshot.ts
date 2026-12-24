@@ -1,7 +1,7 @@
 import { GameLog, GameState } from '../types';
 import { computeBalances, shownAmount } from '../balances';
 import { isAllInAllowed } from '../gameState';
-import { minimumBet } from '../tavolo/bet';
+import { isCents, minimumBet } from '../tavolo/bet';
 import { parseTable, type TableView } from './tableView';
 
 // What a viewer sees of a game. Built by a pure function from the game state;
@@ -55,6 +55,7 @@ export interface ViewSnapshot {
   minBet: number;
   players: ViewPlayer[]; // table order, everyone, also those who left
   recent: ViewLog[]; // newest first
+  betCents?: number; // with a real deck: what the challenger is betting, once it is a bet that can be played
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
   table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
@@ -66,6 +67,7 @@ export function buildSnapshot(
   at: number,
   betChange: ViewBetChange | null = null,
   table: TableView | null = null,
+  betCents: number | null = null,
 ): ViewSnapshot {
   const balances = computeBalances(state.players.map((p) => p.id), state.logs);
   return {
@@ -96,6 +98,7 @@ export function buildSnapshot(
       if (amount !== undefined) log.amount = amount;
       return log;
     }),
+    ...(betCents && state.roundActive && challengerId !== '' && !table ? { betCents } : {}),
     ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
     ...(table ? { table } : {}),
   };
@@ -138,7 +141,6 @@ function parseLog(x: unknown): ViewLog | null {
 function parseBetChange(x: unknown): ViewBetChange | null {
   if (!isObj(x)) return null;
   const { playerId, proposedCents, amountCents } = x;
-  const isCents = (n: unknown): n is number => isNum(n) && Number.isInteger(n) && n > 0;
   if (!isStr(playerId) || !isCents(proposedCents) || !isCents(amountCents)) return null;
   return { playerId, proposedCents, amountCents };
 }
@@ -177,6 +179,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
       snapshot: {
         v: raw.v, seq, at, ante, pot, giro, giriPerDealer, roundActive,
         dealerId, challengerId, allInAllowed, minBet, players, recent,
+        ...(isCents(raw.betCents) ? { betCents: raw.betCents } : {}), // an extra too
         ...(betChange ? { betChange } : {}),
         ...(table ? { table } : {}),
       },

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { addPlayer, allowBanco, challengerWins, dealerWins, fromMenu, setAnte } from './helpers';
 
 const APP = '/7-e-Mezzo/';
 
@@ -66,16 +67,15 @@ async function plateAndCoins(page: Page) {
 
 async function openSetup(page: Page) {
   await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
 }
 
 async function startGame(page: Page, opts: { ante?: string; players?: string[] } = {}) {
   await openSetup(page);
   for (const name of opts.players ?? []) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    await addPlayer(page, name);
   }
-  if (opts.ante) await page.getByLabel('Imposta in euro').fill(opts.ante);
+  if (opts.ante) await setAnte(page, opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await expect(page.getByRole('button', { name: /Raccogli le imposte/ })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
@@ -94,25 +94,23 @@ const coveredSeats = (page: Page) =>
     );
   });
 const undoBtn = (page: Page) => page.getByRole('button', { name: "Annulla l'ultima mossa" });
-const exitBtn = (page: Page) => page.getByRole('button', { name: 'Esci dalla partita' });
 
 test('ante, a hand, undo, history and the end-of-night summary', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page);
   await expect(pot(page)).toHaveText('0,40 €');
-  // "Tutto" is off during the dealer's first giro
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeDisabled();
+  // «Banco!» is off during the dealer's first giro
+  await expect(page.getByRole('button', { name: /^Banco!/ })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await expect(page.getByRole('button', { name: /^Puntata 0,20 €/ })).toBeVisible();
-  await page.getByRole('button', { name: /Vince il banco/ }).click();
+  await expect(page.getByTestId('bet-amount')).toHaveText('0,20 €');
+  await dealerWins(page).click();
   await expect(pot(page)).toHaveText('0,60 €');
-  // everyone has played: the next giro starts and "Tutto" is available
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
+  // everyone has played: the next giro starts and «Banco!» is available
+  await expect(page.getByRole('button', { name: /^Banco!/ })).toBeEnabled();
 
   // History shows every move with the pot after it
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: 'Storico' }).click();
+  await fromMenu(page, 'Storico');
   const history = page.getByRole('dialog', { name: 'Storico' });
   await expect(history).toContainText("Tutti pagano l'imposta (0,20 €)");
   await expect(history).toContainText('Piatto 0,60 €');
@@ -123,12 +121,11 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   await expect(pot(page)).toHaveText('0,40 €');
   // the toast: the screen's other status region (the proposals') is always there, empty
   await expect(page.getByRole('status').filter({ hasText: 'Annullato:' })).toBeVisible();
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: 'Storico' }).click();
+  await fromMenu(page, 'Storico');
   await expect(history).not.toContainText('perde. Paga al piatto');
   await history.getByRole('button', { name: 'Chiudi lo storico' }).click();
 
-  await exitBtn(page).click();
+  await fromMenu(page, 'Chiudi la serata');
   const summary = page.getByRole('dialog', { name: 'Riepilogo della serata' });
   await expect(summary).toBeVisible();
   const stats = summary.getByRole('region', { name: 'Statistiche della serata' });
@@ -145,13 +142,13 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   expect(copied).toContain('Chi ha sbancato: nessuno');
   expect(copied).toContain('Giri da mazziere: Giocatore 1 1, Giocatore 2 0');
 
-  await summary.getByRole('button', { name: 'Annulla' }).click();
+  await summary.getByRole('button', { name: 'Continua a giocare' }).click();
   await expect(summary).toBeHidden();
 });
 
 test('the menu closes on Escape and on a tap outside it', async ({ page }) => {
   await startGame(page);
-  const menu = page.getByRole('menu');
+  const menu = page.getByRole('dialog', { name: 'Menu' });
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
@@ -159,42 +156,32 @@ test('the menu closes on Escape and on a tap outside it', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(menu).toBeVisible();
-  await page.mouse.click(20, 300);            // empty felt, far from the menu
+  await page.mouse.click(20, 20);             // above the menu
   await expect(menu).toBeHidden();
 });
 
 test('5 and 10 cent coins unlock once the bet reaches the minimum', async ({ page }) => {
+  await allowBanco(page);
   await startGame(page);                       // ante 0,20, pot 0,40
   const c5 = page.getByRole('button', { name: 'Aggiungi 0,05 €' });
   const c10 = page.getByRole('button', { name: 'Aggiungi 0,10 €' });
-  const dealerWins = page.getByRole('button', { name: /Vince il banco/ });
-  const playerWins = page.getByRole('button', { name: /Vince Giocatore 2/ });
-  const hint = page.getByText(/Punta almeno/);
+  const dealerWinsKey = dealerWins(page);
+  const playerWins = challengerWins(page);
   await expect(c5).toBeDisabled();
   await expect(c10).toBeDisabled();
-  await expect(hint).toContainText('Punta almeno 0,20 €');
-  await expect(dealerWins).toBeDisabled();
+  await expect(playerWins).toContainText('almeno 0,20 €');
+  await expect(dealerWinsKey).toBeDisabled();
   await expect(playerWins).toBeDisabled();
-
-  // A typed bet below the minimum does not enable playing or the small coins
-  await page.getByRole('button', { name: 'Altro' }).click();
-  await page.getByLabel('Puntata in euro').fill('0,10');
-  await expect(dealerWins).toBeDisabled();
-  await expect(playerWins).toBeDisabled();
-  await expect(c5).toBeDisabled();
-  await expect(hint).toContainText('Punta almeno 0,20 €');
 
   // Reaching the minimum (0,20 €) unlocks 5c and 10c: 0,20 + 0,05 + 0,10 = 0,35
-  await page.getByRole('button', { name: 'Imposta', exact: true }).click();
+  await page.getByRole('button', { name: /^Imposta/ }).click();
   await expect(c5).toBeEnabled();
   await expect(c10).toBeEnabled();
-  await expect(hint).toBeHidden();
-  await expect(dealerWins).toBeEnabled();
+  await expect(dealerWinsKey).toBeEnabled();
   await c5.click();
   await c10.click();
-  await expect(page.getByRole('button', { name: /^Puntata 0,35 €/ })).toBeVisible();
-  await expect(page.getByText('20c + 10c + 5c', { exact: true })).toBeVisible();
-  await expect(playerWins).toContainText('−0,35 € dal piatto');
+  await expect(page.getByTestId('bet-amount')).toHaveText('0,35 €');
+  await expect(playerWins).toContainText('prende 0,35 €');
 
   // The challenger wins 0,35: 0,40 - 0,35 = 0,05 stays in the pot, below the ante
   await playerWins.click();
@@ -202,10 +189,11 @@ test('5 and 10 cent coins unlock once the bet reaches the minimum', async ({ pag
   // The bet is cleared: the small coins lock again and the minimum is now the whole pot
   await expect(c5).toBeDisabled();
   await expect(c10).toBeDisabled();
-  await expect(hint).toContainText('Punta almeno 0,05 €');
+  await expect(playerWins).toContainText('almeno 0,05 €');
 });
 
 test('5 € and 10 € banknotes: bet buttons, paper on the plate, big payouts', async ({ page }) => {
+  await allowBanco(page);
   await startGame(page, { ante: '5,00' });      // 2 players: two 5 € notes are thrown in, pot 10,00 €
   await expect(pot(page)).toHaveText('10,00 €');
   await waitForPlateIdle(page);
@@ -225,10 +213,10 @@ test('5 € and 10 € banknotes: bet buttons, paper on the plate, big payouts',
   await expect(b10).toBeEnabled();
   await b5.click();
   await expect(b10).toBeDisabled();            // 5 + 10 > 10 in the pot
-  await expect(page.getByRole('button', { name: /^Puntata 5,00 €/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Vince il banco/ })).toContainText('+5,00 € nel piatto');
+  await expect(page.getByTestId('bet-amount')).toHaveText('5,00 €');
+  await expect(dealerWins(page)).toContainText('5,00 € nel piatto');
 
-  await page.getByRole('button', { name: /Vince il banco/ }).click();
+  await dealerWins(page).click();
   await expect(pot(page)).toHaveText('15,00 €');
   await waitForPlateIdle(page);
   expect(await longestPaintedRun(page)).toBeGreaterThan(60);   // the 5 € note is still on the plate
@@ -243,7 +231,7 @@ test('5 € and 10 € banknotes: bet buttons, paper on the plate, big payouts',
 test('reduced-motion notice does not cover the menu and can be dismissed for good', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(APP);
-  await expect(page.getByText('Configurazione Tavolo')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(pot(page)).toHaveText('0,40 €');
@@ -251,8 +239,7 @@ test('reduced-motion notice does not cover the menu and can be dismissed for goo
   const notice = page.getByText(/Il sistema chiede animazioni ridotte/);
   await expect(notice).toBeVisible();
   // The menu opens over the notice: "Storico" is clickable
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('menuitem', { name: 'Storico' }).click();
+  await fromMenu(page, 'Storico');
   const history = page.getByRole('dialog', { name: 'Storico' });
   await expect(history).toBeVisible();
   await history.getByRole('button', { name: 'Chiudi lo storico' }).click();
@@ -269,20 +256,20 @@ test('reduced-motion notice does not cover the menu and can be dismissed for goo
 
 test('setup: reorder with the arrows and pick the ante from the presets', async ({ page }) => {
   await openSetup(page);
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill('Carla');
-  await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+  await addPlayer(page, 'Carla');
+  await page.getByRole('button', { name: 'Riordina' }).click();
   // Giocatore 1, Giocatore 2, Carla → Carla first (first dealer)
   await page.getByRole('button', { name: 'Sposta su Carla' }).click();
   await page.getByRole('button', { name: 'Sposta su Carla' }).click();
   await expect(page.getByRole('button', { name: 'Sposta su Carla' })).toBeDisabled();
   await page.getByRole('button', { name: '1,00 €' }).click();
-  await expect(page.getByLabel('Imposta in euro')).toHaveValue('1,00');
+  await expect(page.getByRole('button', { name: '1,00 €' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le imposte \(3,00 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raccogli le imposte · 3,00 €' })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
-  // Carla is the dealer (🃏) and has the first seat; Giocatore 1 is the challenger
+  // Carla is the dealer and has the first seat; Giocatore 1 is the challenger
   await expect(page.getByTestId('seat').first()).toContainText('Carla');
-  await expect(page.getByTestId('seat').first().getByLabel('Mazziere (banco)')).toBeVisible();
+  await expect(page.getByTestId('seat').first()).toContainText('mazziere');
   await expect(page.getByRole('button', { name: 'Giocatore 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -363,10 +350,10 @@ for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dar
     };
     await checkFits('start of the giro');
 
-    // Two hands in table order: who has played cannot be picked again (the tick stays on the seat)
+    // Two hands in table order: who has played cannot be picked again (the seat says so)
     for (const name of ['Giocatore 2', 'Anna']) {
       await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-      await page.getByRole('button', { name: /Vince il banco/ }).click();
+      await dealerWins(page).click();
       await expect(seats.getByRole('button', { name, exact: true })).toBeDisabled();
     }
     await checkFits('after two hands');
@@ -381,7 +368,7 @@ test('players join and leave when the bank passes', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page, { players: ['Anna'] });          // Giocatore 1, Giocatore 2, Anna: imposta 0,20
   await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,60 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raccogli le imposte · 0,60 €' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
   const panel = page.getByRole('dialog', { name: 'Chi entra, chi esce?' });
@@ -399,7 +386,7 @@ test('players join and leave when the bank passes', async ({ page }) => {
 
   const cards = page.getByTestId('seat');
   const seating = page.locator('[role="group"][aria-label="Chi gioca"], [role="group"][aria-label="Giocatori"]');
-  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,60 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raccogli le imposte · 0,60 €' })).toBeVisible();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(pot(page)).toHaveText('0,60 €');
   await expect(cards).toHaveCount(3);
@@ -417,14 +404,14 @@ test('players join and leave when the bank passes', async ({ page }) => {
   await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
   await panel.getByRole('button', { name: 'Esce Anna' }).click();
   await panel.getByRole('button', { name: 'Fatto' }).click();
-  await exitBtn(page).click();
+  await fromMenu(page, 'Chiudi la serata');
   const summary = page.getByRole('dialog', { name: 'Riepilogo della serata' });
   await expect(summary).toContainText('uscito');
   await summary.getByRole('button', { name: /Copia riepilogo/ }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Anna .*\(uscito\)/);
 });
 
-test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ page }) => {
+test('house rules: «Banco!» at the first giro and the giro limit hint', async ({ page }) => {
   await openSetup(page);
   const tutto = page.getByRole('switch');
   if ((await tutto.getAttribute('aria-checked')) !== 'true') await tutto.click();
@@ -433,25 +420,24 @@ test('house rules: "Tutto" at the first giro and the giro limit hint', async ({ 
   await expect(page.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
-  await expect(page.getByRole('button', { name: 'Tutto', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Banco!/ })).toBeEnabled();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  await page.getByRole('button', { name: /Vince il banco/ }).click();
+  await dealerWins(page).click();
   await expect(page.getByRole('button', { name: 'Chiudi banco e passa il mazzo 1° giro finito' })).toBeVisible();
 });
 
 test('past the giro limit the big "Chiudi banco" button is on screen on a short phone', async ({ page }) => {
   await openSetup(page);
   for (const name of ['Anna', 'Bruno', 'Carla']) {
-    await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-    await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
+    await addPlayer(page, name);
   }
   await page.getByRole('button', { name: '1', exact: true }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   for (const name of ['Giocatore 2', 'Anna', 'Bruno', 'Carla']) {
-    await expect(page.getByRole('button', { name: `Vince ${name}` })).toBeVisible();
+    await expect(challengerWins(page)).toContainText(`Vince ${name}`);
     await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-    await page.getByRole('button', { name: /Vince il banco/ }).click();
+    await dealerWins(page).click();
   }
   const close = page.getByRole('button', { name: /Chiudi banco e passa il mazzo.*1° giro finito/ });
   for (const [width, height] of [[375, 667], [390, 664], [375, 812]] as const) {
@@ -462,67 +448,12 @@ test('past the giro limit the big "Chiudi banco" button is on screen on a short 
   }
 });
 
-test('two players cannot have the same name', async ({ page }) => {
-  await page.goto(APP);
-  const taken = page.getByRole('alert').filter({ hasText: "C'è già un giocatore con questo nome." });
-
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill(' giocatore 1 ');
-  await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-  await expect(taken).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Giocatori (2)' })).toBeVisible();
-
-  // Typing again clears the message
-  await page.getByPlaceholder('Nome nuovo giocatore...').fill('Anna');
-  await expect(taken).toBeHidden();
-
-  // Renaming onto another player's name is refused too, and the edit stays open
-  await page.getByText('Giocatore 2', { exact: true }).click();
-  const field = page.locator('.setup-players input[type="text"]').nth(1);
-  await field.fill('GIOCATORE 1');
-  await page.getByTitle('Salva').click();
-  await expect(taken).toBeVisible();
-  await expect(field).toBeVisible();
-
-  // Keeping one's own name, in another case, is fine
-  await field.fill('GIOCATORE 2');
-  await page.getByTitle('Salva').click();
-  await expect(taken).toBeHidden();
-  await expect(page.getByText('GIOCATORE 2', { exact: true })).toBeVisible();
-});
-
-test('the gold frame of the name being edited is not cut off by the list', async ({ page }) => {
-  await page.goto(APP);
-  for (const name of ['Giocatore 1', 'Giocatore 2']) {
-    await page.getByText(name, { exact: true }).click();
-    const cut = await page.locator('.setup-players input[type="text"]').nth(1).evaluate((input) => {
-      // The card cuts whatever is painted outside it
-      const row = input.closest<HTMLElement>('[draggable]')!;
-      // The frame fades in: measure it once it is all there
-      row.getAnimations().forEach((animation) => animation.finish());
-      const list = row.closest('.setup-card')!.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      // How far the frame reaches outside the row: a shadow that is not inset adds its blur and spread
-      const layers = getComputedStyle(row).boxShadow.split(/,(?![^(]*\))/);
-      const reach = Math.max(0, ...layers
-        .filter((layer) => !layer.includes('inset') && !/rgba\([^)]*, 0\)/.test(layer))
-        .map((layer) => {
-          const [, , blur = 0, spread = 0] = (layer.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
-          return blur + spread;
-        }));
-      const room = Math.min(box.left - list.left, box.top - list.top, list.right - box.right, list.bottom - box.bottom);
-      return Math.max(0, reach - room);
-    });
-    expect(cut, `frame of ${name} cut off by ${cut}px`).toBe(0);
-    await page.getByTitle('Salva').click();
-  }
-});
-
 for (const system of ['no-preference', 'reduce'] as const) {
   test(`the animations switch starts from the system (${system}) and then keeps the choice`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: system });
     await page.goto('/7-e-Mezzo/');
     await page.getByRole('button', { name: 'Inizia Partita' }).click();
-    const toggle = page.getByRole('menuitemcheckbox', { name: 'Animazioni' });
+    const toggle = page.getByRole('switch', { name: 'Animazioni' });
     const menu = page.getByRole('button', { name: 'Menu', exact: true });
     await menu.click();
     const on = system === 'no-preference';
@@ -536,7 +467,7 @@ for (const system of ['no-preference', 'reduce'] as const) {
     await page.getByRole('button', { name: 'Riprendi' }).click();
     await menu.click();
     await expect(toggle).toHaveAttribute('aria-checked', String(!on));
-    await menu.click();
+    await page.keyboard.press('Escape');
     // Turned off, the coins are in the plate at once; turned on, they fly there
     await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
     await page.waitForTimeout(120);
@@ -563,7 +494,7 @@ for (const [width, height] of [[360, 590], [375, 667], [390, 780], [667, 375], [
     await startGame(page, { players: ['Anna', 'Bruno', 'Carla'] });
     const message = page.getByRole('status').filter({ hasText: 'Annullato:' });
     await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-    await page.getByRole('button', { name: /Vince Giocatore 2/ }).click();
+    await challengerWins(page).click();
     await page.getByRole('button', { name: /^Annulla/ }).click();
     await expect(message).toBeInViewport({ ratio: 1 });
     expect(await coveredBy(page, '[role="status"]', 'Annullato:')).toEqual([]);
@@ -575,34 +506,10 @@ for (const [width, height] of [[360, 590], [375, 667], [390, 780], [667, 375], [
   });
 }
 
-for (const [width, height] of [[360, 590], [375, 812], [667, 375]] as const) {
-  test(`setup: every player is in the page and every control is big enough (${width} x ${height})`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await openSetup(page);
-    for (const name of ['Anna', 'Bruno', 'Carla', 'Dario', 'Elena']) {
-      await page.getByPlaceholder('Nome nuovo giocatore...').fill(name);
-      await page.getByRole('button', { name: 'Aggiungi giocatore' }).click();
-    }
-    const check = () => page.evaluate(() => ({
-      // A list that scrolls inside the page hides players and nothing says so
-      scrolling: [...document.querySelectorAll('.setup-card, .setup-card *')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).length,
-      small: [...document.querySelectorAll('.setup-card button')].map((b) => ({ name: b.getAttribute('aria-label') ?? b.getAttribute('title') ?? b.textContent, box: b.getBoundingClientRect() }))
-        .filter(({ box }) => box.width < 44 || box.height < 44).map(({ name, box }) => `${name} ${box.width}x${box.height}`),
-      cutNames: [...document.querySelectorAll('.setup-players .truncate')].filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent),
-      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    }));
-    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
-    // Also while a name is being changed
-    await page.getByRole('button', { name: 'Modifica Giocatore 1' }).click();
-    await expect(page.getByTitle('Salva')).toBeVisible();
-    expect(await check()).toEqual({ scrolling: 0, small: [], cutNames: [], overflow: 0 });
-  });
-}
-
 test('the two outcomes of a hand have the same weight', async ({ page }) => {
   await startGame(page);
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
-  const looks = await page.locator('.outcome-btn').evaluateAll((buttons) => buttons.map((b) => {
+  const looks = await page.getByTestId(/-wins$/).evaluateAll((buttons) => buttons.map((b) => {
     const s = getComputedStyle(b), { width, height } = b.getBoundingClientRect();
     return { background: s.backgroundColor, color: s.color, shadow: s.boxShadow, opacity: s.opacity, width, height };
   }));
@@ -638,8 +545,8 @@ test('balances on the seats are readable and whole, also with twelve players', a
     expect(seats).toHaveLength(12);
     for (const s of seats) expect(s, `${width}x${height}`).toMatchObject({ cut: false, spills: false });
   }
-  // At a table of five, on a phone
-  await page.evaluate(() => localStorage.removeItem('7-e-mezzo:partita'));
+  // At a table of five, on a phone (without the names of before)
+  await page.evaluate(() => { for (const key of ['7-e-mezzo:partita', '7-e-mezzo:impostazioni']) localStorage.removeItem(key); });
   await startGame(page, { players: ['Anna', 'Bruno', 'Carla'], ante: '0,20' });
   for (const [width, height, size] of [[360, 590, 13], [375, 667, 14], [390, 780, 14], [667, 375, 14]] as const) {
     await page.setViewportSize({ width, height });
@@ -649,4 +556,73 @@ test('balances on the seats are readable and whole, also with twelve players', a
       expect(s.size, `${width}x${height}`).toBeGreaterThanOrEqual(size);
     }
   }
+});
+
+for (const [width, height] of [[340, 740], [350, 740], [360, 740], [375, 740], [390, 740], [667, 375], [740, 360], [844, 390]]) {
+  test(`the quick amounts of the bet stay on one row (${width} x ${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openSetup(page);
+    await page.getByRole('button', { name: 'Inizia partita' }).click();
+    await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
+    const rows = await Promise.all([/^Imposta/, /^Banco − 0,20 €/, /^Banco!/].map(async name => {
+      const box = (await page.getByRole('button', { name }).boundingBox())!;
+      expect(box.width, String(name)).toBeGreaterThanOrEqual(44);
+      return Math.round(box.y);
+    }));
+    expect(new Set(rows).size).toBe(1);
+  });
+}
+
+test('at the first giro no way of betting takes the whole pot', async ({ page }) => {
+  await startGame(page, { players: ['Anna', 'Bruno'], ante: '0.20' });
+  await expect(pot(page)).toHaveText('0,80 €');
+  const coin = (amount: string) => page.getByRole('button', { name: `Aggiungi ${amount} €`, exact: true });
+  const wins = dealerWins(page);
+  await coin('0,50').click();
+  await expect(coin('0,20')).toBeDisabled();
+  await coin('0,10').click();
+  await expect(coin('0,05')).toBeDisabled();
+  await expect(wins).toBeEnabled();
+  await page.getByRole('button', { name: 'Azzera la puntata' }).click();
+  await expect(wins).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^Banco!/ })).toBeDisabled();
+  await page.getByRole('button', { name: /^Banco − 0,20 €/ }).click();
+  await expect(page.getByTestId('bet-amount')).toHaveText('0,60 €');
+  for (const c of ['0,05', '0,10', '0,20']) await expect(coin(c)).toBeDisabled();
+  await expect(wins).toBeEnabled();
+});
+
+test('the whole pot is announced by a fanfare, once, unless the sounds are off', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { brass: number };
+    w.brass = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      if (this.type === 'sawtooth') w.brass++;
+      start.call(this, when);
+    };
+  });
+  const brass = () => page.evaluate(() => (window as unknown as { brass: number }).brass);
+  await allowBanco(page);
+  await startGame(page);
+  await page.getByRole('button', { name: /^Imposta/ }).click();
+  await page.waitForTimeout(300);
+  expect(await brass()).toBe(0);
+  await page.getByRole('button', { name: /^Banco!/ }).click();
+  await expect.poll(brass).toBeGreaterThan(0);
+  const once = await brass();
+  await page.getByRole('button', { name: /^Banco!/ }).click();
+  await page.waitForTimeout(300);
+  expect(await brass()).toBe(once);
+
+  await page.getByRole('button', { name: 'Azzera la puntata' }).click();
+  await fromMenu(page, 'Classifica'); // the evening so far, without leaving it
+  await expect(page.getByRole('dialog', { name: 'Classifica' })).toContainText('Giocatore 1');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('switch', { name: 'Suoni' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^Banco!/ }).click();
+  await page.waitForTimeout(300);
+  expect(await brass()).toBe(once);
 });

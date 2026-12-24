@@ -249,6 +249,21 @@ describe("the dealer's change of a proposed bet", () => {
     expect(buildSnapshot(state, challenger, 1, 1)).not.toHaveProperty('betChange');
   });
 
+  it('betCents: what is being bet, only while a round is open, and dropped alone when malformed', () => {
+    const store = setup();
+    const challenger = store.getState().collectAntes();
+    const { state } = store.getState();
+    const s = buildSnapshot(state, challenger, 1, 1, null, undefined, 40);
+    expect(s.betCents).toBe(40);
+    expect(parseSnapshot(serializeSnapshot(s))).toEqual({ ok: true, snapshot: s });
+    for (const none of [0, undefined]) expect(buildSnapshot(state, challenger, 1, 1, null, undefined, none)).not.toHaveProperty('betCents');
+    expect(buildSnapshot({ ...state, roundActive: false }, challenger, 1, 1, null, undefined, 40)).not.toHaveProperty('betCents');
+    const { betCents: _, ...plain } = s;
+    for (const bad of ['40', -1, 1.5, null]) {
+      expect(parseSnapshot(JSON.stringify({ ...s, betCents: bad }))).toEqual({ ok: true, snapshot: plain });
+    }
+  });
+
   it('survives the round trip', () => {
     const { state, challenger } = open();
     const parsed = parseSnapshot(serializeSnapshot(buildSnapshot(state, challenger, 1, 1, change)));

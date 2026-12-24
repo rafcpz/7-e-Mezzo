@@ -6,6 +6,9 @@ import { GameState, SavedGame } from './types';
 import { FULL_DECK, type Card } from './carte/deck';
 import type { CardsState } from './carte/hand';
 
+// Bets up to the whole pot from the first giro: the limit has its own tests
+const ANY_BET = { ...DEFAULT_RULES, allowAllInFirstGiro: true };
+
 const setup = () => {
   let n = 0;
   const seq = () => `p${++n}`;
@@ -445,7 +448,7 @@ describe("the app's own cards", () => {
   /** Anna deals, Bruno and Carla challenge; the antes are in (0,60 €) and these cards are on top. */
   const table = (top: Card[], names = ['Anna', 'Bruno', 'Carla'], antes = true) => {
     let n = 0;
-    const state = createGameState(names, 0.2, DEFAULT_RULES, () => `p${++n}`);
+    const state = createGameState(names, 0.2, ANY_BET, () => `p${++n}`);
     const cards: CardsState = { deck: stacked(...top), discards: [], step: 0, reshuffle: false, voided: false, hand: null };
     const saves: SavedGame[] = [];
     let k = 0;

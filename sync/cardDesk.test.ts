@@ -13,7 +13,7 @@ const DEALT: Card[] = ['coppe-2', 'spade-3', 'bastoni-1', 'coppe-10', 'spade-10'
 function make({ own = null as string | null, holders = { p1: 'u1', p2: 'u2', p3: 'u3' } as Record<string, string>, saved = undefined as SavedGame | undefined, bots = [] as string[] } = {}) {
   let n = 0;
   const cards = { ...newCards(() => 0), deck: [...DEALT, ...FULL_DECK.filter((c) => !DEALT.includes(c))] };
-  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS.map((name) => ({ name, bot: bots.includes(name) })), 0.2, DEFAULT_RULES, () => `p${++n}`), history: [], cards };
+  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS.map((name) => ({ name, bot: bots.includes(name) })), 0.2, { ...DEFAULT_RULES, allowAllInFirstGiro: true }, () => `p${++n}`), history: [], cards };
   let last: SavedGame = initial;
   let k = 0;
   const store = createGameStore(initial, { save: (g) => { last = g; }, newId: () => `h${++k}` });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addToBet, betError, betValue, isAtLeastMinimum, minimumBet, pieceLabel, piecesFor, minimumHint } from './bet';
+import { addToBet, betValue, isAtLeastMinimum, isPlayable, isWholePot, maximumBet, minimumBet } from './bet';
 
 describe('addToBet', () => {
   it('starts from an empty bet', () => expect(addToBet('', 0.2)).toBe('0,20'));
@@ -26,19 +26,6 @@ describe('minimumBet and isAtLeastMinimum', () => {
   });
 });
 
-describe('bet breakdown', () => {
-  it('lists the pieces of a bet', () => {
-    expect(piecesFor(25)).toEqual([20, 5]);
-    expect(piecesFor(35)).toEqual([20, 10, 5]);
-    expect(piecesFor(1505)).toEqual([1000, 500, 5]);
-    expect(piecesFor(0)).toEqual([]);
-  });
-  it('labels coins in cents and notes in euros', () => {
-    expect([5, 20, 100, 200, 500, 1000].map((d) => pieceLabel(d as 5 | 20 | 100 | 200 | 500 | 1000)))
-      .toEqual(['5c', '20c', '1 €', '2 €', '5 €', '10 €']);
-  });
-});
-
 describe('betValue', () => {
   it('is what the bet field holds', () => {
     expect(betValue('0,40')).toBe(0.4);
@@ -50,39 +37,33 @@ describe('betValue', () => {
   });
 });
 
-describe('betError', () => {
-  it('accepts an empty field and any amount up to the pot', () => {
-    expect(betError('', 0.8)).toBeNull();
-    expect(betError('0,40', 0.8)).toBeNull();
-    expect(betError('0,80', 0.8)).toBeNull();
-    expect(betError('0,30', 0.1 + 0.2)).toBeNull(); // float tolerance on a typed "all in"
+describe('maximumBet', () => {
+  it('is the whole pot, or the pot less the ante while «Banco!» is forbidden', () => {
+    expect(maximumBet(0.2, 0.8, true)).toBe(0.8);
+    expect(maximumBet(0.2, 0.8, false)).toBe(0.6);
   });
-  it('refuses a bet above the pot', () => {
-    expect(betError('0,81', 0.8)).toBe('La puntata non può superare il piatto!');
-  });
-  it('refuses what is not real money', () => {
-    expect(betError('-1', 0.8)).toBe("L'importo non può essere negativo");
-    expect(betError('abc', 0.8)).toBe('Importo non valido');
-    expect(betError('0,005', 0.8)).toBe('Massimo due decimali (centesimi)');
+  it('never goes below the minimum bet: a low pot must not stop the game', () => {
+    expect(maximumBet(0.2, 0.3, false)).toBe(0.2);
+    expect(maximumBet(0.2, 0.2, false)).toBe(0.2);
+    expect(maximumBet(0.2, 0.15, false)).toBe(0.15);
   });
 });
 
-describe('minimumHint', () => {
-  it('says what to reach, and that the small coins unlock there, while nothing is bet', () => {
-    expect(minimumHint(0, 0.2, 0.8)).toBe('Punta almeno 0,20 €: poi si sbloccano anche 5c e 10c');
+describe('isPlayable', () => {
+  it('goes from the minimum to the most the first giro allows', () => {
+    expect([0, 0.1, 0.2, 0.6, 0.61].map((bet) => isPlayable(bet, 0.2, 0.8, 0.6))).toEqual([false, false, true, true, false]);
   });
-
-  it('says only the minimum once something is bet', () => {
-    expect(minimumHint(0.1, 0.2, 0.8)).toBe('Punta almeno 0,20 €');
+  it('takes the whole of a pot below the ante, float cents included', () => {
+    expect(isPlayable(0.1, 0.2, 0.1, 0.1)).toBe(true);
+    expect(isPlayable(0.3, 0.2, 0.1 + 0.2, 0.1 + 0.2)).toBe(true);
   });
+});
 
-  it('is silent once the bet has reached the minimum', () => {
-    expect(minimumHint(0.2, 0.2, 0.8)).toBeNull();
-    expect(minimumHint(0.5, 0.2, 0.8)).toBeNull();
-  });
-
-  it('asks for the whole pot when it is below the ante', () => {
-    expect(minimumHint(0.05, 0.2, 0.1)).toBe('Punta almeno 0,10 €');
-    expect(minimumHint(0.1, 0.2, 0.1)).toBeNull();
+describe('isWholePot', () => {
+  it('is the pot to the cent, and never an empty one', () => {
+    expect(isWholePot(80, 0.8)).toBe(true);
+    expect(isWholePot(30, 0.1 + 0.2)).toBe(true);
+    expect(isWholePot(60, 0.8)).toBe(false);
+    expect(isWholePot(0, 0)).toBe(false);
   });
 });

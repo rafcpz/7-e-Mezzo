@@ -36,7 +36,7 @@ describe('proposalMessage', () => {
   });
 
   it('a refused write is told, whatever else happened', () => {
-    const failed = { kind: 'failed', text: 'Proposta non inviata: dillo a voce al banco.' };
+    const failed = { kind: 'failed', text: 'Puntata non inviata: dilla a voce al banco.' };
     expect(message({ failed: true, own: null })).toEqual(failed);
     expect(message({ failed: true, turn: 'U', myTurn: false, now: 99_000 })).toEqual(failed);
   });
@@ -53,7 +53,7 @@ describe('proposalMessage', () => {
     expect(SILENT_AFTER_MS).toBe(8000);
     expect(message({ now: sent.sentAt + SILENT_AFTER_MS })).toEqual({
       kind: 'silent',
-      text: 'Il banco non risponde: dillo a voce.',
+      text: 'Il banco non risponde: dilla a voce.',
     });
   });
 
@@ -63,7 +63,7 @@ describe('proposalMessage', () => {
   });
 
   it('accepted: the dealer has received it, while the turn lasts', () => {
-    const accepted = { kind: 'accepted', text: 'Il banco ha ricevuto la tua proposta di 0,40 €.' };
+    const accepted = { kind: 'accepted', text: 'Il banco ha ricevuto la tua puntata di 0,40 €.' };
     expect(message({ own: own('accepted'), resultAt: 1200, now: 1200 })).toEqual(accepted);
     // For as long as the turn lasts, however long that is
     expect(message({ own: own('accepted'), resultAt: 1200, now: 600_000 })).toEqual(accepted);
@@ -71,12 +71,12 @@ describe('proposalMessage', () => {
   });
 
   it('rejected when it is no longer my turn', () => {
-    const rejected = { kind: 'rejected', text: 'Proposta di 0,40 € rifiutata: non è il tuo turno.' };
+    const rejected = { kind: 'rejected', text: 'Puntata di 0,40 € rifiutata: non è il tuo turno.' };
     expect(message({ own: own('rejected'), resultAt: 2000, myTurn: false, turn: 'U', now: 2000 })).toEqual(rejected);
   });
 
   it('rejected while it is still my turn', () => {
-    const rejected = { kind: 'rejected', text: 'Proposta di 0,40 € rifiutata: riprova.' };
+    const rejected = { kind: 'rejected', text: 'Puntata di 0,40 € rifiutata: riprova.' };
     expect(message({ own: own('rejected'), resultAt: 2000, now: 2000 })).toEqual(rejected);
     // My turn again, but another one: still worth a new try
     expect(message({ own: own('rejected'), resultAt: 2000, turn: 'U', now: 2000 })).toEqual(rejected);

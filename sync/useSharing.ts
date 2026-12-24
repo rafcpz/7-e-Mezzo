@@ -23,6 +23,7 @@ export interface TableBridge {
 export interface SharingOptions {
   table?: TableBridge;
   betChange?: ViewBetChange | null; // the same object for as long as it stands: it is published when it changes
+  betCents?: number | null; // what the challenger is betting, with a real deck
   own?: string | null; // the player this phone is («Io sono»): claimed, so no other phone can be them
   onTurnedAway?: (playerId: string) => void; // another phone had that player first
   /** Only for a game with the app's own cards (it never changes during a game). */
@@ -45,7 +46,7 @@ export interface Sharing {
 export function useSharing(
   state: GameState,
   challengerId: string,
-  { table, betChange = null, own = null, onTurnedAway, cards }: SharingOptions = {},
+  { table, betChange = null, betCents = null, own = null, onTurnedAway, cards }: SharingOptions = {},
 ): Sharing {
   const [available] = useState(() => syncAvailable());
   // The latest bridge, so that the HostSync need not be created again when it changes
@@ -117,13 +118,13 @@ export function useSharing(
   // Publishes the current state; also runs once the HostSync exists, so a resume publishes promptly
   const cardsNow = cards ? cards.store.getState().cards : null;
   useEffect(() => {
-    host?.update(state, challengerId, betChange, cardsNow);
+    host?.update(state, challengerId, betChange, cardsNow, betCents);
     // A failed load is tried again on the next change of the game
     if (host === null && roomId !== null && status === 'error') {
       setStatus('starting');
       setAttempt(a => a + 1);
     }
-  }, [host, state, challengerId, betChange, cardsNow]);
+  }, [host, state, challengerId, betChange, cardsNow, betCents]);
 
   // The player this phone is needs no other: who is missing, and where the covered cards go, change
   useEffect(() => host?.refreshCards(), [host, own]);

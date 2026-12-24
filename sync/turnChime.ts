@@ -1,5 +1,6 @@
-// The watch page's only sound: two rising notes when your turn starts. Synthesised with Web Audio like
-// the coin sounds, but in a module of its own: the page keeps away from the plate's code.
+// Two rising notes when your turn starts: the watch page's only sound. Synthesised with Web Audio like the
+// coin sounds, but in a module of its own: the page keeps away from the plate's code. The fanfare of
+// «Banco!» (tavolo/fanfare.ts) plays through the same audio.
 type Ctor = typeof AudioContext;
 
 const NOTES = [659.25, 880]; // E5, A5
@@ -38,14 +39,16 @@ const ring = (ac: AudioContext) => {
   });
 };
 
-/** Silent until unlockChime() has run after a tap. */
-export function playTurnChime(): void {
+/** Plays now or not at all: silent until unlockChime() has run after a tap. */
+export function playWithAudio(draw: (ac: AudioContext) => void): void {
   const ac = audio;
   if (!ac || ac.state === 'closed') return;
   const asked = Date.now();
   const play = () => {
-    if (ac.state === 'running' && Date.now() - asked < TOO_LATE_MS) ring(ac);
+    if (ac.state === 'running' && Date.now() - asked < TOO_LATE_MS) draw(ac);
   };
   if (ac.state === 'running') play();
   else void ac.resume().then(play, () => {});
 }
+
+export const playTurnChime = (): void => playWithAudio(ring);
