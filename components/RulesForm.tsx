@@ -92,7 +92,7 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
         <div role="group" aria-labelledby="fine-label">
           <h3 id="fine-label" className={heading}>La partita finisce quando</h3>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {([[false, 'tutti hanno tenuto il banco'], [true, `tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`}`]] as const).map(([recoverGiri, label]) => (
+            {([[false, 'Tutti hanno tenuto il banco'], [true, `Tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`}`]] as const).map(([recoverGiri, label]) => (
               <button key={label} type="button" aria-pressed={!!rules.recoverGiri === recoverGiri} onClick={() => onRules({ ...rules, recoverGiri })} className={chip(!!rules.recoverGiri === recoverGiri)}>
                 {label}
               </button>
