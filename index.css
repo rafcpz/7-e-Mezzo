@@ -17,6 +17,31 @@
   --color-ink: #1A2620;
   --color-win: #9FE0B0;
   --color-loss: #FFB4A8;
+
+  /* The sizes between Tailwind's, which a phone needs (no line height of their own) */
+  --text-tag: 11px;       /* «tu», «Primo mazziere» */
+  --text-note: 13px;
+  --text-body: 15px;      /* small buttons, the bar, what is said beside the table */
+  --text-lead: 17px;      /* buttons, what to do now */
+  --text-figure: 22px;    /* the bet, how a hand ended */
+  --text-figure-lg: 32px;
+
+  /* Outer shadows: things that stand on the felt */
+  --shadow-key: 0 4px 0 rgba(0,0,0,.35);
+  --shadow-tag: 0 1px 3px rgba(0,0,0,.5);
+  --shadow-seat: 0 4px 0 #04130B, 0 10px 14px rgba(0,0,0,.5);
+  --shadow-seat-turn: 0 4px 0 #8A6C22, 0 10px 14px rgba(0,0,0,.5), 0 0 18px rgba(255,214,120,.75);
+}
+
+/* Inner shadows: outlines, which take no room, and the light on an edge. They go together with a shadow above.
+   Inline, so that they follow the colours of .game-root under each light */
+@theme inline {
+  --inset-shadow-hairline: inset 0 0 0 1px rgba(255,255,255,.12);
+  --inset-shadow-outline: inset 0 0 0 1.5px rgba(255,255,255,.25);
+  --inset-shadow-outline-gold: inset 0 0 0 1.5px var(--color-gold);
+  --inset-shadow-turn: inset 0 0 0 2px var(--color-gold);
+  --inset-shadow-edge: inset 0 1px 0 rgba(255,255,255,.22);
+  --inset-shadow-edge-bright: inset 0 2px 0 rgba(255,255,255,.6);
 }
 
 /* v3 kept a pointer cursor on buttons; v4's preflight uses the browser default */
@@ -56,12 +81,12 @@ body.panno-biliardo::before { content: ""; position: fixed; inset: 0; z-index: -
 .game-root { --plaque-top: #FFFFFF; --plaque-mid: #F5F2EA; --plaque-low: #E9E3D4; }
 .game-root[data-light] .flat-table { opacity: 0; }
 /* Under the halogen lamp the names, the pot and the buttons take a little of its warmth */
-.game-root[data-light="alogena"] { --color-porcelain: #F5E8D0; --color-felt-dark: #15200F; --color-gold: #D5A443; --plaque-top: #FFF3DC; --plaque-mid: #F6E3C0; --plaque-low: #E2C794; }
+.game-root[data-light="alogena"] { --color-porcelain: #F5E8D0; --color-felt-dark: #15200F; --color-gold: #D5A443; --color-gold-text: #E8BC60; --plaque-top: #FFF3DC; --plaque-mid: #F6E3C0; --plaque-low: #E2C794; }
 @media (prefers-reduced-motion: reduce) { .table-canvas, .coins-canvas, .flat-table { transition: none; } }
 
 /* Keyboard focus ring on every control (inputs have their own ring classes) */
 button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-visible, [role="menuitemradio"]:focus-visible, [role="menuitemcheckbox"]:focus-visible {
-  outline: 2px solid #D5B24F;
+  outline: 2px solid var(--color-gold-text);
   outline-offset: 2px;
 }
 
@@ -80,7 +105,7 @@ button:focus-visible, [role="button"]:focus-visible, [role="menuitem"]:focus-vis
 .hand-controls[data-typing] { --typed: 50px; } /* the field of «Altro» */
 /* With the app's cards the controls hold the two hands and, on a phone that is a player's, the keys too */
 .card-controls { --keys: 380px; }
-.outcome-btn { min-height: 58px; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.outcome-btn { min-height: 58px; padding-inline: 4px; box-shadow: var(--shadow-key); } /* two lines: on a 320px phone the second needs the whole width */
 .close-link { margin-block: -.25rem -.5rem; } /* 44px to the finger: part of it lies on the gaps around it */
 .player-strip { width: 100%; }
 
