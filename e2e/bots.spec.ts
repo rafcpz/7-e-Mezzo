@@ -7,7 +7,7 @@ const panel = (page: Page, name: string) => page.getByRole('group', { name: `Car
 const status = (page: Page) => page.getByTestId('card-status');
 const addBot = (page: Page) => page.getByRole('button', { name: "Aggiungi un giocatore dell'app" }); // during the game
 const addOpponent = (page: Page) => page.getByRole('button', { name: "Aggiungi un avversario dell'app" }); // in the setup
-const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le puntate/ });
+const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le imposte/ });
 const SECRET = /prudente|equilibrato|spericolato/i;
 
 /** The setup with these people and then the app's players, renamed; the first deals. */

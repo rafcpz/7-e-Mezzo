@@ -80,7 +80,7 @@ test.describe('setup', () => {
     await expect(dialog).toContainText('Anche le carte passano da Google Firebase.');
     await expect(dialog).not.toContainText('proporre puntate');
     await dialog.getByRole('button', { name: 'Annulla' }).click();
-    await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
     await expect(host.getByRole('button', { name: /^Dai le carte/ })).toHaveCount(0);
     await host.getByRole('button', { name: 'Condividi la partita' }).click();
     await expect(dialog).toBeVisible();
@@ -251,15 +251,16 @@ test('past the giri it only advises to close the bank', async ({ browser }) => {
   await host.getByRole('button', { name: 'Condividi', exact: true }).click();
   const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();
   await closeSharePanel(host);
-  await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await iAm(host, 'Giocatore 1');
   await expect(closeBank(host)).not.toContainText('giro finito');
   await host.getByRole('button', { name: 'Salta Giocatore 2 per questo giro' }).click();
   await expect(closeBank(host)).toContainText('1° giro finito');
-  await watchAs(context, link, 'Giocatore 2');
+  const other = await watchAs(context, link, 'Giocatore 2');
   await expect(dealTo(host, 'a Giocatore 2')).toBeEnabled();
   await closeBank(host).click();
-  await expect(host.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
+  await expect(other.getByText('i raccolgono le imposte dal telefono al centro.')).toBeVisible();
+  await expect(host.getByRole('button', { name: /Raccogli le imposte/ })).toBeVisible();
   await expect(host.getByRole('button', { name: 'Chi entra, chi esce?' })).toBeVisible();
 });
 
@@ -322,7 +323,7 @@ test('with a real deck nothing of the cards is there', async ({ browser }) => {
   host.on('request', r => asked.push(new URL(r.url()).pathname));
   await openSetup(host);
   await host.getByRole('button', { name: 'Inizia Partita' }).click();
-  await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(host.getByRole('button', { name: /Vince il banco/ })).toBeVisible();
   await expect(host.getByRole('dialog')).toHaveCount(0);
   expect(asked.some(p => /CardTable|DeckPicker|PlayingCard|carte\/art|cardDesk/.test(p))).toBe(false);
@@ -457,7 +458,7 @@ test.describe("a player's phone", () => {
     await expect(said(anna)).toHaveText('Vinci tu: +0,60 €');
     await expect(marco.getByText(/Il banco passa ad Anna/)).toBeVisible();
     await expect(dealTo(marco, 'ad Anna')).toHaveCount(0);
-    await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
     await expect(dealTo(anna, 'a Bruno')).toBeEnabled();
   });
 
@@ -555,7 +556,7 @@ test('the page of who watches a game with a real deck asks for no cards', async 
   const asked: string[] = [];
   context.on('request', r => asked.push(new URL(r.url()).pathname));
   const phone = await watchAs(context, link, 'Giocatore 2');
-  await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(phone.getByRole('heading', { name: 'Tocca a te' })).toBeVisible();
   expect(asked.some(p => /CardPlay|DeckPicker|PlayingCard|carte\/art/.test(p))).toBe(false);
 });

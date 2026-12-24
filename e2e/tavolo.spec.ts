@@ -19,7 +19,7 @@ test.use({
   },
 });
 
-const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+const collect = (page: Page) => page.getByRole('button', { name: /Raccogli le imposte/ }).click();
 const surface = (page: Page) => page.getByTestId('table-canvas');
 const pot = (page: Page) => page.getByTestId('pot-total');
 const root = (page: Page) => page.locator('.game-root');

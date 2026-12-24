@@ -39,8 +39,8 @@ export async function startGame(page: Page, opts: { ante?: string; players?: str
   }
   if (opts.ante) await setAnte(page, opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(page.getByRole('group', { name: 'Chi gioca' })).toBeVisible();
 }
 
@@ -119,6 +119,6 @@ export async function startWithCards(host: Page, players?: string[]): Promise<st
   await host.getByRole('button', { name: 'Condividi', exact: true }).click();
   const link = await host.getByRole('textbox', { name: 'Link alla partita' }).inputValue();
   await closeSharePanel(host);
-  await host.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
   return link;
 }

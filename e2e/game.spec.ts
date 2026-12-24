@@ -77,8 +77,8 @@ async function startGame(page: Page, opts: { ante?: string; players?: string[] }
   }
   if (opts.ante) await setAnte(page, opts.ante);
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate/ })).toBeVisible();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(page.getByRole('group', { name: 'Chi gioca' })).toBeVisible();
 }
 
@@ -245,7 +245,7 @@ test('reduced-motion notice does not cover the menu and can be dismissed for goo
   await page.goto(APP);
   await expect(page.getByRole('heading', { name: 'Chi gioca' })).toBeVisible();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(pot(page)).toHaveText('0,40 €');
 
   const notice = page.getByText(/Il sistema chiede animazioni ridotte/);
@@ -278,8 +278,8 @@ test('setup: reorder with the arrows and pick the ante from the presets', async 
   await page.getByRole('button', { name: '1,00 €' }).click();
   await expect(page.getByRole('button', { name: '1,00 €' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate \(3,00 €\)/ })).toBeVisible();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte \(3,00 €\)/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   // Carla is the dealer (🃏) and has the first seat; Giocatore 1 is the challenger
   await expect(page.getByTestId('seat').first()).toContainText('Carla');
   await expect(page.getByTestId('seat').first().getByLabel('Mazziere (banco)')).toBeVisible();
@@ -381,7 +381,7 @@ test('players join and leave when the bank passes', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page, { players: ['Anna'] });          // Giocatore 1, Giocatore 2, Anna: imposta 0,20
   await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
-  await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,60 €\)/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,60 €\)/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
   const panel = page.getByRole('dialog', { name: 'Chi entra, chi esce?' });
@@ -399,8 +399,8 @@ test('players join and leave when the bank passes', async ({ page }) => {
 
   const cards = page.getByTestId('seat');
   const seating = page.locator('[role="group"][aria-label="Chi gioca"], [role="group"][aria-label="Giocatori"]');
-  await expect(page.getByRole('button', { name: /Raccogli le puntate \(0,60 €\)/ })).toBeVisible();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await expect(page.getByRole('button', { name: /Raccogli le imposte \(0,60 €\)/ })).toBeVisible();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(pot(page)).toHaveText('0,60 €');
   await expect(cards).toHaveCount(3);
   await expect(seating).toContainText('Dario');
@@ -432,7 +432,7 @@ test('house rules: «Banco!» at the first giro and the giro limit hint', async 
   await page.getByRole('button', { name: '1', exact: true }).click();
   await expect(page.getByRole('button', { name: '1', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(page.getByRole('button', { name: 'Banco!', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await page.getByRole('button', { name: /Vince il banco/ }).click();
@@ -446,7 +446,7 @@ test('past the giro limit the big "Chiudi banco" button is on screen on a short 
   }
   await page.getByRole('button', { name: '1', exact: true }).click();
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
-  await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+  await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   for (const name of ['Giocatore 2', 'Anna', 'Bruno', 'Carla']) {
     await expect(page.getByRole('button', { name: `Vince ${name}` })).toBeVisible();
     await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
@@ -482,7 +482,7 @@ for (const system of ['no-preference', 'reduce'] as const) {
     await expect(toggle).toHaveAttribute('aria-checked', String(!on));
     await menu.click();
     // Turned off, the coins are in the plate at once; turned on, they fly there
-    await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
     await page.waitForTimeout(120);
     const inPlate = await page.evaluate(() => {
       const c = document.querySelector('canvas')!, k = c.width / innerWidth, b = document.querySelector('[style*="aspect-ratio"]')!.getBoundingClientRect();
@@ -576,7 +576,7 @@ for (const [width, height] of [[340, 740], [350, 740], [360, 740], [375, 740], [
     await page.setViewportSize({ width, height });
     await openSetup(page);
     await page.getByRole('button', { name: 'Inizia partita' }).click();
-    await page.getByRole('button', { name: /Raccogli le puntate/ }).click();
+    await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
     const rows = await Promise.all(['Imposta', 'Banco − imposta', 'Banco!', 'Altro'].map(async name => {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(box.width, name).toBeGreaterThanOrEqual(44);

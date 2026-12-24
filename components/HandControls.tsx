@@ -51,7 +51,7 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'sound' | 'onCollect' |
     <div className="relative">
       {message && <MessageAbove>{message}</MessageAbove>}
       <Button size="lg" className="w-full" disabled={disabled} onClick={() => { haptic(10, sound); onCollect(); }}>
-        Raccogli le puntate ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
+        Raccogli le imposte ({formatEuro(toCurrency(seatedPlayers(game.players).length * game.ante))})
       </Button>
     </div>
     {canChangeSeats(game) && (
