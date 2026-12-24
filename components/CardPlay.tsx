@@ -188,8 +188,8 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         {!over && passed && (
           <p className="text-center text-body text-felt-text">
             {table.phase === 'done' && snapshot.dealerId !== table.dealerId
-              ? `Il banco passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le puntate dal telefono al centro.`
-              : 'Si raccolgono le puntate dal telefono al centro.'}
+              ? `Il banco passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le imposte dal telefono al centro.`
+              : 'Si raccolgono le imposte dal telefono al centro.'}
           </p>
         )}
       </div>
