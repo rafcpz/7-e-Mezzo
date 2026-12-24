@@ -191,7 +191,7 @@ test('a new evening starts with nobody', async ({ browser }) => {
   await startGame(host, { players: ['Anna'] });
   await iAm(host, 'Anna');
   await fromMenu(host, 'Chiudi la serata');
-  await host.getByRole('button', { name: 'Esci', exact: true }).click();
+  await host.getByRole('button', { name: 'Chiudi la serata' }).click();
   expect(await host.evaluate(() => localStorage.getItem('7-e-mezzo:io-sono'))).toBeNull();
   await context.close();
 });

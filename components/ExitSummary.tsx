@@ -156,13 +156,13 @@ export const ExitSummary: React.FC<Props> = ({ onCancel, onExit, ...evening }) =
         <Evening {...evening} />
         <p className="flex items-start gap-2 text-felt-muted text-sm">
           <AlertTriangle size={16} className="text-loss shrink-0 mt-0.5" />
-          <span>Uscendo chiudi la serata: il piatto e lo storico verranno cancellati.</span>
+          <span>Se chiudi la serata, il piatto e lo storico verranno cancellati.</span>
         </p>
       </div>
     </div>
     <div className="flex gap-2 p-2 bg-black/20 shrink-0">
-      <Button size="sm" className="flex-1" data-autofocus onClick={onCancel}>Annulla</Button>
-      <Button variant="danger" size="sm" className="flex-1" onClick={onExit}>Esci</Button>
+      <Button size="sm" className="flex-1" data-autofocus onClick={onCancel}>Continua a giocare</Button>
+      <Button variant="danger" size="sm" className="flex-1" onClick={onExit}>Chiudi la serata</Button>
     </div>
   </Sheet>
 );

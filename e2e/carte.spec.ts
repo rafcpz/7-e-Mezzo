@@ -82,7 +82,7 @@ test.describe('setup', () => {
     const dialog = host.getByRole('dialog', { name: 'Condividi partita' });
     await expect(dialog).toContainText('Anche le carte passano da Google Firebase.');
     await expect(dialog).not.toContainText('proporre puntate');
-    await dialog.getByRole('button', { name: 'Annulla' }).click();
+    await dialog.getByRole('button', { name: 'Non ora' }).click();
     await host.getByRole('button', { name: /Raccogli le imposte/ }).click();
     await expect(host.getByRole('button', { name: /^Dai le carte/ })).toHaveCount(0);
     await host.getByRole('button', { name: 'Condividi la partita' }).click();
