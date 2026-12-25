@@ -638,7 +638,7 @@ describe("HostSync with the app's cards", () => {
   it('publishes the table, and who has no phone as soon as it changes', async () => {
     const t = start();
     t.update();
-    expect(snap(t.ch.published[0])).toMatchObject({ v: 2, table: { phase: 'deal', challengerId: 'p2', missing: ['p1', 'p2'], left: 40 } });
+    expect(snap(t.ch.published[0])).toMatchObject({ v: 3, table: { phase: 'deal', challengerId: 'p2', missing: ['p1', 'p2'], left: 40 } });
     await vi.advanceTimersByTimeAsync(300);
     expect(t.onMissing).toHaveBeenLastCalledWith(['p1', 'p2']);
     t.holders({ p1: 'u1', p2: 'u2' });

@@ -1,7 +1,7 @@
 // The house rules: the 4s that can be burned and the redda, with the app's cards; «Banco senza pagare», with
 // a real deck. Local channel: each page is one phone.
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { challengerWins, fromMenu, nameFields, newContext, openSetup, stackDeck, startGame, startWithCards, watchAs } from './helpers';
+import { challengerWins, fromMenu, nameFields, newContext, openSetup, setBet, stackDeck, startGame, startShared, startWithCards, watchAs } from './helpers';
 
 const houseRules = (on: Page | BrowserContext, rules: object) =>
   on.addInitScript(rules => {
@@ -173,6 +173,115 @@ test('alone against the app the key is there only with a 4', async ({ browser })
   await burn(page).click();
   await expect(page.getByRole('img', { name: 'Sei di bastoni' })).toBeVisible();
   await expect(burn(page)).toHaveCount(0);
+});
+
+/** What this phone sends from now on goes nowhere: with an error, or in silence. Returns the moves tried. */
+const breakMoves = (page: Page, how: 'error' | 'silence') =>
+  page.evaluate(how => {
+    const w = window as unknown as { tried: string[]; mend: () => void };
+    const real = Storage.prototype.setItem;
+    w.tried = [];
+    w.mend = () => { Storage.prototype.setItem = real; };
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (!key.includes(':mosse:')) return real.call(this, key, value);
+      w.tried.push(JSON.parse(value).kind);
+      if (how === 'error') throw new Error('no line');
+    };
+  }, how);
+
+test('a bet that did not go, then a 4 burned: the keys come back', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true, allowAllInFirstGiro: true });
+  const { host, other: anna } = await marcoAndAnna(context, ['coppe-4', 'spade-4', 'bastoni-6']);
+  await host.getByRole('button', { name: 'Dai le carte ad Anna' }).click();
+  await expect(burn(anna)).toBeEnabled();
+  await breakMoves(anna, 'error');
+  await anna.getByRole('button', { name: /^Bene banco/ }).click();
+  await expect(anna.getByText('Nessuna risposta dal telefono al centro: riprova')).toBeVisible();
+  await anna.evaluate(() => (window as unknown as { mend: () => void }).mend());
+  await burn(anna).click();
+  await expect(anna.getByRole('img', { name: 'Sei di bastoni' })).toBeVisible();
+  await ante(anna).click();
+  await anna.getByRole('button', { name: /^Sto punti/ }).click();
+  await expect(status(host)).toHaveText('Tocca a te!');
+});
+
+test('the key does nothing while it is off, under a second finger too', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true, allowAllInFirstGiro: true });
+  const { host, other: anna } = await marcoAndAnna(context, ['coppe-4', 'spade-4', 'bastoni-6']);
+  await host.getByRole('button', { name: 'Dai le carte ad Anna' }).click();
+  await expect(burn(anna)).toBeEnabled();
+  await breakMoves(anna, 'silence');
+  await anna.getByRole('button', { name: /^Bene banco/ }).click();
+  await expect(burn(anna)).toBeDisabled();
+  await burn(anna).evaluate(key => key.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: false, pointerId: 2 })));
+  await expect.poll(() => anna.evaluate(() => (window as unknown as { tried: string[] }).tried)).toEqual(['bet']);
+});
+
+test('a covered 4 on the central phone can be burned from the keyboard', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true });
+  const { host } = await marcoAndAnna(context, ['coppe-4', 'spade-7', 'bastoni-6'], 'Anna');
+  await host.getByRole('button', { name: 'Dai tu le carte' }).click();
+  await expect(own(host)).toHaveAccessibleName(/B per bruciarlo/); // with any card: it tells nothing
+  await host.waitForTimeout(400); // the keys rest after a move
+  await own(host).focus();
+  await host.keyboard.press('b');
+  await expect(host.getByText('37 carte nel mazzo')).toBeVisible();
+  await host.waitForTimeout(400);
+  await expect(own(host)).toHaveAccessibleName(/B per bruciarlo/);
+  await host.keyboard.press('b'); // a 6: nothing
+  await expect(host.getByText('37 carte nel mazzo')).toBeVisible();
+});
+
+test('seven and a half made by burning: no card already on show turns over', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true });
+  const { host, other: anna } = await marcoAndAnna(context, ['coppe-4', 'spade-5', 'bastoni-8', 'coppe-7']);
+  await host.getByRole('button', { name: 'Dai le carte ad Anna' }).click();
+  await ante(anna).click();
+  await anna.getByRole('button', { name: /^Carta punti/ }).click();
+  await expect(panel(host, 'Anna').getByRole('img', { name: 'Fante di bastoni' })).toBeVisible();
+  await more(anna).click();
+  await expect(panel(host, 'Anna').getByRole('img', { name: 'Sette di coppe' })).toBeVisible();
+  await expect(panel(host, 'Anna').locator('.card-turned')).toHaveCount(0);
+  await expect(panel(host, 'Marco').locator('.card-turned')).toHaveCount(1); // the matta's was covered
+});
+
+test('a lost «Banco senza pagare» leaves the proposed bet where it was, on both phones', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { freeBank: true });
+  const host = await context.newPage();
+  const viewer = await watchAs(context, await startShared(host), 'Giocatore 2');
+  await setBet(viewer, '0,40');
+  await viewer.getByRole('button', { name: 'Punta 0,40 €' }).click();
+  await expect(viewer.getByTestId('proposal-outcome')).toContainText('ha ricevuto');
+  await expect(host.getByRole('button', { name: 'Modifica' })).toBeVisible();
+  await host.getByRole('button', { name: 'Banco senza pagare' }).click();
+  const dialog = host.getByRole('dialog', { name: 'Banco senza pagare' });
+  await dialog.getByRole('button', { name: 'Anna', exact: true }).click();
+  await dialog.getByRole('button', { name: /Anna non paga/ }).click();
+  await expect(viewer.getByText('Anna chiama il banco senza pagare e perde')).toBeVisible();
+  await expect(viewer.getByTestId('proposal-outcome')).toContainText('ha ricevuto');
+  await expect(host.getByRole('button', { name: 'Modifica' })).toBeVisible();
+  await host.getByTestId('seat').filter({ hasText: 'Bruno' }).click(); // another challenger does not take that bet
+  await expect(host.getByTestId('bet-amount')).toHaveText('0,00 €');
+});
+
+test('with «Banco senza pagare» the table keeps its size when the giri are over', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await houseRules(page, { freeBank: true, giriPerDealer: 1 });
+  await startGame(page, { players: ['Anna'] });
+  const height = async () => (await page.locator('.play-table').boundingBox())!.height;
+  const before = await height();
+  for (let i = 0; i < 2; i++) {
+    await ante(page).click();
+    await page.getByTestId('dealer-wins').click();
+  }
+  await expect(page.getByText('1° giro finito')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Banco senza pagare' })).toBeVisible();
+  expect(await height()).toBe(before);
 });
 
 test('without the rule nobody burns anything', async ({ browser }) => {

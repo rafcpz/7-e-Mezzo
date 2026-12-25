@@ -1,7 +1,7 @@
 // The bet a viewer's phone proposes to the dealer's phone. Pure: the shape of a proposal and the
 // checks the dealer's phone runs on it. Accepting one only fills the bet field: the hand is still
 // played by the dealer, through gameStore.
-import { GameState } from '../types';
+import { GameLog, GameState } from '../types';
 import { isCents, isValidBet } from '../tavolo/bet';
 
 export { isValidBet };
@@ -51,12 +51,10 @@ export function parseProposal(uid: string, raw: unknown): Proposal | null {
  * A fingerprint of the current turn: any move, undo or change of challenger changes it. It is not
  * unique over time (undoing a move brings the earlier key back), so compare consecutive states.
  */
-export const turnKey = (state: GameState, challengerId: string): string =>
-  JSON.stringify([
-    state.roundActive,
-    state.currentDealerId,
-    challengerId,
-    state.logs[0]?.id ?? null,
-    state.logs.length,
-    state.pot,
-  ]);
+export const turnKey = (state: GameState, challengerId: string): string => {
+  const moves = state.logs.filter((l) => !isAside(l));
+  return JSON.stringify([state.roundActive, state.currentDealerId, challengerId, moves[0]?.id ?? null, moves.length, state.pot]);
+};
+
+/** A lost «Banco senza pagare»: it is told, but the turn goes on as if nobody had spoken. */
+export const isAside = (log: Pick<GameLog, 'type' | 'free'>): boolean => log.free === true && log.type === 'win';

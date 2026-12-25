@@ -30,7 +30,7 @@ export interface GameRules {
   allowAllInFirstGiro: boolean; // "Tutto" allowed in the dealer's first giro
   giriPerDealer: number | null; // giri per dealer, null = no limit and no end of the game
   recoverGiri?: boolean; // a dealer whose bank went short makes up for the giri later; absent = no
-  burnFours?: boolean; // with the app's cards: a 4 held alone may be changed for another card; absent = no
+  burnFours?: boolean; // with the app's cards: the 4s can be thrown away (carte/hand.ts); absent = no
   freeBank?: boolean; // with a real deck: «Banco senza pagare» (gameStore.freeBank); absent = no
 }
 

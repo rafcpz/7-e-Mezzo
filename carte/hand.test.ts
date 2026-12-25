@@ -262,6 +262,25 @@ describe('burning a four', () => {
   });
 });
 
+describe('an open hand that is already over', () => {
+  // Saved when the 7 di denari was the wild card: 6 and that made 7
+  const open = (phase: 'challenger' | 'dealer', challenger: Card[], dealer: Card[]) => {
+    const c = bet(dealt('coppe-1', 'spade-1'));
+    const out = [...challenger, ...dealer];
+    return parseCards({ ...c, deck: FULL_DECK.filter((x) => !out.includes(x)), hand: { ...c.hand, phase, challenger, dealer } });
+  };
+  it('is not read back: it could be won with a bust', () => {
+    expect(open('challenger', ['denari-7', 'coppe-6'], ['spade-1'])).toBeNull();
+    expect(open('dealer', ['denari-7', 'coppe-6'], ['spade-1'])).toBeNull();
+    expect(open('dealer', ['coppe-6'], ['denari-7', 'spade-1'])).toBeNull();
+    expect(open('challenger', ['denari-10', 'coppe-6', 'coppe-8'], ['spade-1'])).toBeNull(); // 7 and a half now: it would have stopped
+  });
+  it('one that can go on is', () => {
+    expect(open('challenger', ['denari-7'], ['spade-1'])).not.toBeNull();
+    expect(open('dealer', ['denari-7', 'coppe-10'], ['spade-7'])).not.toBeNull(); // 7 and a half against the bank
+  });
+});
+
 describe('between hands', () => {
   it('voids an open hand: its cards to the discards, everyone told until the next deal', () => {
     const c = bet(dealt('coppe-3', 'spade-4'));

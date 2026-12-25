@@ -9,7 +9,7 @@ import {
   type SentProposal,
 } from './proposalMessage';
 import type { Proposal, ProposalResult } from './proposal';
-import { buildSnapshot, type ViewSnapshot } from './snapshot';
+import { buildSnapshot, parseSnapshot, serializeSnapshot, type ViewSnapshot } from './snapshot';
 import { createGameStore, GameStore } from '../gameStore';
 import { createGameState, DEFAULT_RULES } from '../gameState';
 
@@ -176,6 +176,22 @@ describe('viewerTurn', () => {
 
     expect(viewerTurn(look(store, 'p3'))).not.toBe(before);
     expect(viewerTurn(look(store, ''))).not.toBe(before);
+  });
+
+  it('a lost «Banco senza pagare» leaves the turn as it was', () => {
+    const store = setup();
+    store.setState({ state: { ...store.getState().state, rules: { ...store.getState().state.rules, freeBank: true } } });
+    store.getState().collectAntes();
+    const seen = () => {
+      const parsed = parseSnapshot(serializeSnapshot(look(store, 'p2')));
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return viewerTurn(parsed.snapshot);
+    };
+    const before = seen();
+    expect(store.getState().freeBank('p3', 'dealer')).toBe(true);
+    expect(seen()).toBe(before);
+    expect(store.getState().playHand('p2', 0.2, 'dealer').ok).toBe(true);
+    expect(seen()).not.toBe(before);
   });
 
   it('is not changed by a new publication of the same turn', () => {

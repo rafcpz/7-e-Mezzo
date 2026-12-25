@@ -38,10 +38,15 @@ describe('watchState', () => {
 
   it('a newer format asks for a refresh but keeps the last good snapshot', () => {
     const live = applyJson(initialWatch, json(), NOW);
-    const s = applyJson(live, JSON.stringify({ v: 3 }), NOW + 1000);
+    const s = applyJson(live, JSON.stringify({ v: 4 }), NOW + 1000);
     expect(s.phase).toBe('newer');
     expect(s.snapshot).toEqual(live.snapshot);
-    expect(applyJson(initialWatch, JSON.stringify({ v: 3 }), NOW).snapshot).toBeNull();
+    expect(applyJson(initialWatch, JSON.stringify({ v: 4 }), NOW).snapshot).toBeNull();
+  });
+
+  it('a central phone on an older app is told apart from a wrong link, until it is reloaded', () => {
+    const s = applyJson(initialWatch, JSON.stringify({ v: 2 }), NOW);
+    expect(s).toMatchObject({ phase: 'older', snapshot: null });
   });
 
   it('garbage keeps the last good snapshot; with none it is invalid', () => {

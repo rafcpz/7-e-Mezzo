@@ -129,6 +129,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, e
     );
   };
 
+  const freeBank = game.rules.freeBank === true && !editing;
   return (
     <div className="hand-controls mt-auto flex flex-col">
       {/* Always mounted, so that screen readers announce the proposal, or your turn, when it comes */}
@@ -179,20 +180,19 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, e
         </div>
       )}
       {/* While the bet is being changed the link gives its room to «Fatto», unless it is the move to make */}
-      {limitReached && (
-        <Button className="w-full flex-col" onClick={() => { tap(6); onCloseBank(); }}>
-          Chiudi banco e passa la matta
-          <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
-        </Button>
-      )}
-      {!editing && (!limitReached || game.rules.freeBank) && (
+      {(limitReached || !editing) && (
         <div className="flex items-center justify-center">
-          {!limitReached && (
-            <Button variant="quiet" className={game.rules.freeBank ? 'px-2! max-[374px]:text-note' : ''} onClick={() => { tap(6); onCloseBank(); }}>
-              {game.rules.freeBank ? 'Chiudi banco' : 'Chiudi banco e passa la matta'}
+          {limitReached ? (
+            <Button className="min-w-0 flex-1 flex-col px-2!" onClick={() => { tap(6); onCloseBank(); }}>
+              {freeBank ? 'Chiudi banco' : 'Chiudi banco e passa la matta'}
+              <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
+            </Button>
+          ) : (
+            <Button variant="quiet" className={freeBank ? 'px-2! max-[374px]:text-note' : ''} onClick={() => { tap(6); onCloseBank(); }}>
+              {freeBank ? 'Chiudi banco' : 'Chiudi banco e passa la matta'}
             </Button>
           )}
-          {game.rules.freeBank && <Button variant="quiet" className="px-2! max-[374px]:text-note" onClick={() => { tap(6); onFreeBank(); }}>Banco senza pagare</Button>}
+          {freeBank && <Button variant="quiet" className="px-2! max-[374px]:text-note" onClick={() => { tap(6); onFreeBank(); }}>Banco senza pagare</Button>}
         </div>
       )}
     </div>

@@ -42,12 +42,18 @@ export const CardRow: React.FC<Props> = ({ cards, handId, skin, width, gap, cove
   const held = cards.join();
   const leaving = useLeaving(handId, React.useMemo(() => cards, [held, cards.length]));
   // Said once for each first card: what comes after must not turn it
-  const [first, setFirst] = useState({ handId, card: cards[0], bare });
-  if (first.handId !== handId || first.card !== cards[0]) setFirst({ handId, card: cards[0], bare });
+  const [last, setLast] = useState({ handId, held, cards, bare });
+  if (last.handId !== handId || last.held !== held) {
+    const same = last.handId === handId;
+    const [first] = cards;
+    // It was already on show beside a card that is gone, or it is the one that was there
+    const shown = same && !!first && last.cards.slice(1).includes(first);
+    setLast({ handId, held, cards, bare: same && last.cards[0] === first ? last.bare : bare || shown });
+  }
   return (
     <div className="card-row">
       {leaving && <Line cards={leaving} handId="" skin={skin} width={width} gap={gap} gone />}
-      <Line cards={cards} handId={handId} skin={skin} width={width} gap={gap} cover={cover} bare={first.bare} />
+      <Line cards={cards} handId={handId} skin={skin} width={width} gap={gap} cover={cover} bare={last.bare} />
     </div>
   );
 };

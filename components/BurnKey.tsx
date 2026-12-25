@@ -9,9 +9,9 @@ interface Props extends Pick<React.ComponentProps<typeof Button>, 'variant' | 's
   onBurn: () => void;
 }
 
-export const BurnKey: React.FC<Props> = ({ sound, onBurn, ...look }) => {
+export const BurnKey: React.FC<Props> = ({ sound, onBurn, disabled, ...look }) => {
   const burn = () => { haptic(14, sound); onBurn(); };
-  return <Button {...look} data-burn="" onPointerDown={e => { if (!e.isPrimary) burn(); }} onClick={burn}>Brucia il 4</Button>;
+  return <Button {...look} disabled={disabled} data-burn="" onPointerDown={e => { if (!e.isPrimary && !disabled) burn(); }} onClick={burn}>Brucia il 4</Button>;
 };
 
 /** The key under a finger that has just been lifted. */
