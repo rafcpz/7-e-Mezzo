@@ -515,7 +515,7 @@ test.describe("a player's phone", () => {
 
   test('a small phone shows nine cards and the buttons without scrolling', async ({ browser }) => {
     const context = await newContext(browser, { reducedMotion: 'reduce' }); // measured where they land
-    const figures = ['coppe-8', 'spade-5', 'coppe-9', 'coppe-10', 'denari-8', 'denari-9', 'denari-10', 'spade-8', 'spade-9', 'spade-10'];
+    const figures = ['coppe-8', 'spade-5', 'coppe-9', 'coppe-10', 'denari-8', 'denari-9', 'bastoni-8', 'spade-8', 'spade-9', 'spade-10'];
     const { marco, anna } = await threePhones(context, figures);
     await dealTo(marco, 'ad Anna').click();
     await expect(anna.getByRole('button', { name: 'Bene banco' })).toBeInViewport({ ratio: 1 });

@@ -64,7 +64,7 @@ test('the rules ask when the game ends', async ({ page }) => {
   await expect(end.getByRole('button', { name: 'Tutti hanno fatto la matta' })).toHaveAttribute('aria-pressed', 'true');
   await expect(end).toContainText('Chi viene sbancato ha finito il suo turno.');
   await end.getByRole('button', { name: 'Tutti hanno fatto almeno 3 giri' }).click();
-  await expect(end).toContainText('Chi viene sbancato riprende il banco se gli mancano dei giri.');
+  await expect(end).toContainText('Chi viene sbancato rifà la matta se gli mancano dei giri.');
   await page.getByRole('button', { name: 'Senza limite' }).click();
   await expect(end).toHaveCount(0);
   await expect(page.getByText('La partita finisce quando volete voi.')).toBeVisible();

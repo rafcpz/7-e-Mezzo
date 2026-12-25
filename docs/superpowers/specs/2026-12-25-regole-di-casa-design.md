@@ -71,7 +71,7 @@ La matta non ha fatto vedere l'ultima carta del mazzo e qualcuno se ne accorge.
 
 - Nelle regole: interruttore «Banco senza pagare», spento all'inizio e poi ricordato. Si vede solo con il mazzo vero.
   Sotto: «Se la matta non mostra l'ultima carta, chi se ne accorge gioca tutto il piatto senza rischiare.»
-- Durante il giro, vicino a «Chiudi banco e passa la matta», c'è «Banco senza pagare». Apre un pannello:
+- Durante il giro, accanto a «Chiudi banco» (più corto, per fare posto) c'è «Banco senza pagare». Apre un pannello:
 
 ```
   Banco senza pagare                    ×

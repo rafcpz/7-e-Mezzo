@@ -240,7 +240,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
         {message && !antesOnly
           ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-sm leading-5 text-white truncate">{message}</p>
           : stake
-          ? <p className="mt-1 text-base">{stake}</p>
+          ? <p className={`text-base ${more ? '' : 'mt-1'}`}>{stake}</p>
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-body font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : theirs && (
@@ -248,7 +248,8 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
               {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa la matta' : 'sta per dare le carte'}`}
             </p>
           )}
-        {more && <p className="text-body text-felt-text">{more}</p>}
+        {/* Small enough for the room of the keys: the table must not change size */}
+        {more && <p className="text-note leading-4 text-felt-text">{more}</p>}
       </div>
       {actions}
     </div>
