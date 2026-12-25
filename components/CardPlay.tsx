@@ -4,10 +4,11 @@
 import React, { useEffect, useState } from 'react';
 import { PlayingCard } from '../carte/PlayingCard';
 import type { Card } from '../carte/deck';
+import { canBurn } from '../carte/hand';
 import { points } from '../carte/score';
 import { skinOf } from '../carte/skin';
 import { dealTurn, whoDecides } from '../carte/turn';
-import { outcomeText, stakeText, to, waitingFor } from '../carte/words';
+import { burnedText, outcomeText, REDDA_OUT, reddaIsOut, stakeText, to, waitingFor } from '../carte/words';
 import { haptic } from '../haptics';
 import type { ViewPlayer, ViewSnapshot } from '../sync/snapshot';
 import type { TableView } from '../sync/tableView';
@@ -50,7 +51,9 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   );
   useTurnChime(over ? null : myTurn ? `${table.handId}:${table.phase === 'dealer'}` : myDeal, chime);
 
-  const myCard = link.card && link.card.playerId === me.id && link.card.handId === table.handId ? link.card.card : null;
+  // A 4 just burned is no longer theirs: its place is empty until the new card arrives
+  const gone = [...table.burned.challenger, ...table.burned.dealer];
+  const myCard = link.card && link.card.playerId === me.id && link.card.handId === table.handId && !gone.includes(link.card.card) ? link.card.card : null;
 
   // The bet and the first move are one tap here and two moves on the way: the second one goes as soon as the
   // table shows the first. Should this phone go away in between, «Carta» and «Sto» are still there.
@@ -111,6 +114,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
       : table.voided ? 'Mano annullata' : '';
 
   const stake = open ? stakeText(table, snapshot.pot, nameOf, me.id) : '';
+  const more = open ? burnedText(table, nameOf, me.id) : reddaIsOut(table) ? REDDA_OUT : '';
 
   // The next hand: also while the last one is still on show
   const next = !open ? snapshot.challengerId : null;
@@ -143,6 +147,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         <div className={said ? 'text-center' : 'sr-only'}>
           <p role="status" data-testid="card-status" className="font-display text-2xl leading-tight font-bold text-white">{said}</p>
           {stake && <p className="mt-1 text-base">{stake}</p>}
+          {more && <p className="text-body text-felt-text">{more}</p>}
         </div>
         {news && <p role="alert" className="rounded-xl bg-black/30 px-3 py-2 text-center text-sm font-semibold text-loss">{news}</p>}
         {betting ? (
@@ -155,10 +160,11 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
             allInDisabled={!snapshot.allInAllowed}
             sound
             disabled={off}
+            burn={snapshot.burnFours && canBurn([myCard]) ? { label: 'Brucia il 4', onBurn: () => link.play('burn') } : undefined}
             onPlay={(cents, move) => { setFollowUp({ handId: table.handId, move }); link.play('bet', cents); }}
           />
         ) : !over && myTurn && (
-          <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} />
+          <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} onBurn={snapshot.burnFours && table.phase === 'dealer' && canBurn(table.dealer) ? () => link.play('burn') : undefined} />
         )}
         {!over && next && (
           <div className="flex flex-col gap-2 text-center text-body text-felt-text">

@@ -2,7 +2,7 @@
 import { isCard, type Card } from '../carte/deck';
 import { isCents } from '../tavolo/bet';
 
-export type MoveKind = 'deal' | 'bet' | 'card' | 'stand';
+export type MoveKind = 'deal' | 'bet' | 'card' | 'stand' | 'burn';
 
 export interface CardMove {
   playerId: string;
@@ -23,7 +23,7 @@ export interface PrivateCard {
   card: Card;
 }
 
-const KINDS: Record<MoveKind, true> = { deal: true, bet: true, card: true, stand: true };
+const KINDS: Record<MoveKind, true> = { deal: true, bet: true, card: true, stand: true, burn: true };
 const isKind = (x: unknown): x is MoveKind => typeof x === 'string' && Object.prototype.hasOwnProperty.call(KINDS, x);
 
 export function parseMove(uid: string, raw: unknown): ReceivedMove | null {

@@ -3,17 +3,17 @@ import { createGameState, DEFAULT_RULES } from '../gameState';
 import { createGameStore } from '../gameStore';
 import { newCards } from '../carte/hand';
 import { FULL_DECK, type Card } from '../carte/deck';
-import type { SavedGame } from '../types';
+import type { GameRules, SavedGame } from '../types';
 import { CARD_RETRY_MS, CardDesk } from './cardDesk';
 import type { PrivateCard, ReceivedMove } from './cardMove';
 
 const PLAYERS = ['Anna', 'Bruno', 'Carla']; // p1 deals first
 const DEALT: Card[] = ['coppe-2', 'spade-3', 'bastoni-1', 'coppe-10', 'spade-10', 'bastoni-6', 'coppe-4', 'spade-1'];
 
-function make({ own = null as string | null, holders = { p1: 'u1', p2: 'u2', p3: 'u3' } as Record<string, string>, saved = undefined as SavedGame | undefined, bots = [] as string[] } = {}) {
+function make({ own = null as string | null, holders = { p1: 'u1', p2: 'u2', p3: 'u3' } as Record<string, string>, saved = undefined as SavedGame | undefined, bots = [] as string[], rules = {} as Partial<GameRules>, dealt = DEALT } = {}) {
   let n = 0;
-  const cards = { ...newCards(() => 0), deck: [...DEALT, ...FULL_DECK.filter((c) => !DEALT.includes(c))] };
-  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS.map((name) => ({ name, bot: bots.includes(name) })), 0.2, { ...DEFAULT_RULES, allowAllInFirstGiro: true }, () => `p${++n}`), history: [], cards };
+  const cards = { ...newCards(() => 0), deck: [...dealt, ...FULL_DECK.filter((c) => !dealt.includes(c))] };
+  const initial = saved ?? { version: 1 as const, state: createGameState(PLAYERS.map((name) => ({ name, bot: bots.includes(name) })), 0.2, { ...DEFAULT_RULES, allowAllInFirstGiro: true, ...rules }, () => `p${++n}`), history: [], cards };
   let last: SavedGame = initial;
   let k = 0;
   const store = createGameStore(initial, { save: (g) => { last = g; }, newId: () => `h${++k}` });
@@ -59,6 +59,22 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 describe('CardDesk', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('changes a burned 4 for a new card, which goes to that phone alone', async () => {
+    const four = { dealt: ['coppe-4', 'spade-4', 'bastoni-6', 'coppe-5'] as Card[] };
+    const t = make({ ...four, rules: { burnFours: true } });
+    t.moves(t.move('p1', 'deal'));
+    await flush();
+    t.moves(t.move('p2', 'burn'));
+    await flush();
+    const handId = t.now().hand!.id;
+    expect(t.stored.get('u2')).toEqual({ handId, playerId: 'p2', card: 'bastoni-6' });
+    expect(t.stored.get('u1')).toEqual({ handId, playerId: 'p1', card: 'spade-4' });
+    const plain = make(four);
+    plain.moves(plain.move('p1', 'deal'));
+    plain.moves(plain.move('p2', 'burn'));
+    expect(plain.now().hand!.challenger).toEqual(['coppe-4']);
+  });
 
   it('plays a whole hand from the moves of two phones', async () => {
     const t = make();
