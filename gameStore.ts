@@ -24,6 +24,9 @@ export interface GameStoreState {
   history: HistoryEntry[];
   collectAntes(): string; // id of the first challenger to propose; '' and no change if a round is already active
   playHand(challengerId: string, amount: number, winner: 'player' | 'dealer'): HandResult;
+  // «Banco senza pagare», with a real deck: the dealer did not show the last card and somebody noticed.
+  // They play for the whole pot and risk nothing. It is not a hand of the giro. False = refused, no change
+  freeBank(challengerId: string, winner: 'player' | 'dealer'): boolean;
   closeBank(): void; // no change without a current dealer
   addPlayer(name: string, bot?: boolean): string | null; // Italian error, or null when done
   removePlayer(id: string): string | null;
@@ -72,7 +75,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     dealerId?: string,
   ): GameLog => ({ id: newId(), timestamp, message, type, amount, movements, ...(dealerId ? { dealerId } : {}) });
 
-  const NOT_NOW = 'Si cambia giocatori solo quando passa il banco.';
+  const NOT_NOW = 'Si cambia giocatori solo quando passa la matta.';
 
   // Players with `id` moved (or inserted) just before the current dealer, i.e. last in the rotation
   const seatLast = (players: Player[], dealerId: string | null, player: Player): Player[] => {
@@ -88,6 +91,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     reason: 'collect' | 'sbancato',
     finalPot: number,
     challenger?: { id: string; name: string },
+    free = false,
   ): GameState => {
     const seated = seatedPlayers(state.players);
     const currentIdx = seated.findIndex((p) => p.id === state.currentDealerId);
@@ -98,19 +102,22 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
     if (reason === 'sbancato' && challenger) {
       newLogs.push(
         makeLog(
-          `SBANCATO! ${challenger.name} svuota il piatto. Il turno passa a ${nextDealer.name}.`,
+          `SBANCATO! ${challenger.name} svuota il piatto. La matta passa a ${nextDealer.name}.`,
           'loss',
           -finalPot,
         ),
         // Only this entry moves money: the SBANCATO entry above is informational
-        makeLog(
-          `${challenger.name} vince la mano contro il banco`,
-          'loss',
-          -finalPot,
-          handMovements(challenger.id, finalPot, 'player'),
-          now() - 1,
-          nextDealer.id,
-        ),
+        {
+          ...makeLog(
+            free ? `${challenger.name} vince il banco senza pagare` : `${challenger.name} vince la mano contro il banco`,
+            'loss',
+            -finalPot,
+            handMovements(challenger.id, finalPot, 'player'),
+            now() - 1,
+            nextDealer.id,
+          ),
+          ...(free ? { free } : {}),
+        },
       );
     } else {
       newLogs.push(
@@ -149,7 +156,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       gameRound,
       playersPlayedThisRound: played,
       logs: [
-        makeLog(`Tutti i giocatori hanno giocato. Inizia il Giro ${gameRound} per questo mazziere.`, 'info'),
+        makeLog(`Tutti i giocatori hanno giocato. Inizia il Giro ${gameRound} per questa matta.`, 'info'),
         ...state.logs,
       ],
     };
@@ -270,6 +277,20 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       return { ok: true, nextChallengerId: r.nextId };
     },
 
+    freeBank: (challengerId, winner) => {
+      const { state, history, cards } = get();
+      if (cards || !state.rules.freeBank || !state.roundActive || challengerId === state.currentDealerId) return false;
+      const challenger = seatedPlayers(state.players).find((p) => p.id === challengerId);
+      if (!challenger) return false;
+      set({
+        history: pushHistory(history, state),
+        state: winner === 'player'
+          ? switchDealer(state, 'sbancato', state.pot, challenger, true)
+          : { ...state, logs: [{ ...makeLog(`${challenger.name} chiama il banco senza pagare e perde`, 'win'), free: true }, ...state.logs] },
+      });
+      return true;
+    },
+
     closeBank: () => {
       const { state, history, cards } = get();
       if (cards && isHandOpen(cards)) return;
@@ -294,7 +315,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       const { state, history, cards } = get();
       if (!cards?.hand) return false;
       if (action.kind === 'bet' && !isValidBet(playerId, action.cents, state, cards.hand.challengerId)) return false;
-      const next = act(cards, playerId, action, random);
+      const next = act(cards, playerId, action, random, state.rules.burnFours === true);
       if (next === cards) return false;
       const { phase, outcome, challengerId, betCents } = next.hand!;
       if (phase !== 'done') {

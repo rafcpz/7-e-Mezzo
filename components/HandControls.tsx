@@ -35,6 +35,7 @@ interface Props {
   onCollect: () => void;
   onPlay: (winner: 'player' | 'dealer') => void;
   onCloseBank: () => void;
+  onFreeBank: () => void;     // «Banco senza pagare»
   onSeatChanges: () => void;
 }
 
@@ -45,9 +46,9 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'meId' | 'message' | 's
       <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
         {message && <p role="status" className="rounded-xl bg-black/60 px-3 py-1.5 text-sm leading-5 text-white text-balance">{message}</p>}
         <h2 className="max-w-full font-display text-[28px] leading-tight font-bold text-white text-balance break-words">
-          {game.currentDealerId === meId ? 'Tieni tu il banco' : `${game.players.find(p => p.id === game.currentDealerId)?.name} tiene il banco`}
+          {game.currentDealerId === meId ? 'Sei tu la matta' : `${game.players.find(p => p.id === game.currentDealerId)?.name} è la matta`}
         </h2>
-        <p className="text-lead leading-snug text-balance">Ognuno mette {formatEuro(game.ante)} nel piatto, anche il mazziere.</p>
+        <p className="text-lead leading-snug text-balance">Ognuno mette {formatEuro(game.ante)} nel piatto, anche la matta.</p>
       </div>
     )}
     <Button size="lg" className="move-btn w-full" disabled={disabled} onClick={() => { haptic(10, sound); onCollect(); }}>
@@ -61,7 +62,7 @@ export const AnteControls: React.FC<Pick<Props, 'game' | 'meId' | 'message' | 's
   </>
 );
 
-export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, error, message, proposal, mode = 'pad', onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onSeatChanges }) => {
+export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, error, message, proposal, mode = 'pad', onUseProposal, onEdit, onEditDone, onEditCancel, locked = false, sound, onBet, onCollect, onPlay, onCloseBank, onFreeBank, onSeatChanges }) => {
   const tap = (ms: number) => haptic(ms, sound);
 
   if (!game.roundActive) {
@@ -119,7 +120,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, e
     const id = winner === 'dealer' ? game.currentDealerId : challengerId;
     const note = editing ? 'prima premi «Fatto»'
       : betReady ? (winner === 'dealer' ? `${stake} nel piatto` : `prende ${stake}`)
-      : winner === 'dealer' ? 'il mazziere' : `almeno ${formatEuro(minimumBet(game.ante, game.pot))}`;
+      : winner === 'dealer' ? 'la matta' : `almeno ${formatEuro(minimumBet(game.ante, game.pot))}`;
     return (
       <Button data-testid={winner === 'dealer' ? 'dealer-wins' : 'challenger-wins'} className="move-btn flex-col px-1!" onClick={() => { tap(14); onPlay(winner); }} disabled={!betReady || editing || locked}>
         <span className="max-w-full truncate text-lg max-[374px]:text-base">{id && id === meId ? 'Vinci tu' : `Vince ${nameOf(id) || 'chi gioca'}`}</span>
@@ -128,6 +129,7 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, e
     );
   };
 
+  const freeBank = game.rules.freeBank === true && !editing;
   return (
     <div className="hand-controls mt-auto flex flex-col">
       {/* Always mounted, so that screen readers announce the proposal, or your turn, when it comes */}
@@ -178,14 +180,21 @@ export const HandControls: React.FC<Props> = ({ game, challengerId, meId, bet, e
         </div>
       )}
       {/* While the bet is being changed the link gives its room to «Fatto», unless it is the move to make */}
-      {(!editing || limitReached) && <Button
-        variant={limitReached ? 'primary' : 'quiet'}
-        className={limitReached ? 'w-full flex-col' : 'self-center'}
-        onClick={() => { tap(6); onCloseBank(); }}
-      >
-        Chiudi banco e passa il mazzo
-        {limitReached && <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>}
-      </Button>}
+      {(limitReached || !editing) && (
+        <div className="flex items-center justify-center">
+          {limitReached ? (
+            <Button className="min-w-0 flex-1 flex-col px-2!" onClick={() => { tap(6); onCloseBank(); }}>
+              {freeBank ? 'Chiudi banco' : 'Chiudi banco e passa la matta'}
+              <small className="text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
+            </Button>
+          ) : (
+            <Button variant="quiet" className={freeBank ? 'px-2! max-[374px]:text-note' : ''} onClick={() => { tap(6); onCloseBank(); }}>
+              {freeBank ? 'Chiudi banco' : 'Chiudi banco e passa la matta'}
+            </Button>
+          )}
+          {freeBank && <Button variant="quiet" className="px-2! max-[374px]:text-note" onClick={() => { tap(6); onFreeBank(); }}>Banco senza pagare</Button>}
+        </div>
+      )}
     </div>
   );
 };

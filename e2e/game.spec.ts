@@ -131,7 +131,7 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   const stats = summary.getByRole('region', { name: 'Statistiche della serata' });
   await expect(stats).toContainText('Chi ha sbancato');
   await expect(stats).toContainText('Vincita più grande');
-  await expect(stats).toContainText('Giri da mazziere');
+  await expect(stats).toContainText('Giri da matta');
   await expect(stats).toContainText('Giocatore 1');
 
   // Copy the evening summary for the group chat
@@ -140,7 +140,7 @@ test('ante, a hand, undo, history and the end-of-night summary', async ({ page }
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('7 e Mezzo — Riepilogo della serata');
   expect(copied).toContain('Chi ha sbancato: nessuno');
-  expect(copied).toContain('Giri da mazziere: Giocatore 1 0, Giocatore 2 0');
+  expect(copied).toContain('Giri da matta: Giocatore 1 0, Giocatore 2 0');
 
   await summary.getByRole('button', { name: 'Continua a giocare' }).click();
   await expect(summary).toBeHidden();
@@ -269,7 +269,7 @@ test('setup: reorder with the arrows and pick the ante from the presets', async 
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   // Carla is the dealer and has the first seat; Giocatore 1 is the challenger
   await expect(page.getByTestId('seat').first()).toContainText('Carla');
-  await expect(page.getByTestId('seat').first()).toContainText('mazziere');
+  await expect(page.getByTestId('seat').first()).toContainText('matta');
   await expect(page.getByRole('button', { name: 'Giocatore 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -367,7 +367,7 @@ for (const extra of [['Anna', 'Bruno', 'Carla'], ['Anna', 'Bruno', 'Carla', 'Dar
 test('players join and leave when the bank passes', async ({ page }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await startGame(page, { players: ['Anna'] });          // Giocatore 1, Giocatore 2, Anna: imposta 0,20
-  await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
+  await page.getByRole('button', { name: 'Chiudi banco e passa la matta' }).click();
   await expect(page.getByRole('button', { name: 'Raccogli le imposte · 0,60 €' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
@@ -423,7 +423,7 @@ test('house rules: «Banco!» at the first giro and the giro limit hint', async 
   await expect(page.getByRole('button', { name: /^Banco!/ })).toBeEnabled();
   await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
   await dealerWins(page).click();
-  await expect(page.getByRole('button', { name: 'Chiudi banco e passa il mazzo 1° giro finito' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chiudi banco e passa la matta 1° giro finito' })).toBeVisible();
 });
 
 test('past the giro limit the big "Chiudi banco" button is on screen on a short phone', async ({ page }) => {
@@ -439,7 +439,7 @@ test('past the giro limit the big "Chiudi banco" button is on screen on a short 
     await page.getByRole('button', { name: 'Aggiungi 0,20 €' }).click();
     await dealerWins(page).click();
   }
-  const close = page.getByRole('button', { name: /Chiudi banco e passa il mazzo.*1° giro finito/ });
+  const close = page.getByRole('button', { name: /Chiudi banco e passa la matta.*1° giro finito/ });
   for (const [width, height] of [[375, 667], [390, 664], [375, 812]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(100);
@@ -522,11 +522,11 @@ test('the "Chiudi banco" link is easy to tap, and its area is its own', async ({
   for (const [width, height] of [[360, 590], [390, 780], [667, 375], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(150);
-    const link = page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' });
+    const link = page.getByRole('button', { name: 'Chiudi banco e passa la matta' });
     const box = (await link.boundingBox())!;
     expect(box.height, `${width}x${height}`).toBeGreaterThanOrEqual(44);
     expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(height);
-    expect(await coveredBy(page, 'button', 'Chiudi banco'), `${width}x${height}`).toEqual(['Chiudi banco e passa il mazzo']);
+    expect(await coveredBy(page, 'button', 'Chiudi banco'), `${width}x${height}`).toEqual(['Chiudi banco e passa la matta']);
   }
 });
 

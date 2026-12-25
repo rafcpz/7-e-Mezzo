@@ -45,7 +45,7 @@ test('the panels of the game work from the keyboard', async ({ browser }) => {
   await checkKeyboard(page, menu(/^Io sono/), 'Menu');
   await checkKeyboard(page, menu('Condividi partita'), 'Menu');
   await checkKeyboard(page, menu('Chiudi la serata'), 'Menu');
-  await page.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
+  await page.getByRole('button', { name: 'Chiudi banco e passa la matta' }).click();
   await checkKeyboard(page, p => p.getByRole('button', { name: 'Chi entra, chi esce?' }).click(), 'Chi entra, chi esce?');
   await context.close();
 });

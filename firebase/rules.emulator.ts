@@ -596,6 +596,7 @@ describe('moves', () => {
   it('a phone writes its own for the player it holds; the owner reads them all', async () => {
     await assertSucceeds(set(movesRef(viewer, '/viewer'), move()));
     await assertSucceeds(set(movesRef(viewer, '/viewer'), move({ kind: 'bet', amountCents: 40, step: 5 })));
+    await assertSucceeds(set(movesRef(viewer, '/viewer'), move({ kind: 'burn', step: 6 })));
     await assertSucceeds(get(movesRef(owner)));
     await assertSucceeds(get(movesRef(viewer, '/viewer')));
     for (const db of [viewer, other, anon]) await assertFails(get(movesRef(db)));
@@ -621,6 +622,7 @@ describe('moves', () => {
     ['another kind', move({ kind: 'steal' })],
     ['a bet without amount', move({ kind: 'bet' })],
     ['an amount without bet', move({ amountCents: 40 })],
+    ['a burned 4 with an amount', move({ kind: 'burn', amountCents: 40 })],
     ['a zero bet', move({ kind: 'bet', amountCents: 0 })],
     ['a fraction of a cent', move({ kind: 'bet', amountCents: 0.5 })],
     ['a huge bet', move({ kind: 'bet', amountCents: 10_000_001 })],

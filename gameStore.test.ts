@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createGameStore, GameStore } from './gameStore';
 import { createGameState, DEFAULT_RULES } from './gameState';
 import { computeBalances, isApproximatelyZero } from './balances';
-import { GameState, SavedGame } from './types';
+import { GameRules, GameState, SavedGame } from './types';
 import { FULL_DECK, type Card } from './carte/deck';
 import type { CardsState } from './carte/hand';
 
@@ -132,7 +132,7 @@ describe('gameStore', () => {
     expect(s.roundActive).toBe(false);
     expect(s.logs).toHaveLength(3);
     const [sb, hand] = s.logs;
-    expect(sb.message).toBe('SBANCATO! Bruno svuota il piatto. Il turno passa a Bruno.');
+    expect(sb.message).toBe('SBANCATO! Bruno svuota il piatto. La matta passa a Bruno.');
     expect(sb.movements).toBeUndefined();
     expect(hand.message).toBe('Bruno vince la mano contro il banco');
     expect(hand.movements).toEqual([{ playerId: ids[1], amount: 0.6 }]);
@@ -146,7 +146,7 @@ describe('gameStore', () => {
     const s = store.getState().state;
     expect(s.gameRound).toBe(2);
     expect(s.playersPlayedThisRound).toEqual([]);
-    expect(s.logs[0].message).toBe('Tutti i giocatori hanno giocato. Inizia il Giro 2 per questo mazziere.');
+    expect(s.logs[0].message).toBe('Tutti i giocatori hanno giocato. Inizia il Giro 2 per questa matta.');
   });
 
   it('closeBank: the dealer collects and the bank rotates', () => {
@@ -244,10 +244,71 @@ describe('gameStore', () => {
   });
 });
 
+describe('«Banco senza pagare»', () => {
+  /** Anna has the bank, the antes are in: 0,60 €. */
+  const table = (rules: Partial<GameRules> = { freeBank: true }) => {
+    const t = setup();
+    t.store.setState({ state: { ...t.store.getState().state, rules: { ...DEFAULT_RULES, ...rules } } });
+    t.store.getState().collectAntes();
+    return t;
+  };
+  const get = (t: ReturnType<typeof table>) => t.store.getState();
+
+  it('won: the whole pot, also in the first giro where «Banco!» is forbidden, and the bank passes', () => {
+    const t = table();
+    expect(get(t).freeBank(t.ids[2], 'player')).toBe(true);
+    const { state, history } = get(t);
+    expect(state).toMatchObject({ pot: 0, roundActive: false, currentDealerId: t.ids[1], gameRound: 1, playersPlayedThisRound: [] });
+    expect(state.logs[1]).toMatchObject({ type: 'loss', free: true, message: 'Carla vince il banco senza pagare', movements: [{ playerId: t.ids[2], amount: 0.6 }], dealerId: t.ids[1] });
+    expect(bal(t.store, t.ids)).toEqual({ [t.ids[0]]: -0.2, [t.ids[1]]: -0.2, [t.ids[2]]: 0.4 });
+    expect(zeroSum(t.store, t.ids)).toBe(true);
+    expect(history).toHaveLength(2);
+    expect(get(t).undo()).toBe('Annullato: Carla vince il banco senza pagare +0,60 €');
+    expect(get(t).state).toMatchObject({ pot: 0.6, roundActive: true, currentDealerId: t.ids[0] });
+  });
+
+  it('lost: no money moves, the giro goes on and they may still play their turn', () => {
+    const t = table();
+    const before = get(t).state;
+    expect(get(t).freeBank(t.ids[1], 'dealer')).toBe(true);
+    const { logs, ...after } = get(t).state;
+    const { logs: old, ...same } = before;
+    expect(after).toEqual(same);
+    expect(logs.slice(1)).toEqual(old);
+    expect(logs[0]).toMatchObject({ type: 'win', free: true, message: 'Bruno chiama il banco senza pagare e perde' });
+    expect(logs[0].movements).toBeUndefined();
+    expect(get(t).undo()).toBe('Annullato: Bruno chiama il banco senza pagare e perde');
+    expect(get(t).state).toEqual(before);
+    get(t).freeBank(t.ids[1], 'dealer');
+    expect(get(t).playHand(t.ids[1], 0.2, 'dealer').ok).toBe(true);
+  });
+
+  it('is for anybody but the dealer, also who has played already', () => {
+    const t = table();
+    get(t).playHand(t.ids[1], 0.2, 'dealer');
+    const before = get(t).state;
+    for (const id of [t.ids[0], 'nobody', '']) expect(get(t).freeBank(id, 'player')).toBe(false);
+    expect(get(t).state).toBe(before);
+    expect(get(t).freeBank(t.ids[1], 'player')).toBe(true);
+    expect(bal(t.store, t.ids)[t.ids[1]]).toBeCloseTo(0.4); // -0,20 -0,20 +0,80
+  });
+
+  it('is refused between two banks, to who has left, and where the table does not play so', () => {
+    const t = table();
+    get(t).closeBank();
+    expect(get(t).freeBank(t.ids[2], 'player')).toBe(false);
+    get(t).removePlayer(t.ids[2]);
+    get(t).collectAntes();
+    expect(get(t).freeBank(t.ids[2], 'player')).toBe(false);
+    const plain = table({});
+    expect(get(plain).freeBank(plain.ids[1], 'player')).toBe(false);
+  });
+});
+
 describe('seat changes', () => {
   const allIds = (store: GameStore) => store.getState().state.players.map((p) => p.id);
   const names = (store: GameStore) => store.getState().state.players.map((p) => p.name);
-  const NOT_NOW = 'Si cambia giocatori solo quando passa il banco.';
+  const NOT_NOW = 'Si cambia giocatori solo quando passa la matta.';
 
   it('seat changes are refused during a round and before the first collect', () => {
     const { store, ids } = setup();
@@ -446,9 +507,9 @@ describe("the app's own cards", () => {
   const ALL = FULL_DECK;
   const stacked = (...top: Card[]): Card[] => [...top, ...ALL.filter((c) => !top.includes(c))];
   /** Anna deals, Bruno and Carla challenge; the antes are in (0,60 €) and these cards are on top. */
-  const table = (top: Card[], names = ['Anna', 'Bruno', 'Carla'], antes = true) => {
+  const table = (top: Card[], names = ['Anna', 'Bruno', 'Carla'], antes = true, rules: GameRules = ANY_BET) => {
     let n = 0;
-    const state = createGameState(names, 0.2, ANY_BET, () => `p${++n}`);
+    const state = createGameState(names, 0.2, rules, () => `p${++n}`);
     const cards: CardsState = { deck: stacked(...top), discards: [], step: 0, reshuffle: false, voided: false, hand: null };
     const saves: SavedGame[] = [];
     let k = 0;
@@ -576,6 +637,43 @@ describe("the app's own cards", () => {
     expect(get(t.store).state).toBe(before.state);
     expect(get(t.store).cards).toBe(before.cards);
     expect(get(t.store).history).toBe(before.history);
+  });
+
+  it('has no «Banco senza pagare»: its deck is always in order', () => {
+    const t = table(['coppe-5', 'spade-4'], undefined, undefined, { ...ANY_BET, freeBank: true });
+    expect(get(t.store).freeBank(t.bruno, 'player')).toBe(false);
+  });
+
+  it('burns a 4 only where the table plays so, with no money and nothing to undo', () => {
+    const plain = table(['coppe-4', 'spade-4', 'coppe-5', 'bastoni-6']);
+    get(plain.store).dealCards(plain.bruno);
+    expect(get(plain.store).playCard(plain.bruno, { kind: 'burn' })).toBe(false);
+
+    const t = table(['coppe-4', 'spade-4', 'coppe-5', 'bastoni-6'], undefined, undefined, { ...ANY_BET, burnFours: true });
+    get(t.store).dealCards(t.bruno);
+    const before = get(t.store);
+    expect(get(t.store).playCard(t.dealer, { kind: 'burn' })).toBe(false);
+    expect(get(t.store).playCard(t.bruno, { kind: 'burn' })).toBe(true);
+    expect(get(t.store).state).toBe(before.state);
+    expect(get(t.store).history).toBe(before.history);
+    get(t.store).playCard(t.bruno, { kind: 'bet', cents: 40 });
+    get(t.store).playCard(t.bruno, { kind: 'stand' });
+    expect(get(t.store).playCard(t.dealer, { kind: 'burn' })).toBe(true);
+    get(t.store).playCard(t.dealer, { kind: 'stand' }); // 6 against 5
+    expect(get(t.store).state.pot).toBe(1);
+    expect(t.saves[t.saves.length - 1].cards!.hand!.burned).toEqual({ challenger: ['coppe-4'], dealer: ['spade-4'] });
+  });
+
+  it('going over with a 4 costs nothing where the 4s can be burned', () => {
+    for (const burnFours of [false, true]) {
+      const t = table(['coppe-4', 'spade-4', 'coppe-7'], undefined, undefined, { ...ANY_BET, burnFours });
+      const { pot } = get(t.store).state;
+      get(t.store).dealCards(t.bruno);
+      get(t.store).playCard(t.bruno, { kind: 'bet', cents: 40 });
+      expect(get(t.store).playCard(t.bruno, { kind: 'card' })).toBe(true);
+      expect(get(t.store).cards!.hand).toMatchObject(burnFours ? { phase: 'challenger', challenger: ['coppe-7'] } : { phase: 'done', outcome: 'dealer' });
+      expect(get(t.store).state.pot).toBeCloseTo(burnFours ? pot : pot + 0.4);
+    }
   });
 
   it('undo gives the money back, never the cards', () => {

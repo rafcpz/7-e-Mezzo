@@ -214,9 +214,13 @@ describe('parseSnapshot', () => {
     }
   });
 
+  it('parse flags the cards of before the redda, which counted another wild card', () => {
+    expect(parseSnapshot(JSON.stringify({ v: 2, anything: true }))).toEqual({ ok: false, reason: 'older' });
+  });
+
   it('parse flags a newer format', () => {
-    expect(parseSnapshot(JSON.stringify({ v: 3, anything: true }))).toEqual({ ok: false, reason: 'newer' });
-    expect(parseSnapshot(JSON.stringify({ ...JSON.parse(serializeSnapshot(sample())), v: 3 }))).toEqual({ ok: false, reason: 'newer' });
+    expect(parseSnapshot(JSON.stringify({ v: 4, anything: true }))).toEqual({ ok: false, reason: 'newer' });
+    expect(parseSnapshot(JSON.stringify({ ...JSON.parse(serializeSnapshot(sample())), v: 4 }))).toEqual({ ok: false, reason: 'newer' });
     expect(parseSnapshot(JSON.stringify({ v: 0 }))).toEqual({ ok: false, reason: 'invalid' });
   });
 });
@@ -290,10 +294,19 @@ describe("the dealer's change of a proposed bet", () => {
 describe('the table of a game with the app\'s cards', () => {
   const table = () => buildTable(newCards(() => 0), 'p1', 'p2', []);
 
-  it('makes it version 2 and survives the round trip', () => {
+  it('makes it version 3 and survives the round trip', () => {
     const snap = buildSnapshot(baseState(), 'p2', 1, 1, null, table());
-    expect(snap.v).toBe(2);
+    expect(snap.v).toBe(3);
     expect(parseSnapshot(serializeSnapshot(snap))).toEqual({ ok: true, snapshot: snap });
+  });
+
+  it('says whether the 4s can be burned: the rule, and only with the cards', () => {
+    const state = { ...baseState(), rules: { ...baseState().rules, burnFours: true } };
+    const snap = buildSnapshot(state, 'p2', 1, 1, null, table());
+    expect(snap.burnFours).toBe(true);
+    expect(parseSnapshot(serializeSnapshot(snap))).toEqual({ ok: true, snapshot: snap });
+    expect(buildSnapshot(state, 'p2', 1, 1).burnFours).toBeUndefined();
+    expect(buildSnapshot(baseState(), 'p2', 1, 1, null, table()).burnFours).toBeUndefined();
   });
 
   it('with a real deck nothing changes', () => {

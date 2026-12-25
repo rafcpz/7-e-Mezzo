@@ -5,7 +5,7 @@ describe('parseMove', () => {
   it('reads each kind of move', () => {
     expect(parseMove('u1', { playerId: 'p1', step: 3, kind: 'bet', amountCents: 50, at: 9 }))
       .toEqual({ uid: 'u1', playerId: 'p1', step: 3, kind: 'bet', amountCents: 50, at: 9 });
-    for (const kind of ['deal', 'card', 'stand']) {
+    for (const kind of ['deal', 'card', 'stand', 'burn']) {
       expect(parseMove('u1', { playerId: 'p1', step: 0, kind, at: 9 })).toEqual({ uid: 'u1', playerId: 'p1', step: 0, kind, at: 9 });
     }
   });
@@ -14,7 +14,7 @@ describe('parseMove', () => {
     const good = { playerId: 'p1', step: 3, kind: 'card', at: 9 };
     const bad = [null, undefined, 1, 'x', [], {}, { ...good, playerId: '' }, { ...good, playerId: 4 }, { ...good, step: -1 },
       { ...good, step: 1.5 }, { ...good, kind: 'steal' }, { ...good, kind: 'toString' }, { ...good, at: '9' },
-      { ...good, amountCents: 5 }, { ...good, kind: 'bet' }, { ...good, kind: 'bet', amountCents: 0 }, { ...good, kind: 'bet', amountCents: 1.5 }];
+      { ...good, amountCents: 5 }, { ...good, kind: 'burn', amountCents: 5 }, { ...good, kind: 'bet' }, { ...good, kind: 'bet', amountCents: 0 }, { ...good, kind: 'bet', amountCents: 1.5 }];
     for (const raw of bad) expect(parseMove('u1', raw)).toBeNull();
   });
 });

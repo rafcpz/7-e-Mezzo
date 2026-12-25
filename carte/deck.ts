@@ -7,8 +7,8 @@ export type Card = `${Suit}-${Rank}`;
 export const SUITS: readonly Suit[] = ['denari', 'coppe', 'spade', 'bastoni'];
 export const RANKS: readonly Rank[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 export const FULL_DECK: readonly Card[] = SUITS.flatMap((s) => RANKS.map((r): Card => `${s}-${r}`));
-/** The wild card: the settebello. */
-export const MATTA: Card = 'denari-7';
+/** The wild card, as the players call it: the re di denari. (Their «matta» is who deals.) */
+export const REDDA: Card = 'denari-10';
 
 /** A whole number drawn evenly from [0, below). */
 export type RandomInt = (below: number) => number;
@@ -32,6 +32,17 @@ export function shuffle(cards: readonly Card[], random: RandomInt): Card[] {
   return out;
 }
 
+/**
+ * A whole deck, mixed, where the redda is never the last card (players look at that one before they start).
+ * The last card is drawn among the other 39, and all the rest is shuffled: each order allowed is exactly as
+ * likely as any other.
+ */
+export function mixDeck(random: RandomInt): Card[] {
+  const others = FULL_DECK.filter((c) => c !== REDDA);
+  const last = others[random(others.length)];
+  return [...shuffle(FULL_DECK.filter((c) => c !== last), random), last];
+}
+
 const KNOWN: ReadonlySet<unknown> = new Set(FULL_DECK);
 export const isCard = (x: unknown): x is Card => KNOWN.has(x);
 
@@ -40,4 +51,4 @@ export const rankOf = (card: Card): Rank => Number(card.slice(card.indexOf('-') 
 
 const RANK_NAMES = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante', 'Cavallo', 'Re'];
 export const cardName = (card: Card): string =>
-  `${RANK_NAMES[rankOf(card) - 1]} di ${suitOf(card)}${card === MATTA ? ', matta' : ''}`;
+  `${RANK_NAMES[rankOf(card) - 1]} di ${suitOf(card)}${card === REDDA ? ', redda' : ''}`;

@@ -5,17 +5,17 @@ import { points, pointsFigure, SEVEN_AND_A_HALF } from './score';
 describe('points, in half points', () => {
   const cases: Array<[string, Card[], number]> = [
     ['nothing', [], 0],
-    ['the matta alone', ['denari-7'], 14],
-    ['matta and a figure', ['denari-7', 'coppe-10'], 15],
-    ['matta and a 3', ['denari-7', 'coppe-3'], 14],
-    ['matta and a 7', ['denari-7', 'coppe-7'], 15],
-    ['matta, 4 and a figure', ['denari-7', 'coppe-4', 'spade-10'], 15],
-    ['matta, 5 and 3: over even with half a point', ['denari-7', 'coppe-5', 'spade-3'], 17],
-    ['the matta drawn last counts the same', ['coppe-4', 'spade-10', 'denari-7'], 15],
+    ['the redda alone', ['denari-10'], 14],
+    ['redda and a figure', ['denari-10', 'coppe-10'], 15],
+    ['redda and a 3', ['denari-10', 'coppe-3'], 14],
+    ['redda and a 7', ['denari-10', 'coppe-7'], 15],
+    ['redda, 4 and a figure', ['denari-10', 'coppe-4', 'spade-10'], 15],
+    ['redda, 5 and 3: over even with half a point', ['denari-10', 'coppe-5', 'spade-3'], 17],
+    ['the redda drawn last counts the same', ['coppe-4', 'spade-10', 'denari-10'], 15],
     ['4, a figure and 2', ['bastoni-4', 'coppe-10', 'spade-2'], 13],
     ['5 and 3', ['coppe-5', 'spade-3'], 16],
     ['a fante', ['bastoni-8'], 1],
-    ['another seven is no matta', ['coppe-7'], 14],
+    ['the seven of denari is a seven like the others', ['denari-7', 'coppe-3'], 20],
   ];
   it.each(cases)('%s', (_name, cards, expected) => expect(points(cards)).toBe(expected));
 

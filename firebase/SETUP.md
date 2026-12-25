@@ -10,13 +10,17 @@ pacchetto che tutti scaricano. La sicurezza non sta nel nasconderla ma nelle **r
 
 ## Se il progetto è già configurato: le regole sono cambiate, **PUBBLICALE DI NUOVO**
 
-Per giocare «Con le carte dell'app» sono stati aggiunti tre nodi: `hands` (la carta coperta di ognuno), `moves` (le
-mosse) e `hosts` (il telefono al centro è collegato). Ripeti il **passo 3** (incolla tutto il file e "Pubblica") **prima
-di unire in `main`**, poi i casi del **passo 8**. Il resto della configurazione non cambia.
+L'ultima modifica aggiunge una mossa, `burn` («Brucia il 4»), tra quelle che un telefono può mandare. Ripeti il **passo 3**
+(incolla tutto il file e "Pubblica") **prima di unire in `main`**. Il resto della configurazione non cambia, e il
+database non va svuotato.
 
 - regole nuove con l'app pubblicata oggi: per lei non cambia nulla;
-- app nuova con le regole di prima: «Con il nostro mazzo» funziona come sempre, ma con le carte dell'app il telefono al
-  centro dice «Non riesco a dare le carte: le regole di Firebase vanno aggiornate».
+- app nuova con le regole di prima: funziona tutto, tranne «Brucia il 4» da un telefono collegato, che resta senza
+  risposta. Dal telefono al centro si brucia lo stesso.
+
+Prima ancora, per giocare con le carte in app, erano stati aggiunti tre nodi: `hands` (la carta coperta di ognuno), `moves`
+(le mosse) e `hosts` (il telefono al centro è collegato). Senza quelli il telefono al centro dice «Non riesco a dare le
+carte: le regole di Firebase vanno aggiornate».
 
 ## 1. Creare il progetto
 
@@ -53,7 +57,7 @@ Le regole fanno questo:
   non nel futuro), e solo chi ha la stanza legge l'elenco;
 - **carte coperte** (`hands/<codice>/<utente>`): le scrive solo chi ha la stanza e ognuna la legge **solo il telefono a
   cui è data**; nemmeno chi l'ha scritta le rilegge da qui;
-- **mosse** (`moves/<codice>/<utente>`): dai le carte, punta, carta, sto. Ogni telefono scrive solo la propria e solo per
+- **mosse** (`moves/<codice>/<utente>`): dai le carte, punta, carta, sto, brucia il 4. Ogni telefono scrive solo la propria e solo per
   il giocatore di cui tiene il posto; le legge chi ha la stanza;
 - **telefono al centro** (`hosts/<codice>`): un orario che scrive solo chi ha la stanza e che sparisce quando si scollega;
 - **chiusura**: chi ha la stanza cancella stanza, proposte, presenze, posti, carte e mosse con un solo aggiornamento; ciò che

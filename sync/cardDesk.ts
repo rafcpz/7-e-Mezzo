@@ -148,8 +148,9 @@ export class CardDesk {
     const wanted = new Map<string, PrivateCard>();
     const { cards } = this.options.store.getState();
     if (!cards?.hand || !isHandOpen(cards)) return wanted;
-    const { id: handId, dealerId, challengerId, dealer, challenger } = cards.hand;
+    const { id: handId, dealerId, challengerId, dealer, challenger, bare } = cards.hand;
     for (const [playerId, card] of [[dealerId, dealer[0]], [challengerId, challenger[0]]] as const) {
+      if (bare && playerId === challengerId) continue; // nothing of theirs is covered
       const uid = this.holders[playerId];
       if (uid !== undefined && playerId !== this.options.ownPlayerId() && !this.isBot(playerId)) wanted.set(uid, { handId, playerId, card });
     }
