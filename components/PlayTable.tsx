@@ -106,7 +106,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
           const balance = balances[p.id] ?? 0;
           const about = `${id}-${p.id}`;
           // Where there is room, a word over the seat says what it is; elsewhere the marks go to its corner
-          const tag = [me && !asYou && 'tu', dealer && 'mazziere', done && 'ha giocato'].filter(Boolean).join(' · ');
+          const tag = [me && !asYou && 'tu', dealer && 'matta', done && 'ha giocato'].filter(Boolean).join(' · ');
           // A long name takes a smaller type and, on a tall seat, two lines
           const narrow = spot.w < 100;
           const long = name.length > 7 && spot.w < 108;
@@ -145,7 +145,7 @@ export const PlayTable: React.FC<Props> = ({ players, dealerId, challengerId, me
                 {formatBalance(balance)}
               </span>
               <span id={about} className="sr-only">
-                {me && 'sei tu, '}{p.bot && "giocatore dell'app, "}saldo {formatBalance(balance)}{dealer && ', mazziere'}{done && ', ha già giocato in questo giro'}{!onPick && turn && ', sta giocando'}
+                {me && 'sei tu, '}{p.bot && "giocatore dell'app, "}saldo {formatBalance(balance)}{dealer && ', matta'}{done && ', ha già giocato in questo giro'}{!onPick && turn && ', sta giocando'}
               </span>
             </>
           );

@@ -9,7 +9,7 @@ export function waitingText(s: ViewSnapshot, meId: string): { title: string; not
   if (s.ended) return { title: 'Partita finita', note: '' };
   if (!s.roundActive || s.challengerId === null) {
     return {
-      title: s.dealerId === meId ? 'Tieni tu il banco' : `${nameOf(s.dealerId)} tiene il banco`,
+      title: s.dealerId === meId ? 'Sei tu la matta' : `${nameOf(s.dealerId)} è la matta`,
       note: s.roundActive ? '' : 'si raccolgono le imposte',
     };
   }

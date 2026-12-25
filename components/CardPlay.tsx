@@ -74,7 +74,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
     return (
       <section
         role="group"
-        aria-label={mine ? 'Le tue carte' : `Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
+        aria-label={mine ? 'Le tue carte' : `Carte di ${nameOf(id) || (who === 'dealer' ? 'chi fa la matta' : 'chi gioca')}`}
         className={`card-panel min-w-0 rounded-2xl bg-felt-deep ${decider !== null && decider === id ? 'inset-shadow-outline-gold' : ''}`}
       >
         <div className="mb-1 flex h-7 items-center justify-between gap-2">
@@ -82,7 +82,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
             {mine ? 'Tu' : nameOf(id) || '—'}
             {snapshot.players.find(p => p.id === id)?.bot && <BotMark className="ml-1 text-felt-text" />}
           </h2>
-          {total !== null ? <HandPoints half={total} /> : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">mazziere</span>}
+          {total !== null ? <HandPoints half={total} /> : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">matta</span>}
         </div>
         <CardRow
           cards={cards}
@@ -168,7 +168,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         )}
         {!over && next && (
           <div className="flex flex-col gap-2 text-center text-body text-felt-text">
-            {snapshot.players.find(p => p.id === snapshot.dealerId)?.bot && missing.length === 0 && <p>Il banco dà le carte da solo</p>}
+            {snapshot.players.find(p => p.id === snapshot.dealerId)?.bot && missing.length === 0 && <p>La matta dà le carte da sola</p>}
             {!dealing && <p>{next === me.id ? 'Adesso tocca a te' : `Adesso tocca ${to(nameOf(next))}`}</p>}
             {missing.length > 0 && <p className="font-semibold text-white">{waitingFor(missing.map(nameOf))}</p>}
             {dealing && (
@@ -184,7 +184,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
         {!over && passed && !snapshot.ended && (
           <p className="text-center text-body text-felt-text">
             {table.phase === 'done' && snapshot.dealerId !== table.dealerId
-              ? `Il banco passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le imposte dal telefono al centro.`
+              ? `La matta passa ${to(nameOf(snapshot.dealerId))}: si raccolgono le imposte dal telefono al centro.`
               : 'Si raccolgono le imposte dal telefono al centro.'}
           </p>
         )}

@@ -157,7 +157,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
     onStartGame(toSeats(rows), anteValue, rules, deck, me === -1 ? null : me);
   };
 
-  const rulesForm = <RulesForm ante={ante} onAnte={setAnte} anteError={anteError} rules={rules} onRules={setRules} />;
+  const rulesForm = <RulesForm ante={ante} onAnte={setAnte} anteError={anteError} rules={rules} onRules={setRules} cards={mode !== 'nostro'} />;
   const problem = seatsError ?? (wide ? null : anteError);
   const giri = rules.giriPerDealer;
   // Alone against the app's players there is nobody else it could be
@@ -183,7 +183,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
               {rows.map((row, i) => {
                 const name = rowName(row);
                 const alone = mode === 'solo' && !row.bot;
-                const tag = [(alone || (mode !== 'solo' && row === holder)) && 'tu', i === 0 && 'mazziere'].filter(Boolean).join(' · ');
+                const tag = [(alone || (mode !== 'solo' && row === holder)) && 'tu', i === 0 && 'matta'].filter(Boolean).join(' · ');
                 const clash = sameName.includes(row.id);
                 return (
                   <div key={row.id} data-row={row.id} className="flex min-h-[48px] items-center border-t border-white/10">
@@ -253,7 +253,7 @@ export const GameSetup: React.FC<GameSetupProps> = ({ onStartGame }) => {
             <button type="button" aria-haspopup="dialog" onClick={() => setRulesOpen(true)} className="flex min-h-[58px] w-full items-center justify-between gap-3 rounded-lg text-left">
               <span>
                 <span className="block text-body font-semibold text-white">
-                  Imposta {anteError ? 'da correggere' : formatEuro(anteValue)} · {giri === null ? 'giri senza limite' : `${giri} ${giri === 1 ? 'giro' : 'giri'} per mazziere`}
+                  Imposta {anteError ? 'da correggere' : formatEuro(anteValue)} · {giri === null ? 'giri senza limite' : `${giri} ${giri === 1 ? 'giro' : 'giri'} per matta`}
                 </span>
                 <span className="block text-sm text-felt-muted [@media(max-height:560px)]:hidden">{rules.allowAllInFirstGiro ? 'Al primo giro si può chiamare «banco»' : 'Al primo giro non si chiama «banco»'}</span>
               </span>

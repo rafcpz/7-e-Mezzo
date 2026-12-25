@@ -39,12 +39,13 @@ interface Props {
   onLight: (light: TableLight) => void;
   ante: number;
   rules: GameRules;
+  cards: boolean; // the app deals
   onEnd: () => void;
   onClose: () => void;
   children: React.ReactNode; // the lines that open something
 }
 
-export const GameMenu: React.FC<Props> = ({ sound, onSound, animated, onAnimated, light, onLight, ante, rules, onEnd, onClose, children }) => {
+export const GameMenu: React.FC<Props> = ({ sound, onSound, animated, onAnimated, light, onLight, ante, rules, cards, onEnd, onClose, children }) => {
   const giri = rules.giriPerDealer;
   return (
     <Sheet title="Menu" closeLabel="Chiudi il menu" onClose={onClose}>
@@ -73,8 +74,10 @@ export const GameMenu: React.FC<Props> = ({ sound, onSound, animated, onAnimated
         )}
         <div className="border-t border-white/10 py-3 text-body leading-snug text-felt-soft">
           <h4 className="font-bold text-white">Regole della partita</h4>
-          <p>Imposta {formatEuro(ante)} · {giri === null ? 'giri senza limite' : `${giri} ${giri === 1 ? 'giro' : 'giri'} per mazziere`}</p>
+          <p>Imposta {formatEuro(ante)} · {giri === null ? 'giri senza limite' : `${giri} ${giri === 1 ? 'giro' : 'giri'} per matta`}</p>
           <p>{rules.allowAllInFirstGiro ? 'Al primo giro si può chiamare «banco»' : 'Al primo giro non si chiama «banco»'}</p>
+          {cards && rules.burnFours && <p>I 4 si possono bruciare</p>}
+          {!cards && rules.freeBank && <p>Si può chiamare il «banco senza pagare»</p>}
           <p>{endText(rules)}</p>
         </div>
         <Button variant="end" className="w-full" onClick={onEnd}>Chiudi la serata</Button>

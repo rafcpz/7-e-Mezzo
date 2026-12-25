@@ -17,6 +17,7 @@ import { playFanfare } from '../tavolo/fanfare';
 import { Button } from './Button';
 import { revealCard, celebrateCard } from './PlayerStrip';
 import { PlayTable } from './PlayTable';
+import { FreeBank } from './FreeBank';
 import { HandControls, type BetMode } from './HandControls';
 import { HistoryPanel } from './HistoryPanel';
 import { SeatChanges } from './SeatChanges';
@@ -124,6 +125,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const [showMenu, setShowMenu] = useState(false);
   const [showStandings, setShowStandings] = useState(false);
   const [showSeats, setShowSeats] = useState(false);
+  const [showFreeBank, setShowFreeBank] = useState(false);
   const [voiding, setVoiding] = useState<string | null>(null); // the hand «Annulla» was asked about
   // The cards need the other people's phones: with some, the game starts from the consent to share
   const [showShare, setShowShare] = useState(
@@ -360,6 +362,20 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
     setErrorMsg(null);
   };
 
+  const freeBank = (callerId: string, winner: 'player' | 'dealer') => {
+    setShowFreeBank(false);
+    if (!store.getState().freeBank(callerId, winner)) return;
+    setErrorMsg(null);
+    if (winner === 'dealer') {
+      // The turn is as it was, with the bet already on the keys
+      setToast("Rimescolate e mostrate l'ultima carta");
+      return;
+    }
+    fanfare();
+    setSelectedChallengerId('');
+    setBetAmount('');
+  };
+
   const closeBank = () => {
     const before = store.getState().state;
     store.getState().closeBank();
@@ -377,7 +393,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   const animated = settings.motion === 'full' || (settings.motion === 'auto' && !reducesMotion);
   const showMotionNotice = settings.motion === 'auto' && !settings.motionNoticeDismissed && reducesMotion;
   const evening = { players: gameState.players, balances, pot: gameState.pot, stats, rules: gameState.rules };
-  const panelOpen = showMenu || showStandings || showSeats || showShare || showWho || showDecks || showHistory || showExitConfirm;
+  const panelOpen = showMenu || showStandings || showSeats || showShare || showWho || showDecks || showHistory || showFreeBank || showExitConfirm;
   const barButton = 'min-h-[44px] w-24 rounded-xl px-2.5 inline-flex items-center gap-1.5 text-body font-semibold text-white disabled:opacity-45 max-[359px]:w-auto max-[359px]:min-w-[44px]';
 
   return (
@@ -493,6 +509,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
             onCollect={startRound}
             onPlay={handleTransaction}
             onCloseBank={closeBank}
+            onFreeBank={() => setShowFreeBank(true)}
             onSeatChanges={() => setShowSeats(true)}
           />
         )}
@@ -508,6 +525,7 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
           onLight={light => updateSettings({ light })}
           ante={gameState.ante}
           rules={gameState.rules}
+          cards={!!cards}
           onEnd={() => openFromMenu(setShowExitConfirm)}
           onClose={() => setShowMenu(false)}
         >
@@ -571,6 +589,15 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       {showHistory && <HistoryPanel logs={gameState.logs} onClose={() => setShowHistory(false)} />}
       {end !== null && endTold !== end && (endDue || endAsked === end) && !panelOpen && (
         <ExitSummary {...evening} over onCancel={() => setEndTold(end)} onExit={onExit} />
+      )}
+      {showFreeBank && (
+        <FreeBank
+          players={seatedPlayers(gameState.players)}
+          dealerId={gameState.currentDealerId}
+          pot={gameState.pot}
+          onDone={freeBank}
+          onClose={() => setShowFreeBank(false)}
+        />
       )}
       {showExitConfirm && (
         <ExitSummary

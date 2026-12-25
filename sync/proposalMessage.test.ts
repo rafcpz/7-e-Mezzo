@@ -36,13 +36,13 @@ describe('proposalMessage', () => {
   });
 
   it('a refused write is told, whatever else happened', () => {
-    const failed = { kind: 'failed', text: 'Puntata non inviata: dilla a voce al banco.' };
+    const failed = { kind: 'failed', text: 'Puntata non inviata: dilla a voce alla matta.' };
     expect(message({ failed: true, own: null })).toEqual(failed);
     expect(message({ failed: true, turn: 'U', myTurn: false, now: 99_000 })).toEqual(failed);
   });
 
   it('waits for the dealer', () => {
-    const waiting = { kind: 'waiting', text: 'Inviata 0,40 €: aspetto il banco…' };
+    const waiting = { kind: 'waiting', text: 'Inviata 0,40 €: aspetto la matta…' };
     expect(message()).toEqual(waiting);
     // Also before the channel has echoed the proposal back
     expect(message({ own: null })).toEqual(waiting);
@@ -53,7 +53,7 @@ describe('proposalMessage', () => {
     expect(SILENT_AFTER_MS).toBe(8000);
     expect(message({ now: sent.sentAt + SILENT_AFTER_MS })).toEqual({
       kind: 'silent',
-      text: 'Il banco non risponde: dilla a voce.',
+      text: 'La matta non risponde: dilla a voce.',
     });
   });
 
@@ -63,7 +63,7 @@ describe('proposalMessage', () => {
   });
 
   it('accepted: the dealer has received it, while the turn lasts', () => {
-    const accepted = { kind: 'accepted', text: 'Il banco ha ricevuto la tua puntata di 0,40 €.' };
+    const accepted = { kind: 'accepted', text: 'La matta ha ricevuto la tua puntata di 0,40 €.' };
     expect(message({ own: own('accepted'), resultAt: 1200, now: 1200 })).toEqual(accepted);
     // For as long as the turn lasts, however long that is
     expect(message({ own: own('accepted'), resultAt: 1200, now: 600_000 })).toEqual(accepted);
@@ -99,7 +99,7 @@ describe('proposalMessage', () => {
 
 describe('proposalMessage, when the dealer changes the bet', () => {
   const change = { playerId: 'p2', proposedCents: 40, amountCents: 30 };
-  const changed = { kind: 'changed', text: 'Il banco ha cambiato la tua puntata: 0,30 €.' };
+  const changed = { kind: 'changed', text: 'La matta ha cambiato la tua puntata: 0,30 €.' };
 
   it('tells the phone that proposed it, whether or not the answer has arrived', () => {
     expect(message({ change })).toEqual(changed);
