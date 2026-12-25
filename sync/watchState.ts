@@ -3,7 +3,7 @@ import { isExpired, parseSnapshot, type ViewSnapshot } from './snapshot';
 
 // Pure state of the watch page: what the viewer sees, whatever the channel does.
 
-export type WatchPhase = 'connecting' | 'live' | 'offline' | 'ended' | 'newer' | 'invalid';
+export type WatchPhase = 'connecting' | 'live' | 'offline' | 'ended' | 'newer' | 'older' | 'invalid';
 
 export interface WatchState {
   phase: WatchPhase;
@@ -18,7 +18,7 @@ export function applyJson(state: WatchState, json: string | null, now: number): 
   const parsed = parseSnapshot(json);
   if (!parsed.ok) {
     if (parsed.reason === 'newer') return { ...state, phase: 'newer' };
-    return state.snapshot ? state : { ...state, phase: 'invalid' };
+    return state.snapshot ? state : { ...state, phase: parsed.reason };
   }
   if (isExpired(parsed.snapshot, now)) return { ...state, phase: 'ended' };
   return { phase: 'live', snapshot: parsed.snapshot, receivedAt: now };

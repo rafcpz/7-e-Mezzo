@@ -5,7 +5,7 @@ export interface SeatSpot { x: number; y: number; w: number } // centre and widt
 export interface TableLayout {
   seatH: number;
   compact: boolean; // short table: smaller seats
-  tagH: number;     // room kept above every seat for the word on it («mazziere»); 0 where only a mark fits
+  tagH: number;     // room kept above every seat for the word on it («matta»); 0 where only a mark fits
   depth: number;    // thickness of the tabletop's side
   top: { left: number; top: number; width: number; height: number };
   plate: { cx: number; cy: number; d: number };

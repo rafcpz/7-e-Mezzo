@@ -4,13 +4,13 @@
 import React, { useEffect, useState } from 'react';
 import type { GameState, Player } from '../types';
 import type { Card } from '../carte/deck';
-import type { CardsState } from '../carte/hand';
+import { canBurn, type CardsState } from '../carte/hand';
 import type { GameStore } from '../gameStore';
 import { PlayingCard } from '../carte/PlayingCard';
 import { points } from '../carte/score';
 import { skinOf, type CardSkin } from '../carte/skin';
 import { whoDecides } from '../carte/turn';
-import { outcomeText, stakeText, to, waitingFor } from '../carte/words';
+import { burnedText, outcomeText, REDDA_OUT, reddaIsOut, stakeText, to, waitingFor } from '../carte/words';
 import { giroLimitReached, isAllInAllowed } from '../gameState';
 import { haptic } from '../haptics';
 import type { MoveKind } from '../sync/cardMove';
@@ -18,6 +18,7 @@ import type { HostStatus } from '../sync/hostSync';
 import { buildTable } from '../sync/tableView';
 import { AnteControls } from './HandControls';
 import { BotMark } from './BotMark';
+import { burnKeyAt } from './BurnKey';
 import { Button } from './Button';
 import { CardActions } from './CardActions';
 import { CardBet } from './CardBet';
@@ -49,22 +50,36 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-/** The own covered card: a back, and the face only for as long as it is held down. */
-const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held: boolean) => void }> = ({ card, skin, held, onHold }) => (
+/**
+ * The own covered card: a back, and the face only for as long as it is held down. Let go on «Brucia il 4», it
+ * burns; from the keyboard, where one cannot reach that key and hold, it is «B».
+ */
+const Peek: React.FC<{
+  card: Card;
+  skin: CardSkin;
+  held: boolean;
+  onHold: (held: boolean) => void;
+  fours: boolean; // the table burns the 4s: said with any card
+  onBurn?: () => void; // this is one, and it can go now
+}> = ({ card, skin, held, onHold, fours, onBurn }) => (
   <button
     type="button"
-    aria-label={held ? undefined : 'La tua carta coperta: tieni premuto per guardarla'}
+    aria-label={held ? undefined : `La tua carta coperta: tieni premuto per guardarla${fours ? '. Se è un 4, B per bruciarlo' : ''}`}
     className="card-peek block w-full"
     onPointerDown={e => {
       if (e.button !== 0) return;
       e.currentTarget.setPointerCapture?.(e.pointerId);
       onHold(true);
     }}
-    onPointerUp={() => onHold(false)}
+    onPointerUp={e => {
+      burnKeyAt(e.clientX, e.clientY)?.click();
+      onHold(false);
+    }}
     onPointerCancel={() => onHold(false)}
     onLostPointerCapture={() => onHold(false)}
     onContextMenu={e => e.preventDefault()}
     onKeyDown={e => {
+      if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) return onBurn?.();
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
       onHold(true);
@@ -103,19 +118,27 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
   // The bet is made looking at the own card alone: the keys need the room
   const betting = mine && view.phase === 'bet';
 
+  // This screen is under everybody's eyes: a covered 4 brings its key only while the card itself is in view
+  const held = heldStep === cards.step;
+  const burn = () => { if (me) onPlay(me.id, 'burn'); };
+  const fours = mine && game.rules.burnFours === true;
+  const onBurn = fours && canBurn(
+    view.phase === 'dealer' ? view.dealer : single || held ? cards.hand!.challenger : view.challenger,
+  ) ? burn : undefined;
+
   const ownCard = (card: Card) => single
     ? <PlayingCard card={card} skin={skin} />
-    : <Peek card={card} skin={skin} held={heldStep === cards.step} onHold={is => setHeldStep(is ? cards.step : null)} />;
+    : <Peek card={card} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} fours={fours} onBurn={fours && settled && canBurn([card]) ? burn : undefined} />;
 
   const side = (who: 'dealer' | 'challenger') => {
     const id = who === 'dealer' ? view.dealerId : view.challengerId;
     const shown = view[who];
     const own = me !== null && id === me.id && cards.hand && shown[0] === null ? cards.hand[who] : null;
-    const total = own !== null && (single || heldStep === cards.step) ? points(own) : view[`${who}Points`];
+    const total = own !== null && (single || held) ? points(own) : view[`${who}Points`];
     return (
       <div
         role="group"
-        aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
+        aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi fa la matta' : 'chi gioca')}`}
         className={`card-panel min-w-0 rounded-2xl bg-felt-deep ${decider !== null && decider === id ? 'inset-shadow-outline-gold' : ''}`}
       >
         <div className="mb-1 flex h-7 items-center justify-between gap-2">
@@ -124,9 +147,9 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
           </h2>
           {total !== null ? <HandPoints half={total} />
             : own ? <span className="shrink-0 text-note text-felt-text">tieni premuto</span>
-            : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">mazziere</span>}
+            : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">matta</span>}
         </div>
-        <CardRow cards={shown} handId={view.handId} skin={skin} width="var(--hand-card)" gap={-14} cover={own && ownCard(own[0])} />
+        <CardRow cards={shown} handId={view.handId} skin={skin} width="var(--hand-card)" gap={-14} bare={who === 'challenger' ? view.phase === 'challenger' : view.burned.dealer.length > 0} cover={own && ownCard(own[0])} />
       </div>
     );
   };
@@ -139,6 +162,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
         : mine ? (betting ? '' : 'Tocca a te!') : `${nameOf(decider)} sta decidendo`
       : view.voided ? 'Mano annullata' : '';
   const stake = open ? stakeText(view, game.pot, nameOf, me?.id ?? null) : '';
+  const more = open ? burnedText(view, nameOf, me?.id ?? null) : reddaIsOut(view) ? REDDA_OUT : '';
 
   // One of the app's players has the bank: it deals, and passes it on, by itself. After «Annulla» it waits
   const botBank = playerOf(game.currentDealerId)?.bot === true && !bots.held;
@@ -164,6 +188,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
             disabled={!settled}
             onCard={() => onPlay(me.id, 'card')}
             onStand={() => onPlay(me.id, 'stand')}
+            onBurn={onBurn}
           />
         )}
       </>
@@ -175,7 +200,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
       <>
         {limitReached && (
           <Button className="w-full flex-col" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>
-            Chiudi banco e passa il mazzo
+            Chiudi banco e passa la matta
             <small className="block text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
           </Button>
         )}
@@ -190,7 +215,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
             </Button>
           )}
           {!limitReached && !botBank && (
-            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</Button>
+            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa la matta</Button>
           )}
         </div>
       </>
@@ -211,7 +236,9 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
         <CardBet
           key={view.handId}
           card={ownCard(cards.hand!.challenger[0])}
-          hint={single ? undefined : 'Tieni premuta la carta per guardarla'}
+          hint={single ? undefined : 'Tieni premuto per guardarla'}
+          burnHint={single ? undefined : 'Scivola sul tasto per bruciarlo'}
+          onBurn={onBurn}
           ante={game.ante}
           pot={game.pot}
           allInDisabled={!isAllInAllowed(game)}
@@ -230,14 +257,16 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
         {message && !antesOnly
           ? <p role="status" className="mx-auto w-fit max-w-full rounded-lg bg-black/60 px-2 text-sm leading-5 text-white truncate">{message}</p>
           : stake
-          ? <p className="mt-1 text-base">{stake}</p>
+          ? <p className={`text-base ${more ? '' : 'mt-1'}`}>{stake}</p>
           : !open && game.roundActive && nextMissing.length > 0
           ? <p className="text-body font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : theirs && (
             <p className="text-lead font-semibold text-white">
-              {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa il mazzo' : 'sta per dare le carte'}`}
+              {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa la matta' : 'sta per dare le carte'}`}
             </p>
           )}
+        {/* Small enough for the room of the keys: the table must not change size */}
+        {more && <p className="text-note leading-4 text-felt-text">{more}</p>}
       </div>
       {actions}
     </div>

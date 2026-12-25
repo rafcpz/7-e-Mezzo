@@ -36,11 +36,11 @@ describe.each(Object.values(SKINS))('the drawn deck: $name', (skin) => {
     }
   });
 
-  it('writes the value in the corners: ½ on the figures, a star on the matta', () => {
+  it('writes the value in the corners: ½ on the figures, a star on the redda', () => {
     expect(draw('coppe-5').match(/>5<\/text>/g)).toHaveLength(2);
     expect(draw('spade-9').match(/>½<\/text>/g)).toHaveLength(2);
-    expect(draw('denari-7')).toContain('data-star');
-    expect(draw('coppe-7')).not.toContain('data-star');
+    expect(draw('denari-10')).toContain('data-star');
+    expect(draw('denari-7')).not.toContain('data-star');
   });
 });
 

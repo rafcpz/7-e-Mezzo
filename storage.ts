@@ -29,7 +29,7 @@ const isRules = (r: unknown): boolean =>
   r === undefined ||
   (isObject(r) &&
     typeof r.allowAllInFirstGiro === 'boolean' &&
-    (r.recoverGiri === undefined || typeof r.recoverGiri === 'boolean') &&
+    [r.recoverGiri, r.burnFours, r.freeBank].every((on) => on === undefined || typeof on === 'boolean') &&
     (r.giriPerDealer === null || (typeof r.giriPerDealer === 'number' && Number.isInteger(r.giriPerDealer) && r.giriPerDealer > 0)));
 
 // Old saves get today's rules and the first player as first dealer, in the state and in each snapshot

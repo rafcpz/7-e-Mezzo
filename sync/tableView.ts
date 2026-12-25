@@ -1,7 +1,7 @@
 // The hand as everybody may see it: it travels in the snapshot, which anyone with the link can read.
 // A covered card is `null` here, and the deck is only a count.
 import { isCard, type Card } from '../carte/deck';
-import type { CardsState, HandPhase } from '../carte/hand';
+import type { Burned, CardsState, HandPhase } from '../carte/hand';
 import { points, SEVEN_AND_A_HALF } from '../carte/score';
 
 export interface TableView {
@@ -15,6 +15,7 @@ export interface TableView {
   betCents: number | null;
   challenger: (Card | null)[]; // null = covered
   dealer: (Card | null)[];
+  burned: Burned; // the 4s thrown away in this hand
   challengerPoints: number | null; // only when every card is face up
   dealerPoints: number | null;
   left: number;
@@ -29,12 +30,12 @@ export function buildTable(cards: CardsState, dealerId: string | null, challenge
   if (!hand) {
     return {
       ...common, phase: 'deal', handId: null, dealerId, challengerId: challengerId || null, betCents: null,
-      challenger: [], dealer: [], challengerPoints: null, dealerPoints: null, outcome: null,
+      challenger: [], dealer: [], burned: { challenger: [], dealer: [] }, challengerPoints: null, dealerPoints: null, outcome: null,
     };
   }
   const { phase } = hand;
   const total = points(hand.challenger);
-  const challengerOpen = phase === 'done' || (phase === 'dealer' && total === SEVEN_AND_A_HALF);
+  const challengerOpen = hand.bare === true || phase === 'done' || (phase === 'dealer' && total === SEVEN_AND_A_HALF);
   const dealerOpen = phase === 'done' || phase === 'dealer';
   const side = (list: Card[], open: boolean) => list.map((card, i) => (i > 0 || open ? card : null));
   return {
@@ -46,6 +47,7 @@ export function buildTable(cards: CardsState, dealerId: string | null, challenge
     betCents: hand.betCents,
     challenger: side(hand.challenger, challengerOpen),
     dealer: side(hand.dealer, dealerOpen),
+    burned: hand.burned,
     challengerPoints: challengerOpen ? total : null,
     dealerPoints: dealerOpen ? points(hand.dealer) : null,
     outcome: hand.outcome,
@@ -59,6 +61,13 @@ const isNumOrNull = (x: unknown): x is number | null => x === null || isNum(x);
 const isIdOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string';
 const isSide = (x: unknown): x is (Card | null)[] => Array.isArray(x) && x.every((card) => card === null || isCard(card));
 
+const isFaceUp = (x: unknown): x is Card[] => Array.isArray(x) && x.every(isCard);
+/** An extra: missing from an older page, or malformed, there are none. */
+function parseBurned(x: unknown): Burned {
+  const { challenger, dealer } = (typeof x === 'object' && x !== null ? x : {}) as Record<string, unknown>;
+  return { challenger: isFaceUp(challenger) ? challenger : [], dealer: isFaceUp(dealer) ? dealer : [] };
+}
+
 export function parseTable(raw: unknown): TableView | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const t = raw as Record<string, unknown>;
@@ -69,5 +78,5 @@ export function parseTable(raw: unknown): TableView | null {
   if (!isSide(challenger) || !isSide(dealer)) return null;
   if (outcome !== null && outcome !== 'player' && outcome !== 'dealer') return null;
   if (!Array.isArray(missing) || !missing.every((id): id is string => typeof id === 'string')) return null;
-  return { step, phase, handId, dealerId, challengerId, betCents, challenger, dealer, challengerPoints, dealerPoints, left, outcome, voided, missing };
+  return { step, phase, handId, dealerId, challengerId, betCents, challenger, dealer, burned: parseBurned(t.burned), challengerPoints, dealerPoints, left, outcome, voided, missing };
 }

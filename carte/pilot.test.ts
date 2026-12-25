@@ -36,7 +36,7 @@ describe('BotPilot', () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([1, 2, 3, 4, 5, 6])('whole games come to their end, bank after bank, and no money is lost (%i)', (seed) => {
-    for (const rules of [RULES, { allowAllInFirstGiro: true, giriPerDealer: null }]) {
+    for (const rules of [RULES, { allowAllInFirstGiro: true, giriPerDealer: null, burnFours: true }]) {
       const t = make({ people: ['p1'], rules, seed });
       let banks = 0;
       const dealers = new Set<string>();

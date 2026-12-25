@@ -137,7 +137,7 @@ test('players who leave stay visible to the viewer', async ({ browser }) => {
   await expect(balance(viewer)).toBeVisible();
 
   // The bank passes, then Anna leaves in "Chi entra, chi esce?"
-  await host.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
+  await host.getByRole('button', { name: 'Chiudi banco e passa la matta' }).click();
   await host.getByRole('button', { name: 'Chi entra, chi esce?' }).click();
   const panel = host.getByRole('dialog', { name: 'Chi entra, chi esce?' });
   await panel.getByRole('button', { name: 'Esce Anna' }).click();
@@ -261,7 +261,7 @@ test('the phone says who is playing, how much and who is next', async ({ browser
   const host = await context.newPage();
   const link = await startShared(host); // Giocatore 1 deals; then Giocatore 2, Anna, Bruno
   const anna = await watchAs(context, link, 'Anna');
-  const box = anna.getByRole('status').filter({ hasText: /Sta giocando|banco/ });
+  const box = anna.getByRole('status').filter({ hasText: /Sta giocando|matta/ });
   await expect(box).toHaveText('Sta giocando Giocatore 2sta puntando… · poi tocca a te');
   await setBet(host, '0,40');
   await expect(box).toContainText('sta puntando 0,40 € · poi tocca a te');
@@ -272,8 +272,8 @@ test('the phone says who is playing, how much and who is next', async ({ browser
   await dealerWins(host).click();
   await expect(box).toContainText('Sta giocando Bruno');
   await expect(box).toContainText('poi tocca a Giocatore 2'); // the next giro
-  await host.getByRole('button', { name: 'Chiudi banco e passa il mazzo' }).click();
-  await expect(box).toContainText('Giocatore 2 tiene il banco');
+  await host.getByRole('button', { name: 'Chiudi banco e passa la matta' }).click();
+  await expect(box).toContainText('Giocatore 2 è la matta');
   await context.close();
 });
 

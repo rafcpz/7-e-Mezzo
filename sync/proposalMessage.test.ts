@@ -9,7 +9,7 @@ import {
   type SentProposal,
 } from './proposalMessage';
 import type { Proposal, ProposalResult } from './proposal';
-import { buildSnapshot, type ViewSnapshot } from './snapshot';
+import { buildSnapshot, parseSnapshot, serializeSnapshot, type ViewSnapshot } from './snapshot';
 import { createGameStore, GameStore } from '../gameStore';
 import { createGameState, DEFAULT_RULES } from '../gameState';
 
@@ -36,13 +36,13 @@ describe('proposalMessage', () => {
   });
 
   it('a refused write is told, whatever else happened', () => {
-    const failed = { kind: 'failed', text: 'Puntata non inviata: dilla a voce al banco.' };
+    const failed = { kind: 'failed', text: 'Puntata non inviata: dilla a voce alla matta.' };
     expect(message({ failed: true, own: null })).toEqual(failed);
     expect(message({ failed: true, turn: 'U', myTurn: false, now: 99_000 })).toEqual(failed);
   });
 
   it('waits for the dealer', () => {
-    const waiting = { kind: 'waiting', text: 'Inviata 0,40 €: aspetto il banco…' };
+    const waiting = { kind: 'waiting', text: 'Inviata 0,40 €: aspetto la matta…' };
     expect(message()).toEqual(waiting);
     // Also before the channel has echoed the proposal back
     expect(message({ own: null })).toEqual(waiting);
@@ -53,7 +53,7 @@ describe('proposalMessage', () => {
     expect(SILENT_AFTER_MS).toBe(8000);
     expect(message({ now: sent.sentAt + SILENT_AFTER_MS })).toEqual({
       kind: 'silent',
-      text: 'Il banco non risponde: dilla a voce.',
+      text: 'La matta non risponde: dilla a voce.',
     });
   });
 
@@ -63,7 +63,7 @@ describe('proposalMessage', () => {
   });
 
   it('accepted: the dealer has received it, while the turn lasts', () => {
-    const accepted = { kind: 'accepted', text: 'Il banco ha ricevuto la tua puntata di 0,40 €.' };
+    const accepted = { kind: 'accepted', text: 'La matta ha ricevuto la tua puntata di 0,40 €.' };
     expect(message({ own: own('accepted'), resultAt: 1200, now: 1200 })).toEqual(accepted);
     // For as long as the turn lasts, however long that is
     expect(message({ own: own('accepted'), resultAt: 1200, now: 600_000 })).toEqual(accepted);
@@ -99,7 +99,7 @@ describe('proposalMessage', () => {
 
 describe('proposalMessage, when the dealer changes the bet', () => {
   const change = { playerId: 'p2', proposedCents: 40, amountCents: 30 };
-  const changed = { kind: 'changed', text: 'Il banco ha cambiato la tua puntata: 0,30 €.' };
+  const changed = { kind: 'changed', text: 'La matta ha cambiato la tua puntata: 0,30 €.' };
 
   it('tells the phone that proposed it, whether or not the answer has arrived', () => {
     expect(message({ change })).toEqual(changed);
@@ -176,6 +176,22 @@ describe('viewerTurn', () => {
 
     expect(viewerTurn(look(store, 'p3'))).not.toBe(before);
     expect(viewerTurn(look(store, ''))).not.toBe(before);
+  });
+
+  it('a lost «Banco senza pagare» leaves the turn as it was', () => {
+    const store = setup();
+    store.setState({ state: { ...store.getState().state, rules: { ...store.getState().state.rules, freeBank: true } } });
+    store.getState().collectAntes();
+    const seen = () => {
+      const parsed = parseSnapshot(serializeSnapshot(look(store, 'p2')));
+      if (!parsed.ok) throw new Error(parsed.reason);
+      return viewerTurn(parsed.snapshot);
+    };
+    const before = seen();
+    expect(store.getState().freeBank('p3', 'dealer')).toBe(true);
+    expect(seen()).toBe(before);
+    expect(store.getState().playHand('p2', 0.2, 'dealer').ok).toBe(true);
+    expect(seen()).not.toBe(before);
   });
 
   it('is not changed by a new publication of the same turn', () => {

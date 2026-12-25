@@ -28,6 +28,6 @@ it('does not promise a turn that the end of the bank, or a table of two, takes a
 });
 
 it('between two banks says who has it', () => {
-  expect(said({ roundActive: false }, '', 'anna')).toEqual({ title: 'Marco tiene il banco', note: 'si raccolgono le imposte' });
-  expect(said({ roundActive: false }, '', 'marco').title).toBe('Tieni tu il banco');
+  expect(said({ roundActive: false }, '', 'anna')).toEqual({ title: 'Marco è la matta', note: 'si raccolgono le imposte' });
+  expect(said({ roundActive: false }, '', 'marco').title).toBe('Sei tu la matta');
 });

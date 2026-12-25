@@ -22,6 +22,7 @@ export interface GameLog {
   amount?: number;
   type: 'ante' | 'win' | 'loss' | 'collect' | 'info' | 'seat' | 'skip';
   movements?: Movement[]; // per-player money movements caused by this entry
+  free?: true; // «Banco senza pagare»: not a hand of the giro
   dealerId?: string; // the dealer after this entry, when it changes the dealer
 }
 
@@ -29,6 +30,8 @@ export interface GameRules {
   allowAllInFirstGiro: boolean; // "Tutto" allowed in the dealer's first giro
   giriPerDealer: number | null; // giri per dealer, null = no limit and no end of the game
   recoverGiri?: boolean; // a dealer whose bank went short makes up for the giri later; absent = no
+  burnFours?: boolean; // with the app's cards: the 4s can be thrown away (carte/hand.ts); absent = no
+  freeBank?: boolean; // with a real deck: «Banco senza pagare» (gameStore.freeBank); absent = no
 }
 
 export interface GameState {

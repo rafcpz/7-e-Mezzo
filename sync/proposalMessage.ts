@@ -1,7 +1,7 @@
 // What the phone that proposed a bet shows about it. Pure: it reads the snapshot and the proposal as
 // the channel reports it; the dealer's side of the story is in proposalDesk.ts.
 import { formatEuro } from '../balances';
-import type { Proposal } from './proposal';
+import { isAside, type Proposal } from './proposal';
 import type { ViewBetChange, ViewSnapshot } from './snapshot';
 
 /** The last proposal this page sent. */
@@ -27,7 +27,7 @@ export interface ProposalMessage {
  * over time (undoing a move brings the earlier one back), so compare one snapshot with the next.
  */
 export const viewerTurn = (s: ViewSnapshot): string =>
-  JSON.stringify([s.roundActive, s.dealerId, s.challengerId, s.recent[0]?.id ?? null, s.pot]);
+  JSON.stringify([s.roundActive, s.dealerId, s.challengerId, s.recent.find((l) => !isAside(l))?.id ?? null, s.pot]);
 
 /** Whether this player is the one up against the dealer right now. */
 export function isMyTurn(s: ViewSnapshot, playerId: string): boolean {
@@ -59,7 +59,7 @@ export function proposalMessage(a: {
 }): ProposalMessage | null {
   const { sent, own, resultAt, failed, myTurn, turn, now, change } = a;
   if (!sent) return null;
-  if (failed) return { kind: 'failed', text: 'Puntata non inviata: dilla a voce al banco.' };
+  if (failed) return { kind: 'failed', text: 'Puntata non inviata: dilla a voce alla matta.' };
   const amount = formatEuro(sent.amountCents / 100);
   const result = own?.seq === sent.seq ? own.result : undefined;
   if (result === 'rejected') {
@@ -71,10 +71,10 @@ export function proposalMessage(a: {
   if (turn !== sent.turn) return null;
   // Said even before the answer to the proposal arrives: the two come by different ways
   if (change && change.playerId === sent.playerId && change.proposedCents === sent.amountCents) {
-    return { kind: 'changed', text: `Il banco ha cambiato la tua puntata: ${formatEuro(change.amountCents / 100)}.` };
+    return { kind: 'changed', text: `La matta ha cambiato la tua puntata: ${formatEuro(change.amountCents / 100)}.` };
   }
-  if (result === 'accepted') return { kind: 'accepted', text: `Il banco ha ricevuto la tua puntata di ${amount}.` };
+  if (result === 'accepted') return { kind: 'accepted', text: `La matta ha ricevuto la tua puntata di ${amount}.` };
   return now - sent.sentAt >= SILENT_AFTER_MS
-    ? { kind: 'silent', text: 'Il banco non risponde: dilla a voce.' }
-    : { kind: 'waiting', text: `Inviata ${amount}: aspetto il banco…` };
+    ? { kind: 'silent', text: 'La matta non risponde: dilla a voce.' }
+    : { kind: 'waiting', text: `Inviata ${amount}: aspetto la matta…` };
 }

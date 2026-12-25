@@ -97,6 +97,19 @@ describe('turnKey', () => {
   });
 });
 
+describe('turnKey and «Banco senza pagare»', () => {
+  it('a lost one leaves the turn as it was, a won one does not', () => {
+    const store = setup();
+    store.setState({ state: { ...store.getState().state, rules: { ...store.getState().state.rules, freeBank: true } } });
+    const challenger = store.getState().collectAntes();
+    const before = turnKey(store.getState().state, challenger);
+    expect(store.getState().freeBank('p3', 'dealer')).toBe(true);
+    expect(turnKey(store.getState().state, challenger)).toBe(before);
+    expect(store.getState().freeBank('p3', 'player')).toBe(true);
+    expect(turnKey(store.getState().state, challenger)).not.toBe(before);
+  });
+});
+
 describe('turnKey and undo', () => {
   it('turnKey returns to its old value after an undo', () => {
     const store = setup();

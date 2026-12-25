@@ -84,6 +84,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     if (watch.phase === 'ended') return <Message action={<WayOut />}>La partita non esiste o è finita.</Message>;
     if (watch.phase === 'invalid') return <Message action={<WayOut />}>Questo link non è valido.</Message>;
     if (watch.phase === 'newer') return <NewerMessage />;
+    if (watch.phase === 'older') return <Message>Il telefono al centro ha una versione vecchia dell'app: va ricaricata lì la pagina.</Message>;
     return <Message>Mi collego…</Message>;
   }
 
@@ -92,7 +93,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     return (
       <main className="min-h-screen px-4 py-8 font-sans text-felt-text max-w-md mx-auto">
         <h1 className="font-display text-3xl text-white mb-1">Chi sei?</h1>
-        <p className="mb-4 text-sm text-felt-text">Chi tiene il banco vede quanti telefoni sono collegati.</p>
+        <p className="mb-4 text-sm text-felt-text">La matta vede quanti telefoni sono collegati.</p>
         {lost && (
           <p role="alert" className="mb-3 rounded-xl bg-black/30 px-3 py-2 text-sm font-semibold text-white">
             {lost.name} è già su un altro telefono.
@@ -214,13 +215,13 @@ const Table: React.FC<{
         ) : (
           <div className="min-w-0 text-right">
             <p className="text-base font-semibold">{giro}</p>
-            {dealer && <p className="truncate text-body text-felt-soft">mazziere {dealer.name}</p>}
+            {dealer && <p className="truncate text-body text-felt-soft">matta {dealer.name}</p>}
           </div>
         )}
       </div>
       {potInHeader && (
         <p className="flex flex-wrap items-center gap-x-1.5 text-body leading-snug text-felt-soft">
-          <span>{dealer && <>Mazziere {dealer.name} · </>}{giro.toLowerCase()}</span>
+          <span>{dealer && <>Matta {dealer.name} · </>}{giro.toLowerCase()}</span>
           {cards && <>· <DeckCount left={cards.left}>{cards.left === 1 ? '1 carta' : `${cards.left} carte`}</DeckCount></>}
         </p>
       )}

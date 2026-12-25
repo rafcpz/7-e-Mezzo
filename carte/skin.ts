@@ -33,7 +33,7 @@ export interface CardSkin {
   name: string;
   colors: SkinColors;
   line: number; // outline width, 0 = none
-  corners: boolean; // the value in the corners, ½ on the figures, a star on the matta
+  corners: boolean; // the value in the corners, ½ on the figures, a star on the redda
   art: CardArt;
   /** A drawing in the card's 100×166 units, or the URL of an image; null keeps the deck's own. */
   replace?: (card: Card | 'back') => ReactNode | string | null;

@@ -11,6 +11,8 @@ interface Props {
   skin: CardSkin;
   width: string; // of a card, when there is room (CSS)
   gap: number; // between two cards when there is room; negative = they always overlap
+  /** A first card that comes face up was never covered: it does not turn over. */
+  bare?: boolean;
   /** Takes the place of the first card: the central phone's own, seen only while it is pressed. */
   cover?: React.ReactNode;
 }
@@ -35,19 +37,28 @@ function useLeaving(handId: string | null, cards: (Card | null)[]): (Card | null
   return leaving;
 }
 
-export const CardRow: React.FC<Props> = ({ cards, handId, skin, width, gap, cover }) => {
+export const CardRow: React.FC<Props> = ({ cards, handId, skin, width, gap, cover, bare = false }) => {
   // The array is new at every render of the parent: what counts is what it holds
   const held = cards.join();
   const leaving = useLeaving(handId, React.useMemo(() => cards, [held, cards.length]));
+  // Said once for each first card: what comes after must not turn it
+  const [last, setLast] = useState({ handId, held, cards, bare });
+  if (last.handId !== handId || last.held !== held) {
+    const same = last.handId === handId;
+    const [first] = cards;
+    // It was already on show beside a card that is gone, or it is the one that was there
+    const shown = same && !!first && last.cards.slice(1).includes(first);
+    setLast({ handId, held, cards, bare: same && last.cards[0] === first ? last.bare : bare || shown });
+  }
   return (
     <div className="card-row">
       {leaving && <Line cards={leaving} handId="" skin={skin} width={width} gap={gap} gone />}
-      <Line cards={cards} handId={handId} skin={skin} width={width} gap={gap} cover={cover} />
+      <Line cards={cards} handId={handId} skin={skin} width={width} gap={gap} cover={cover} bare={last.bare} />
     </div>
   );
 };
 
-const Line: React.FC<Props & { gone?: boolean }> = ({ cards, handId, skin, width, gap, cover, gone }) => {
+const Line: React.FC<Props & { gone?: boolean }> = ({ cards, handId, skin, width, gap, cover, bare, gone }) => {
   const others = Math.max(1, cards.length - 1);
   const w = `min(${width}, 100cqw / ${1 + SHOWN * (cards.length - 1)})`;
   return (
@@ -62,7 +73,7 @@ const Line: React.FC<Props & { gone?: boolean }> = ({ cards, handId, skin, width
         <span key={`${handId}-${i}`} className="card-slot">
           {i === 0 && cover
             ? cover
-            : <span key={card ?? 'coperta'} className={i === 0 && isCard(card) ? 'card-turned' : 'block'}><PlayingCard card={card} skin={skin} /></span>}
+            : <span key={card ?? 'coperta'} className={i === 0 && !bare && isCard(card) ? 'card-turned' : 'block'}><PlayingCard card={card} skin={skin} /></span>}
         </span>
       ))}
     </div>
