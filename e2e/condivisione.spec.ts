@@ -261,7 +261,7 @@ test('the phone says who is playing, how much and who is next', async ({ browser
   const host = await context.newPage();
   const link = await startShared(host); // Giocatore 1 deals; then Giocatore 2, Anna, Bruno
   const anna = await watchAs(context, link, 'Anna');
-  const box = anna.getByRole('status').filter({ hasText: /Sta giocando|banco/ });
+  const box = anna.getByRole('status').filter({ hasText: /Sta giocando|matta/ });
   await expect(box).toHaveText('Sta giocando Giocatore 2sta puntando… · poi tocca a te');
   await setBet(host, '0,40');
   await expect(box).toContainText('sta puntando 0,40 € · poi tocca a te');
