@@ -5,9 +5,9 @@ import { buildTable, type TableView } from '../sync/tableView';
 import { maximumBet, minimumBet } from '../tavolo/bet';
 import type { GameState } from '../types';
 import type { BotStyle } from './bots';
-import { FULL_DECK, MATTA, type Card, type RandomInt } from './deck';
+import { FULL_DECK, REDDA, type Card, type RandomInt } from './deck';
 import type { CardsState, HandAction } from './hand';
-import { halfPoints, points, SEVEN_AND_A_HALF, withMatta } from './score';
+import { halfPoints, points, SEVEN_AND_A_HALF, withRedda } from './score';
 import { whoDecides } from './turn';
 
 export interface BotView {
@@ -56,7 +56,7 @@ export function decide(view: BotView, style: BotStyle, random: RandomInt): HandA
   return { kind: total >= HABITS[style].stopsFrom + slip ? 'stand' : 'card' };
 }
 
-// Only a 6, a 7 or the matta win more often than not as a first card
+// Only a 6, a 7 or the redda win more often than not as a first card
 const GOOD = 12;
 const BEST = 14;
 
@@ -96,27 +96,27 @@ function bankAsks({ table, card }: BotView, style: BotStyle): boolean {
   const winsAt = (total: number) => [...theirs].reduce((sum, [t, w]) => sum + (t <= total ? w : 0), 0) / all;
 
   // The best chance of winning from these cards on, over the cards nobody has seen (put back each time:
-  // near enough, and only the sum and the matta matter)
+  // near enough, and only the sum and the redda matter)
   const known = new Map<string, number>();
-  const best = (plain: number, matta: boolean): number => {
-    const total = matta ? withMatta(plain) : plain;
+  const best = (plain: number, redda: boolean): number => {
+    const total = redda ? withRedda(plain) : plain;
     if (total > SEVEN_AND_A_HALF) return 0;
     if (total === SEVEN_AND_A_HALF) return 1;
-    const key = `${plain}${matta}`;
+    const key = `${plain}${redda}`;
     const before = known.get(key);
     if (before !== undefined) return before;
-    const value = Math.max(winsAt(total), another(plain, matta));
+    const value = Math.max(winsAt(total), another(plain, redda));
     known.set(key, value);
     return value;
   };
-  const another = (plain: number, matta: boolean): number => {
-    const pool = matta ? unseen.filter((c) => c !== MATTA) : unseen; // there is only one
-    return pool.reduce((sum, c) => sum + (c === MATTA ? best(plain, true) : best(plain + halfPoints(c), matta)), 0) / pool.length;
+  const another = (plain: number, redda: boolean): number => {
+    const pool = redda ? unseen.filter((c) => c !== REDDA) : unseen; // there is only one
+    return pool.reduce((sum, c) => sum + (c === REDDA ? best(plain, true) : best(plain + halfPoints(c), redda)), 0) / pool.length;
   };
 
   const stopping = winsAt(points(mine));
   if (stopping <= 0) return true; // stopping loses for sure
   if (stopping >= 1) return false;
-  const plain = mine.filter((c) => c !== MATTA).reduce((sum, c) => sum + halfPoints(c), 0);
-  return another(plain, mine.includes(MATTA)) > stopping + HABITS[style].boldness;
+  const plain = mine.filter((c) => c !== REDDA).reduce((sum, c) => sum + halfPoints(c), 0);
+  return another(plain, mine.includes(REDDA)) > stopping + HABITS[style].boldness;
 }

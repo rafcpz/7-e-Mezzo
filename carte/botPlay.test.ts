@@ -3,7 +3,7 @@ import { createGameState } from '../gameState';
 import type { GameState } from '../types';
 import { BOT_STYLES, type BotStyle } from './bots';
 import { botView, closesBank, decide } from './botPlay';
-import { FULL_DECK, MATTA, type Card } from './deck';
+import { FULL_DECK, REDDA, type Card } from './deck';
 import type { CardsState, Hand } from './hand';
 
 // A repeatable source, good enough to see every branch
@@ -43,16 +43,16 @@ describe('«Carta» or «Sto»', () => {
     expect(at).toBeLessThan(1);
   });
 
-  it.each(BOT_STYLES)('%s: with 3 or less another card, with 7 or the matta never', (style) => {
+  it.each(BOT_STYLES)('%s: with 3 or less another card, with 7 or the redda never', (style) => {
     expect(share(choices(style, table({ challenger: ['coppe-3'] }), 'p2'), 'card')).toBe(1);
     expect(share(choices(style, table({ challenger: ['coppe-7'] }), 'p2'), 'stand')).toBe(1);
-    expect(share(choices(style, table({ challenger: [MATTA] }), 'p2'), 'stand')).toBe(1);
+    expect(share(choices(style, table({ challenger: [REDDA] }), 'p2'), 'stand')).toBe(1);
   });
 });
 
 describe('the bet', () => {
   it.each(BOT_STYLES)('%s stays within the limits with any card, pot and ante', (style) => {
-    for (const card of ['coppe-10', 'coppe-3', 'coppe-6', 'coppe-7', MATTA] as Card[]) {
+    for (const card of ['coppe-10', 'coppe-3', 'coppe-6', 'coppe-7', REDDA] as Card[]) {
       for (const [ante, pot] of [[0.2, 4], [0.2, 0.05], [0.5, 0.33], [0.33, 0.99], [1, 1.03], [0.2, 0.2], [0.2, 0.22], [0.2, 0.5]]) {
         for (const gameRound of [1, 2]) {
           const min = Math.round(Math.min(ante, pot) * 100);
@@ -79,9 +79,9 @@ describe('the bet', () => {
     expect(mean(weak)).toBeLessThan(high);
   });
 
-  it('only the bold one bets everything, only with a 7 or the matta, when it is allowed', () => {
+  it('only the bold one bets everything, only with a 7 or the redda, when it is allowed', () => {
     const later = game({ gameRound: 2 });
-    for (const card of ['coppe-7', MATTA] as Card[]) expect(bets('spericolato', card, later)).toContain(400);
+    for (const card of ['coppe-7', REDDA] as Card[]) expect(bets('spericolato', card, later)).toContain(400);
     expect(bets('spericolato', 'coppe-6', later)).not.toContain(400);
     expect(bets('equilibrato', 'coppe-7', later)).not.toContain(400);
   });
@@ -92,7 +92,7 @@ describe('the bank', () => {
     choices(style, table({ phase: 'dealer', dealer, challenger }), 'p1', game(), 40);
 
   it.each(BOT_STYLES)('%s against 7 and a half on show never stops, whatever it holds', (style) => {
-    for (const dealer of [['spade-10'], ['spade-1'], ['spade-2', 'spade-5'], ['spade-7'], [MATTA]] as Card[][]) {
+    for (const dealer of [['spade-10'], ['spade-1'], ['spade-2', 'spade-5'], ['spade-7'], [REDDA]] as Card[][]) {
       expect(share(bank(dealer, ['coppe-7', 'coppe-10'], style), 'card')).toBe(1);
     }
   });
