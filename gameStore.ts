@@ -294,6 +294,7 @@ export function createGameStore(initial: SavedGame, opts: GameStoreOptions = {})
       const { state, history, cards } = get();
       if (!cards?.hand) return false;
       if (action.kind === 'bet' && !isValidBet(playerId, action.cents, state, cards.hand.challengerId)) return false;
+      if (action.kind === 'burn' && !state.rules.burnFours) return false;
       const next = act(cards, playerId, action, random);
       if (next === cards) return false;
       const { phase, outcome, challengerId, betCents } = next.hand!;

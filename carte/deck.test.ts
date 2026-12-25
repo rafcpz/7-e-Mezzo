@@ -58,8 +58,8 @@ describe('the deck', () => {
         chi += (places[c][place] - expected) ** 2 / expected;
       }
     }
-    // About 38×39 = 1482 degrees of freedom: 5 standard deviations away is no longer chance
-    expect(Math.abs(chi - 1482)).toBeLessThan(5 * Math.sqrt(2 * 1482));
+    // Each cell adds 1 less its probability: 1599 cells, 40 places that add up to 1. Its deviation is about 57
+    expect(Math.abs(chi - 1559)).toBeLessThan(5 * 57);
     let chiPairs = 0;
     for (let a = 0; a < 40; a++) {
       if (a === redda) continue; // it always has a card after it: another share

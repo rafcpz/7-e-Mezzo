@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createGameStore, GameStore } from './gameStore';
 import { createGameState, DEFAULT_RULES } from './gameState';
 import { computeBalances, isApproximatelyZero } from './balances';
-import { GameState, SavedGame } from './types';
+import { GameRules, GameState, SavedGame } from './types';
 import { FULL_DECK, type Card } from './carte/deck';
 import type { CardsState } from './carte/hand';
 
@@ -446,9 +446,9 @@ describe("the app's own cards", () => {
   const ALL = FULL_DECK;
   const stacked = (...top: Card[]): Card[] => [...top, ...ALL.filter((c) => !top.includes(c))];
   /** Anna deals, Bruno and Carla challenge; the antes are in (0,60 €) and these cards are on top. */
-  const table = (top: Card[], names = ['Anna', 'Bruno', 'Carla'], antes = true) => {
+  const table = (top: Card[], names = ['Anna', 'Bruno', 'Carla'], antes = true, rules: GameRules = ANY_BET) => {
     let n = 0;
-    const state = createGameState(names, 0.2, ANY_BET, () => `p${++n}`);
+    const state = createGameState(names, 0.2, rules, () => `p${++n}`);
     const cards: CardsState = { deck: stacked(...top), discards: [], step: 0, reshuffle: false, voided: false, hand: null };
     const saves: SavedGame[] = [];
     let k = 0;
@@ -576,6 +576,26 @@ describe("the app's own cards", () => {
     expect(get(t.store).state).toBe(before.state);
     expect(get(t.store).cards).toBe(before.cards);
     expect(get(t.store).history).toBe(before.history);
+  });
+
+  it('burns a 4 only where the table plays so, with no money and nothing to undo', () => {
+    const plain = table(['coppe-4', 'spade-4', 'coppe-5', 'bastoni-6']);
+    get(plain.store).dealCards(plain.bruno);
+    expect(get(plain.store).playCard(plain.bruno, { kind: 'burn' })).toBe(false);
+
+    const t = table(['coppe-4', 'spade-4', 'coppe-5', 'bastoni-6'], undefined, undefined, { ...ANY_BET, burnFours: true });
+    get(t.store).dealCards(t.bruno);
+    const before = get(t.store);
+    expect(get(t.store).playCard(t.dealer, { kind: 'burn' })).toBe(false);
+    expect(get(t.store).playCard(t.bruno, { kind: 'burn' })).toBe(true);
+    expect(get(t.store).state).toBe(before.state);
+    expect(get(t.store).history).toBe(before.history);
+    get(t.store).playCard(t.bruno, { kind: 'bet', cents: 40 });
+    get(t.store).playCard(t.bruno, { kind: 'stand' });
+    expect(get(t.store).playCard(t.dealer, { kind: 'burn' })).toBe(true);
+    get(t.store).playCard(t.dealer, { kind: 'stand' }); // 6 against 5
+    expect(get(t.store).state.pot).toBe(1);
+    expect(t.saves[t.saves.length - 1].cards!.hand!.burned).toEqual({ challenger: ['coppe-4'], dealer: ['spade-4'] });
   });
 
   it('undo gives the money back, never the cards', () => {

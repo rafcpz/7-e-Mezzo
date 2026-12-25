@@ -60,9 +60,10 @@ statistiche. Non si mostra niente.
   solo con un 4 in mano, direbbe a tutti che carta ha. **[mia]**
 - Tutti leggono «Anna ha bruciato un 4» (o «due 4») finché dura la mano. **[mia]**
 - Bruciare non muove soldi e non conta come mano giocata. «Annulla» annulla la mano intera, come oggi.
-- **Giocatori dell'app:** è una scelta, non un automatismo. Chi sfida ha in mano solo il 4 e decide secondo il carattere:
-  il prudente quasi sempre brucia, lo spericolato spesso lo tiene. La matta confronta le probabilità di vincere tenendolo
-  o bruciandolo, viste le carte scoperte dell'altro. Le percentuali si fissano con una simulazione. **[mia]**
+- **Giocatori dell'app:** è una scelta, non un automatismo, e dipende dal carattere: su 100 volte il prudente brucia 96,
+  l'equilibrato 88, lo spericolato 60. Per chi sfida bruciare fa vincere circa 41 mani su 100, tenere il 4 circa 25
+  (simulazione). Anche alla matta conviene sempre, qualunque cosa mostri l'altro: per questo pesa il carattere anche lì.
+  Brucia comunque solo se i conti, viste le carte scoperte, le danno ragione. **[mia]**
 
 ### 5. Banco senza pagare (mazzo vero, da scegliere)
 

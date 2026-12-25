@@ -20,6 +20,9 @@ describe('settings', () => {
     const recovering = { ...lastGame, rules: { ...lastGame.rules, giriPerDealer: 3, recoverGiri: true } };
     saveSettings({ ...DEFAULT_SETTINGS, lastGame: recovering }, storage);
     expect(loadSettings(storage).lastGame).toEqual(recovering);
+    const house = { ...lastGame, rules: { ...lastGame.rules, burnFours: true, freeBank: true } };
+    saveSettings({ ...DEFAULT_SETTINGS, lastGame: house }, storage);
+    expect(loadSettings(storage).lastGame).toEqual(house);
   });
 
   it('remembers who played, and forgets only the names when they are damaged', () => {
