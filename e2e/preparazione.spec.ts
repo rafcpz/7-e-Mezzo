@@ -71,7 +71,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await page.setViewportSize(PHONE);
   await openSetup(page);
   const line = page.getByRole('button', { name: /Cambia$/ });
-  await expect(line).toContainText('Imposta 0,20 € · 3 giri per mazziere');
+  await expect(line).toContainText('Imposta 0,20 € · 3 giri per matta');
   await expect(line).toContainText('Al primo giro non si chiama «banco»');
   await line.click();
   const panel = page.getByRole('dialog', { name: 'Regole della partita' });
@@ -82,7 +82,7 @@ test('the rules: a line on a phone, a panel to change them', async ({ page }) =>
   await panel.getByRole('button', { name: '1', exact: true }).click();
   await panel.getByRole('switch', { name: 'Chiamare «banco» al primo giro' }).click();
   await panel.getByRole('button', { name: 'Fatto', exact: true }).click();
-  await expect(line).toContainText('Imposta 0,30 € · 1 giro per mazziere');
+  await expect(line).toContainText('Imposta 0,30 € · 1 giro per matta');
   await expect(line).toContainText('Al primo giro si può chiamare «banco»');
   await line.click();
   await expect(other).toHaveValue('0,3');

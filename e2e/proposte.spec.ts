@@ -39,8 +39,8 @@ const outcome = (viewer: Page) => viewer.getByTestId('proposal-outcome');
 const addCoin = (page: Page, amount: string) => page.getByRole('button', { name: `Aggiungi ${amount}` }).click();
 // Offered beside another amount, or written in the field
 const proposal = (name: string, amount: string) => new RegExp(`^${name} (propone ${amount}|punta)$`);
-const accepted = (amount: string) => `Il banco ha ricevuto la tua puntata di ${amount}.`;
-const changed = (amount: string) => `Il banco ha cambiato la tua puntata: ${amount}.`;
+const accepted = (amount: string) => `La matta ha ricevuto la tua puntata di ${amount}.`;
+const changed = (amount: string) => `La matta ha cambiato la tua puntata: ${amount}.`;
 
 async function propose(viewer: Page, amount: string) {
   await setBet(viewer, amount);

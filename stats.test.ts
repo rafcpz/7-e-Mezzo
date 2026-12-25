@@ -764,6 +764,31 @@ describe('the end of the game', () => {
     expect(statsOf(three).players[0]).toMatchObject({ giri: 1, wholeGiri: 0, banks: 1 });
   });
 
+  it('«Banco senza pagare» is a sbancato but no hand of the giro', () => {
+    const free = () => {
+      const t = setup();
+      const { state } = t.store.getState();
+      t.store.setState({ state: { ...state, rules: { ...state.rules, freeBank: true } } });
+      t.store.getState().collectAntes();
+      return t.store;
+    };
+    // Bruno has played, calls it and wins: Carla has not, so the giro is not whole
+    const won = free();
+    won.getState().playHand('p2', 0.2, 'dealer');
+    won.getState().freeBank('p2', 'player');
+    expect(statsOf(won).players[0]).toMatchObject({ giri: 1, wholeGiri: 0, banks: 1 });
+    expect(statsOf(won).players[1]).toMatchObject({ sbancati: 1 });
+    expect(statsOf(won).biggestWin).toMatchObject({ playerId: 'p2', amount: 0.8, kind: 'hand' });
+    // Lost: nothing is counted, and the giro is whole when both have played their own turn
+    const lost = free();
+    lost.getState().freeBank('p2', 'dealer');
+    expect(statsOf(lost).players[0]).toMatchObject({ giri: 0, wholeGiri: 0, banks: 0 });
+    lost.getState().playHand('p2', 0.2, 'dealer');
+    lost.getState().freeBank('p2', 'dealer');
+    lost.getState().playHand('p3', 0.8, 'player');
+    expect(statsOf(lost).players[0]).toMatchObject({ giri: 1, wholeGiri: 1, banks: 1 });
+  });
+
   it('without a limit never comes', () => {
     const { bank, ended } = start({ giriPerDealer: null, recoverGiri: true });
     for (let i = 0; i < 3; i++) bank(3);

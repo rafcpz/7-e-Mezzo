@@ -77,7 +77,7 @@ export const PlayerStrip: React.FC<Props> = ({ players, dealerId, challengerId, 
           <span className="flex max-w-full items-center gap-1">
             <span className="truncate font-display text-lead font-bold">{p.name}</span>
             {p.bot && <BotMark size={14} />}
-            {dealer && <span className="sr-only">, mazziere</span>}
+            {dealer && <span className="sr-only">, matta</span>}
           </span>
           <span data-testid="card-balance" className="max-w-full truncate text-body tabular-nums">{formatBalance(balances[p.id] ?? 0)}</span>
           {played.includes(p.id) && (

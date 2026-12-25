@@ -122,7 +122,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
     return (
       <div
         role="group"
-        aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi ha il banco' : 'chi gioca')}`}
+        aria-label={`Carte di ${nameOf(id) || (who === 'dealer' ? 'chi fa la matta' : 'chi gioca')}`}
         className={`card-panel min-w-0 rounded-2xl bg-felt-deep ${decider !== null && decider === id ? 'inset-shadow-outline-gold' : ''}`}
       >
         <div className="mb-1 flex h-7 items-center justify-between gap-2">
@@ -131,7 +131,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
           </h2>
           {total !== null ? <HandPoints half={total} />
             : own ? <span className="shrink-0 text-note text-felt-text">tieni premuto</span>
-            : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">mazziere</span>}
+            : who === 'dealer' && <span className="shrink-0 text-body font-semibold text-felt-text">matta</span>}
         </div>
         <CardRow cards={shown} handId={view.handId} skin={skin} width="var(--hand-card)" gap={-14} cover={own && ownCard(own[0])} />
       </div>
@@ -184,7 +184,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
       <>
         {limitReached && (
           <Button className="w-full flex-col" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>
-            Chiudi banco e passa il mazzo
+            Chiudi banco e passa la matta
             <small className="block text-xs leading-tight font-semibold opacity-80">{game.rules.giriPerDealer}° giro finito</small>
           </Button>
         )}
@@ -199,7 +199,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
             </Button>
           )}
           {!limitReached && !botBank && (
-            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa il mazzo</Button>
+            <Button variant="quiet" disabled={!settled} onClick={() => { haptic(6, sound); onCloseBank(); }}>Chiudi banco e passa la matta</Button>
           )}
         </div>
       </>
@@ -245,7 +245,7 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
           ? <p className="text-body font-semibold text-white">{waitingFor(nextMissing.map(nameOf))}</p>
           : theirs && (
             <p className="text-lead font-semibold text-white">
-              {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa il mazzo' : 'sta per dare le carte'}`}
+              {!botBank ? `Aspettiamo che ${nameOf(game.currentDealerId)} dia le carte` : `${nameOf(game.currentDealerId)} ${bots.closing ? 'passa la matta' : 'sta per dare le carte'}`}
             </p>
           )}
         {more && <p className="text-body text-felt-text">{more}</p>}

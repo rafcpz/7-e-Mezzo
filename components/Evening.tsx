@@ -26,7 +26,7 @@ const summaryText = (players: Player[], balances: Record<string, number>, pot: n
   if (stats.hasActivity) {
     lines.push(`Chi ha sbancato: ${stats.sbancatiRanking.length ? stats.sbancatiRanking.map((p) => `${p.name} ×${p.sbancati}`).join(', ') : 'nessuno'}`);
     lines.push(`Vincita più grande: ${stats.biggestWin ? `${stats.biggestWin.name} ${formatEuro(stats.biggestWin.amount)} (${stats.biggestWin.kind === 'collect' ? 'banco' : 'mano'})` : 'nessuna'}`);
-    lines.push(`Giri da mazziere: ${stats.players.map((p) => `${p.name} ${p.giri}`).join(', ')}`);
+    lines.push(`Giri da matta: ${stats.players.map((p) => `${p.name} ${p.giri}`).join(', ')}`);
   }
   return lines.join('\n');
 };
@@ -63,7 +63,7 @@ const SeasonStats: React.FC<Pick<EveningProps, 'stats' | 'rules' | 'over'>> = ({
       )}
     </div>
     <div>
-      <p className="text-felt-faint mb-1">Giri da mazziere</p>
+      <p className="text-felt-faint mb-1">Giri da matta</p>
       <ul className="divide-y divide-white/5">
         {stats.players.map((p) => (
           <li key={p.id} className="flex items-baseline justify-between gap-3 py-1">

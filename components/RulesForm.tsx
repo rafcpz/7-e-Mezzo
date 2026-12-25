@@ -13,6 +13,7 @@ interface Props {
   anteError: string | null;
   rules: GameRules;
   onRules: (rules: GameRules) => void;
+  cards: boolean;               // the app deals: some rules are for its deck, some for a real one
 }
 
 const heading = 'text-lead font-bold text-white';
@@ -29,7 +30,7 @@ const Switch: React.FC<{ id: string; on: boolean; onClick: () => void; children:
   </button>
 );
 
-export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onRules }) => {
+export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onRules, cards }) => {
   // A preset is written exactly so: the same amount typed by hand stays in its field, under the finger
   const [typing, setTyping] = React.useState(() => !ANTE_PRESETS.some(v => formatAmountInput(v) === ante));
   const giri = rules.giriPerDealer;
@@ -37,7 +38,7 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
     <div className="flex flex-col gap-5">
       <div>
         <h3 className={heading}>Imposta</h3>
-        <p className={hint}>Quanto mette ognuno nel piatto a ogni nuovo mazziere.</p>
+        <p className={hint}>Quanto mette ognuno nel piatto a ogni nuova matta.</p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {ANTE_PRESETS.map(v => {
             const text = formatAmountInput(v);
@@ -70,8 +71,8 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
       </div>
 
       <div>
-        <h3 className={heading}>Giri per mazziere</h3>
-        <p className={hint}>Quanti giri prima di passare il mazzo.</p>
+        <h3 className={heading}>Giri per matta</h3>
+        <p className={hint}>Quanti giri prima di passare la matta.</p>
         <div className="mt-2.5 flex flex-wrap gap-2">
           {GIRI_OPTIONS.map(g => (
             <button
@@ -92,14 +93,14 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
         <div role="group" aria-labelledby="fine-label">
           <h3 id="fine-label" className={heading}>La partita finisce quando</h3>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {([[false, 'Tutti hanno tenuto il banco'], [true, `Tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`}`]] as const).map(([recoverGiri, label]) => (
+            {([[false, 'Tutti hanno fatto la matta'], [true, `Tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`}`]] as const).map(([recoverGiri, label]) => (
               <button key={label} type="button" aria-pressed={!!rules.recoverGiri === recoverGiri} onClick={() => onRules({ ...rules, recoverGiri })} className={chip(!!rules.recoverGiri === recoverGiri)}>
                 {label}
               </button>
             ))}
           </div>
           <p role="status" className="mt-2 text-body leading-snug text-felt-soft">
-            {rules.recoverGiri ? 'Chi viene sbancato riprende il banco se gli mancano dei giri.' : 'Chi viene sbancato ha finito il suo turno.'}
+            {rules.recoverGiri ? 'Chi viene sbancato rifà la matta se gli mancano dei giri.' : 'Chi viene sbancato ha finito il suo turno.'}
           </p>
         </div>
       )}
@@ -107,6 +108,22 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
       <Switch id="banco" on={rules.allowAllInFirstGiro} onClick={() => onRules({ ...rules, allowAllInFirstGiro: !rules.allowAllInFirstGiro })}>
         Chiamare «banco» al primo giro
       </Switch>
+
+      {cards ? (
+        <div>
+          <Switch id="quattro" on={!!rules.burnFours} onClick={() => onRules({ ...rules, burnFours: !rules.burnFours })}>
+            I 4 si possono bruciare
+          </Switch>
+          <p className={hint}>Chi ha solo un 4 può scartarlo e prendere un'altra carta.</p>
+        </div>
+      ) : (
+        <div>
+          <Switch id="senza-pagare" on={!!rules.freeBank} onClick={() => onRules({ ...rules, freeBank: !rules.freeBank })}>
+            Banco senza pagare
+          </Switch>
+          <p className={hint}>Se la matta non mostra l'ultima carta, chi se ne accorge gioca tutto il piatto senza rischiare.</p>
+        </div>
+      )}
     </div>
   );
 };

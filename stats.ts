@@ -164,6 +164,9 @@ export const computeStats = (state: GameState): GameStats => {
     }
     if (movements.length > 0) hasActivity = true;
 
+    // «Banco senza pagare», lost: nothing has happened
+    if (log.free && log.type === 'win') continue;
+
     if (log.type === 'ante' || log.type === 'win') {
       // Money paid into the pot: the ante from every player (dealer included), or a
       // challenger's lost bet ('win' is the bank winning; the player's movement is negative).
@@ -182,7 +185,7 @@ export const computeStats = (state: GameState): GameStats => {
       // skipped (this also ignores the banner).
       const winnerId = positivePlayer(movements);
       if (winnerId === undefined) continue;
-      handPlayed();
+      if (!log.free) handPlayed();
       const payout = positiveSum(movements);
       pot = toCurrency(pot - payout);
       considerWin(winnerId, payout, 'hand');
@@ -221,8 +224,8 @@ export const computeStats = (state: GameState): GameStats => {
 /** When the game ends, as the rules say it. */
 export const endText = ({ giriPerDealer: giri, recoverGiri }: GameRules): string =>
   giri === null ? 'La partita finisce quando volete voi.'
-  : recoverGiri ? `La partita finisce quando tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`} da mazziere.`
-  : 'La partita finisce quando tutti hanno tenuto il banco.';
+  : recoverGiri ? `La partita finisce quando tutti hanno fatto almeno ${giri === 1 ? '1 giro' : `${giri} giri`} da matta.`
+  : 'La partita finisce quando tutti hanno fatto la matta.';
 
 /**
  * The game ends when everybody at the table has had the bank or, with `recoverGiri`, has held it for all
