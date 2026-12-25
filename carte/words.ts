@@ -1,6 +1,8 @@
 // The sentences both screens say about the cards.
 import { formatBalance, formatEuro } from '../balances';
 import { isWholePot } from '../tavolo/bet';
+import { REDDA, type Card } from './deck';
+import type { Burned } from './hand';
 import { SEVEN_AND_A_HALF } from './score';
 
 /** «ad Anna», «a Bruno». */
@@ -43,3 +45,22 @@ export function outcomeText(
   if (won) return `${mine ? 'Vinci tu' : `Vince ${nameOf(hand.challengerId)}`}: ${amount}`;
   return `Vince il banco: ${mine ? '' : `${nameOf(hand.challengerId)} `}${amount}`;
 }
+
+const FOURS = ['', 'un 4', 'due 4', 'tre 4', 'quattro 4'];
+
+/** Who changed a 4 for another card in this hand: everybody may know. */
+export function burnedText(
+  { burned, challengerId, dealerId }: { burned: Burned; challengerId: string | null; dealerId: string | null },
+  nameOf: (id: string | null) => string,
+  meId: string | null,
+): string {
+  return ([[challengerId, burned.challenger], [dealerId, burned.dealer]] as const)
+    .filter(([, cards]) => cards.length > 0)
+    .map(([id, cards]) => `${meId !== null && id === meId ? 'Hai' : `${nameOf(id)} ha`} bruciato ${FOURS[cards.length]}`)
+    .join(' · ');
+}
+
+/** The hand that has just ended had the redda: the deck is mixed again before the next one. */
+export const reddaIsOut = (hand: { phase: string; challenger: (Card | null)[]; dealer: (Card | null)[] }): boolean =>
+  hand.phase === 'done' && (hand.challenger.includes(REDDA) || hand.dealer.includes(REDDA));
+export const REDDA_OUT = 'È uscita la redda: si rimescola';

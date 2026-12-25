@@ -78,7 +78,7 @@
           ".validate": "$room.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) && newData.hasChildren(['playerId','step','kind','at']) && newData.hasChild('amountCents') === (newData.child('kind').val() === 'bet') && newData.getPriority() === null",
           "playerId": { ".validate": "newData.isString() && newData.val().length <= 64 && newData.getPriority() === null" },
           "step": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && newData.getPriority() === null" },
-          "kind": { ".validate": "newData.isString() && newData.val().matches(/^(deal|bet|card|stand)$/) && newData.getPriority() === null" },
+          "kind": { ".validate": "newData.isString() && newData.val().matches(/^(deal|bet|card|stand|burn)$/) && newData.getPriority() === null" },
           "amountCents": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 10000000 && newData.val() % 1 === 0 && newData.getPriority() === null" },
           "at": { ".validate": "newData.isNumber() && newData.val() <= now && newData.getPriority() === null" },
           "$other": { ".validate": false }

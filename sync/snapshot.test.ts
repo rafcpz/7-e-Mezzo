@@ -296,6 +296,15 @@ describe('the table of a game with the app\'s cards', () => {
     expect(parseSnapshot(serializeSnapshot(snap))).toEqual({ ok: true, snapshot: snap });
   });
 
+  it('says whether the 4s can be burned: the rule, and only with the cards', () => {
+    const state = { ...baseState(), rules: { ...baseState().rules, burnFours: true } };
+    const snap = buildSnapshot(state, 'p2', 1, 1, null, table());
+    expect(snap.burnFours).toBe(true);
+    expect(parseSnapshot(serializeSnapshot(snap))).toEqual({ ok: true, snapshot: snap });
+    expect(buildSnapshot(state, 'p2', 1, 1).burnFours).toBeUndefined();
+    expect(buildSnapshot(baseState(), 'p2', 1, 1, null, table()).burnFours).toBeUndefined();
+  });
+
   it('with a real deck nothing changes', () => {
     const json = serializeSnapshot(buildSnapshot(baseState(), 'p2', 1, 1));
     expect(json.startsWith('{"v":1,"seq":1,')).toBe(true);

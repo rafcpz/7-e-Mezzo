@@ -18,12 +18,13 @@ interface Props {
   sound: boolean;
   disabled?: boolean; // the last tap is still on its way, or it could not go
   onPlay: (cents: number, move: FirstMove) => void;
+  burn?: { label: string; onBurn: () => void }; // to change a 4 for another card, before any bet
 }
 
 const MOVES = [['card', 'Carta', 'Carta e banco'], ['stand', 'Sto', 'Bene banco']] as const;
 
 /** Give it the hand's id as `key`: a new hand starts with an empty bet. */
-export const CardBet: React.FC<Props> = ({ card, hint, ante, pot, allInDisabled, sound, disabled = false, onPlay }) => {
+export const CardBet: React.FC<Props> = ({ card, hint, ante, pot, allInDisabled, sound, disabled = false, onPlay, burn }) => {
   const [bet, setBet] = useState('');
   const most = maximumBet(ante, pot, !allInDisabled);
   const current = betValue(bet);
@@ -39,7 +40,12 @@ export const CardBet: React.FC<Props> = ({ card, hint, ante, pot, allInDisabled,
         <div className="flex min-w-0 flex-1 flex-col justify-center">
           <h2 id="mossa" className="text-center font-display text-figure leading-tight font-bold text-white"><span className="sr-only">Tocca a te! </span>Quanto punti?</h2>
           {hint && <p className="text-center text-note leading-tight text-felt-soft">{hint}</p>}
-          <BetAmount bet={bet} onBet={setBet} className="mt-1 min-h-[44px] justify-end" />
+          <div className="mt-1 flex min-h-[44px] items-center justify-end gap-2">
+            {burn && current === 0 && (
+              <Button variant="secondary" size="sm" className="mr-auto min-w-0 px-2.5!" disabled={disabled} onClick={() => { haptic(14, sound); burn.onBurn(); }}>{burn.label}</Button>
+            )}
+            <BetAmount bet={bet} onBet={setBet} />
+          </div>
         </div>
       </div>
       <BetKeys bet={bet} onBet={setBet} ante={ante} pot={pot} allInDisabled={allInDisabled} sound={sound} banco={false} />

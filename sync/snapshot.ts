@@ -60,6 +60,7 @@ export interface ViewSnapshot {
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
   stats?: ViewStats; // the numbers of the evening so far
   ended?: true; // everybody has had their giri at the bank, and nobody has gone on yet
+  burnFours?: true; // with `table`: a 4 may be changed for another card. The rule only: who could do it now would tell their card
   table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
 
@@ -104,6 +105,7 @@ export function buildSnapshot(
     ...(betCents && state.roundActive && challengerId !== '' && !table ? { betCents } : {}),
     ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
     ...buildViewStats(state),
+    ...(table && state.rules.burnFours ? { burnFours: true as const } : {}),
     ...(table ? { table } : {}),
   };
 }
@@ -187,6 +189,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
         ...(isCents(raw.betCents) ? { betCents: raw.betCents } : {}), // an extra too
         ...(betChange ? { betChange } : {}),
         ...(stats ? { stats, ...(raw.ended === true ? { ended: true as const } : {}) } : {}),
+        ...(table && raw.burnFours === true ? { burnFours: true as const } : {}),
         ...(table ? { table } : {}),
       },
     };
