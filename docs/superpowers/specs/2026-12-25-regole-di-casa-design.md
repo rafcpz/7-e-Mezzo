@@ -43,8 +43,10 @@ Prima di dare una mano si rimescolano tutte e 40 le carte se:
 La mano in corso finisce sempre con il mazzo che ha. Se finisce il mazzo a metà mano si rimescolano gli scarti, come oggi.
 Con la redda scoperta a fine mano si legge «È uscita la redda: si rimescola», su tutti i telefoni. **[mia]**
 
-**La redda non è mai l'ultima carta.** Lo garantisce la mescolata: se finisce in fondo, si scambia con un'altra carta
-presa a caso. Tutti gli altri ordini restano ugualmente probabili. Non si mostra niente.
+**La redda non è mai l'ultima carta, e per il resto la mescolata è la più casuale possibile.** Prima si estrae l'ultima
+carta tra le 39 che non sono la redda, poi si mescolano le altre 39: ogni ordine ammesso ha esattamente la stessa
+probabilità. I numeri vengono dal generatore crittografico del telefono, senza sbilanciamenti. Lo controllano prove
+statistiche. Non si mostra niente.
 
 ### 4. I 4 si possono bruciare (carte in app, da scegliere)
 
@@ -54,6 +56,8 @@ presa a caso. Tutti gli altri ordini restano ugualmente probabili. Non si mostra
   e prima di chiedere carta. Se arriva un altro 4 si può bruciare anche quello.
 - Il tasto «Brucia il 4» compare solo a chi può farlo, sul suo telefono. Il 4 va scoperto tra gli scarti di quella mano
   e arriva una carta nuova: coperta per chi sfida, scoperta per la matta, che in quel momento ha già scoperto la sua.
+- Eccezione: sul telefono al centro, che tutti vedono, chi sfida trova sempre il tasto «Hai un 4? Brucialo». Se comparisse
+  solo con un 4 in mano, direbbe a tutti che carta ha. **[mia]**
 - Tutti leggono «Anna ha bruciato un 4» (o «due 4») finché dura la mano. **[mia]**
 - Bruciare non muove soldi e non conta come mano giocata. «Annulla» annulla la mano intera, come oggi.
 - **Giocatori dell'app:** è una scelta, non un automatismo. Chi sfida ha in mano solo il 4 e decide secondo il carattere:
