@@ -53,6 +53,13 @@ describe('buildTable', () => {
     expect(buildTable(table({ burned }), 'd', '', []).burned).toEqual(burned);
   });
 
+  it('once the covered 4 is burned beside others nothing is covered, and the points are for everybody', () => {
+    const hand: Partial<Hand> = { betCents: 40, challenger: ['coppe-7'], bare: true, burned: { challenger: ['coppe-4'], dealer: [] } };
+    for (const phase of ['challenger', 'dealer'] as const) {
+      expect(buildTable(table({ ...hand, phase }), 'd', '', [])).toMatchObject({ challenger: ['coppe-7'], challengerPoints: 14 });
+    }
+  });
+
   it('reads a table with no burned cards, or damaged ones, as one with none', () => {
     const view = buildTable(table({}), 'd', '', []);
     for (const burned of [undefined, 3, { challenger: ['x'], dealer: 'no' }]) expect(parseTable({ ...view, burned })).toEqual(view);
@@ -70,7 +77,7 @@ describe('buildTable', () => {
         [...hand.burned.challenger, ...hand.burned.dealer].forEach((x) => shown.add(x));
         const open = hand.phase === 'done';
         const seven = hand.phase === 'dealer' && points(hand.challenger) === SEVEN_AND_A_HALF;
-        hand.challenger.slice(open || seven ? 0 : 1).forEach((x) => shown.add(x));
+        hand.challenger.slice(open || seven || hand.bare ? 0 : 1).forEach((x) => shown.add(x));
         hand.dealer.slice(open || hand.phase === 'dealer' ? 0 : 1).forEach((x) => shown.add(x));
       }
       for (const card of FULL_DECK) expect(json.includes(`"${card}"`)).toBe(shown.has(card));
@@ -79,13 +86,13 @@ describe('buildTable', () => {
     for (let i = 0; i < 200; i++) {
       c = deal(c, { handId: `h${i}`, dealerId: 'd', challengerId: 'c' }, random);
       check();
-      c = act(c, 'c', { kind: 'burn' }, random);
+      c = act(c, 'c', { kind: 'burn' }, random, true);
       check();
       c = act(c, 'c', { kind: 'bet', cents: 20 }, random);
       check();
       while (c.hand && c.hand.phase !== 'done') {
         if (random(30) === 0) c = voidHand(c);
-        else c = act(c, c.hand.phase === 'dealer' ? 'd' : 'c', { kind: random(3) ? 'card' : 'stand' }, random);
+        else c = act(c, c.hand.phase === 'dealer' ? 'd' : 'c', { kind: (['card', 'card', 'burn', 'stand'] as const)[random(4)] }, random, true);
         check();
       }
     }

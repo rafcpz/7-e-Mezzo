@@ -133,7 +133,7 @@ button:focus-visible {
 }
 /* With the app's cards the bet takes the most room: it gets smaller a little sooner */
 @media (max-height: 640px) {
-  .card-controls { --keys: 312px; }
+  .card-controls { --keys: 334px; }
   .card-bet { gap: .25rem; }
   .card-own { width: 46px; }
   .card-bet .move-btn { min-height: 54px; }

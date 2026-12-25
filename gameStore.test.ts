@@ -664,6 +664,18 @@ describe("the app's own cards", () => {
     expect(t.saves[t.saves.length - 1].cards!.hand!.burned).toEqual({ challenger: ['coppe-4'], dealer: ['spade-4'] });
   });
 
+  it('going over with a 4 costs nothing where the 4s can be burned', () => {
+    for (const burnFours of [false, true]) {
+      const t = table(['coppe-4', 'spade-4', 'coppe-7'], undefined, undefined, { ...ANY_BET, burnFours });
+      const { pot } = get(t.store).state;
+      get(t.store).dealCards(t.bruno);
+      get(t.store).playCard(t.bruno, { kind: 'bet', cents: 40 });
+      expect(get(t.store).playCard(t.bruno, { kind: 'card' })).toBe(true);
+      expect(get(t.store).cards!.hand).toMatchObject(burnFours ? { phase: 'challenger', challenger: ['coppe-7'] } : { phase: 'done', outcome: 'dealer' });
+      expect(get(t.store).state.pot).toBeCloseTo(burnFours ? pot : pot + 0.4);
+    }
+  });
+
   it('undo gives the money back, never the cards', () => {
     const t = table(['coppe-5', 'spade-4']);
     standOff(t, t.bruno, 40);

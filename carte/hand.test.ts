@@ -14,7 +14,9 @@ const dealt = (...top: Card[]) => deal(stacked(...top), who, none);
 const bet = (c: CardsState) => act(c, 'anna', { kind: 'bet', cents: 40 }, none);
 const card = (c: CardsState, id: string) => act(c, id, { kind: 'card' }, none);
 const stand = (c: CardsState, id: string) => act(c, id, { kind: 'stand' }, none);
-const burn = (c: CardsState, id: string) => act(c, id, { kind: 'burn' }, none);
+// Where the 4s can be burned
+const burn = (c: CardsState, id: string) => act(c, id, { kind: 'burn' }, none, true);
+const cardWithFours = (c: CardsState, id: string) => act(c, id, { kind: 'card' }, none, true);
 const all = (c: CardsState) => [
   ...c.deck, ...c.discards,
   ...(c.hand ? [...c.hand.challenger, ...c.hand.dealer, ...c.hand.burned.challenger, ...c.hand.burned.dealer] : []),
@@ -155,14 +157,18 @@ describe('playing', () => {
 });
 
 describe('burning a four', () => {
-  it('is for a 4 alone', () => {
+  it('needs a 4, and the rule', () => {
     expect(canBurn(['coppe-4'])).toBe(true);
-    for (const cards of [[], ['coppe-5'], [null], ['coppe-4', 'spade-4']] as (Card | null)[][]) expect(canBurn(cards)).toBe(false);
+    expect(canBurn([null, 'coppe-3', 'spade-4'])).toBe(true);
+    for (const cards of [[], ['coppe-5'], [null, 'coppe-7']] as (Card | null)[][]) expect(canBurn(cards)).toBe(false);
+    const four = dealt('coppe-4', 'spade-2');
+    expect(act(four, 'anna', { kind: 'burn' }, none)).toBe(four);
   });
 
-  it('gives the challenger a new card before the bet, again if it is another 4', () => {
+  it('gives the challenger a new covered card when the 4 was the only one, again if it is another 4', () => {
     const once = burn(dealt('coppe-4', 'spade-2', 'bastoni-4', 'coppe-6'), 'anna');
     expect(once.hand).toMatchObject({ id: 'h1', phase: 'bet', betCents: null, challenger: ['bastoni-4'], burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(once.hand!.bare).toBeUndefined();
     expect(once.step).toBe(2);
     const twice = burn(once, 'anna');
     expect(twice.hand).toMatchObject({ challenger: ['coppe-6'], burned: { challenger: ['coppe-4', 'bastoni-4'], dealer: [] } });
@@ -170,22 +176,68 @@ describe('burning a four', () => {
     expect(all(twice)).toHaveLength(40);
   });
 
-  it('gives the dealer a new card when it is up to them, before any other', () => {
+  it('beside other cards it just goes: nothing is drawn, and no card is covered any more', () => {
+    const three = cardWithFours(bet(dealt('coppe-4', 'spade-2', 'coppe-3')), 'anna');
+    const burned = burn(three, 'anna');
+    expect(burned.hand).toMatchObject({ phase: 'challenger', challenger: ['coppe-3'], bare: true, burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(burned.deck).toEqual(three.deck);
+    expect(burned.step).toBe(three.step + 1);
+    expect(all(burned)).toHaveLength(40);
+  });
+
+  it('a 4 drawn face up goes too, and the covered card stays covered', () => {
+    const burned = burn(cardWithFours(bet(dealt('coppe-3', 'spade-2', 'coppe-4')), 'anna'), 'anna');
+    expect(burned.hand).toMatchObject({ challenger: ['coppe-3'], burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(burned.hand!.bare).toBeUndefined();
+  });
+
+  it('going over with a 4 burns it by itself: one is left with the others, to go on or stop', () => {
+    const saved = cardWithFours(bet(dealt('coppe-4', 'spade-2', 'coppe-7', 'coppe-6')), 'anna');
+    expect(saved.hand).toMatchObject({ phase: 'challenger', challenger: ['coppe-7'], bare: true, outcome: null, burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(stand(saved, 'anna').hand).toMatchObject({ phase: 'dealer', challenger: ['coppe-7'] });
+    expect(cardWithFours(saved, 'anna').hand).toMatchObject({ phase: 'done', outcome: 'dealer', challenger: ['coppe-7', 'coppe-6'] });
+    // 5 and 4: the one that made it go over
+    const five = cardWithFours(bet(dealt('coppe-5', 'spade-2', 'coppe-4')), 'anna');
+    expect(five.hand).toMatchObject({ challenger: ['coppe-5'], burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(five.hand!.bare).toBeUndefined();
+    // Two 4s: the covered one stays
+    const two = cardWithFours(bet(dealt('coppe-4', 'spade-2', 'spade-4', 'coppe-1')), 'anna');
+    expect(two.hand).toMatchObject({ challenger: ['coppe-4'], burned: { challenger: ['spade-4'], dealer: [] } });
+    expect(burn(two, 'anna').hand).toMatchObject({ phase: 'challenger', challenger: ['coppe-1'], burned: { challenger: ['spade-4', 'coppe-4'], dealer: [] } });
+  });
+
+  it('a hand over all the same is lost, with its 4', () => {
+    let c = cardWithFours(bet(dealt('coppe-3', 'spade-2', 'spade-4', 'coppe-7')), 'anna'); // 3 and 4
+    c = cardWithFours(c, 'anna'); // and 7
+    expect(c.hand).toMatchObject({ phase: 'done', outcome: 'dealer', challenger: ['coppe-3', 'spade-4', 'coppe-7'], burned: { challenger: [], dealer: [] } });
+  });
+
+  it('seven and a half made by burning stops the hand', () => {
+    let c = cardWithFours(bet(dealt('coppe-4', 'spade-2', 'coppe-10', 'coppe-7')), 'anna');
+    c = cardWithFours(c, 'anna');
+    expect(c.hand).toMatchObject({ phase: 'dealer', challenger: ['coppe-10', 'coppe-7'], bare: true });
+  });
+
+  it('without the rule a 4 saves nobody', () => {
+    expect(card(bet(dealt('coppe-4', 'spade-2', 'coppe-7')), 'anna').hand).toMatchObject({ phase: 'done', outcome: 'dealer', challenger: ['coppe-4', 'coppe-7'] });
+  });
+
+  it('is the same for the dealer, when it is up to them', () => {
     const c = dealt('coppe-5', 'spade-4', 'bastoni-6', 'coppe-1');
     expect(burn(c, 'marco')).toBe(c); // not yet
     const turn = stand(bet(c), 'anna');
-    const burned = burn(turn, 'marco');
-    expect(burned.hand).toMatchObject({ phase: 'dealer', dealer: ['bastoni-6'], burned: { challenger: [], dealer: ['spade-4'] } });
-    const drawn = card(turn, 'marco');
-    expect(burn(drawn, 'marco')).toBe(drawn);
+    expect(burn(turn, 'marco').hand).toMatchObject({ phase: 'dealer', dealer: ['bastoni-6'], burned: { challenger: [], dealer: ['spade-4'] } });
+    const saved = cardWithFours(turn, 'marco'); // 4 and 6
+    expect(saved.hand).toMatchObject({ phase: 'dealer', dealer: ['bastoni-6'], outcome: null, burned: { challenger: [], dealer: ['spade-4'] } });
+    expect(saved.hand!.bare).toBeUndefined(); // that is about the challenger
+    expect(burn(saved, 'marco')).toBe(saved);
   });
 
-  it('is refused for the other, for another card, and once the bet is made', () => {
+  it('is refused for the other, and once one has stopped', () => {
     const four = dealt('coppe-4', 'spade-4');
     expect(burn(four, 'marco')).toBe(four);
-    expect(burn(bet(four), 'anna')).toEqual(bet(four));
-    const five = dealt('coppe-5', 'spade-4');
-    expect(burn(five, 'anna')).toBe(five);
+    const stopped = stand(bet(four), 'anna');
+    expect(burn(stopped, 'anna')).toBe(stopped);
   });
 
   it('puts the burned cards among the discards with the rest of the hand', () => {
@@ -204,6 +256,9 @@ describe('burning a four', () => {
     expect(parseCards({ ...dealt('coppe-4', 'spade-2'), hand: old })).toEqual(dealt('coppe-4', 'spade-2'));
     expect(parseCards({ ...c, hand: { ...c.hand, burned: { challenger: [], dealer: [] } } })).toBeNull(); // a card is missing
     expect(parseCards({ ...c, hand: { ...c.hand, burned: 7 } })).toBeNull();
+    const bare = cardWithFours(bet(dealt('coppe-4', 'spade-2', 'coppe-7')), 'anna');
+    expect(parseCards(JSON.parse(JSON.stringify(bare)))).toEqual(bare);
+    expect(parseCards({ ...bare, hand: { ...bare.hand, bare: 'no' } })).toBeNull();
   });
 });
 
@@ -252,18 +307,18 @@ describe('500 hands in a row', () => {
     for (let i = 0; i < 500; i++) {
       const challengerId = `p${i % 12}`;
       move(deal(c, { handId: `h${i}`, dealerId: 'banco', challengerId }, random));
-      while (canBurn(c.hand!.challenger) && random(4) > 0) move(act(c, challengerId, { kind: 'burn' }, random));
-      move(act(c, challengerId, { kind: 'bet', cents: 20 }, random));
+      while (canBurn(c.hand!.challenger) && random(4) > 0) move(act(c, challengerId, { kind: 'burn' }, random, true));
+      move(act(c, challengerId, { kind: 'bet', cents: 20 }, random, true));
       while (isHandOpen(c)) {
         const hand = c.hand!;
         const mine = hand.phase === 'challenger';
-        if (!mine && canBurn(hand.dealer) && random(2) > 0) {
-          move(act(c, 'banco', { kind: 'burn' }, random));
+        if (canBurn(mine ? hand.challenger : hand.dealer) && random(2) > 0) {
+          move(act(c, mine ? challengerId : 'banco', { kind: 'burn' }, random, true));
           continue;
         }
         // As greedy as it gets, for hands as long as they can be
         const go = points(mine ? hand.challenger : hand.dealer) < 13 || random(4) > 0;
-        move(act(c, mine ? challengerId : 'banco', { kind: go ? 'card' : 'stand' }, random));
+        move(act(c, mine ? challengerId : 'banco', { kind: go ? 'card' : 'stand' }, random, true));
       }
       if (random(40) === 0) move(bankPassed(c));
     }

@@ -5,7 +5,7 @@ import { points, SEVEN_AND_A_HALF } from './score';
 
 export type HandPhase = 'bet' | 'challenger' | 'dealer' | 'done';
 
-/** The 4s given back for a new card in this hand, face up beside it. */
+/** The 4s thrown away in this hand, face up beside it. */
 export interface Burned {
   challenger: Card[];
   dealer: Card[];
@@ -17,9 +17,10 @@ export interface Hand {
   challengerId: string;
   phase: HandPhase;
   betCents: number | null;
-  challenger: Card[]; // [0] is the covered card, for both
+  challenger: Card[]; // [0] is the covered card, for both; not once `bare`
   dealer: Card[];
   burned: Burned;
+  bare?: true; // the challenger burned the covered 4 beside other cards: none of theirs is covered
   outcome: 'player' | 'dealer' | null; // the winner, with the names playHand uses
 }
 
@@ -37,9 +38,16 @@ export type HandAction = { kind: 'bet'; cents: number } | { kind: 'card' } | { k
 // With this many cards left, or fewer, a hand starts from a whole new shuffle
 const TOO_FEW = 4;
 
-/** A 4 can be burned while it is the only card held. Whether these players do is a rule of the game (gameStore). */
-export const canBurn = (cards: readonly (Card | null)[]): boolean =>
-  cards.length === 1 && cards[0] !== null && rankOf(cards[0]) === 4;
+const isFour = (card: Card | null): boolean => card !== null && rankOf(card) === 4;
+
+/** Any 4 can be burned until one stops. Whether these players do is a rule of the game (`act`). */
+export const canBurn = (cards: readonly (Card | null)[]): boolean => cards.some(isFour);
+
+/** A hand without one of its 4s: the last drawn, so that a covered one stays covered if it can. */
+function withoutFour(cards: Card[]): { rest: Card[]; four: Card; covered: boolean } {
+  const at = cards.map(isFour).lastIndexOf(true);
+  return { rest: cards.filter((_, i) => i !== at), four: cards[at], covered: at === 0 };
+}
 
 export const newCards = (random: RandomInt): CardsState => ({
   deck: mixDeck(random),
@@ -92,7 +100,8 @@ function draw(c: CardsState, random: RandomInt): { card: Card; deck: Card[]; dis
   return card === undefined ? null : { card, deck, discards: refill ? [] : c.discards };
 }
 
-export function act(c: CardsState, playerId: string, action: HandAction, random: RandomInt): CardsState {
+/** `burnFours`: these players burn the 4s. */
+export function act(c: CardsState, playerId: string, action: HandAction, random: RandomInt, burnFours = false): CardsState {
   const { hand } = c;
   if (!hand || hand.phase === 'done') return c;
   const challenging = hand.phase !== 'dealer';
@@ -104,14 +113,21 @@ export function act(c: CardsState, playerId: string, action: HandAction, random:
     hand: { ...hand, ...changes },
   });
 
+  const side = challenging ? 'challenger' : 'dealer';
+  const burning = (four: Card, covered: boolean): Partial<Hand> => ({
+    burned: { ...hand.burned, [side]: [...hand.burned[side], four] },
+    ...(challenging && covered ? { bare: true } : {}),
+  });
+
   if (action.kind === 'burn') {
-    const side = challenging ? 'challenger' : 'dealer';
-    // Before the bet, or as the dealer's first move
-    if (hand.phase === 'challenger' || !canBurn(hand[side])) return c;
+    if (!burnFours || !canBurn(hand[side])) return c;
+    const { rest, four, covered } = withoutFour(hand[side]);
+    if (rest.length > 0) return next({ [side]: rest, ...burning(four, covered) });
+    // It was the only one: another takes its place, covered as it was
     const drawn = draw(c, random);
     if (!drawn) return c;
-    const { card, ...rest } = drawn;
-    return next({ [side]: [card], burned: { ...hand.burned, [side]: [...hand.burned[side], ...hand[side]] } }, rest);
+    const { card, ...left } = drawn;
+    return next({ [side]: [card], ...burning(four, false) }, left);
   }
   if (hand.phase === 'bet') {
     if (action.kind !== 'bet' || !Number.isInteger(action.cents) || action.cents <= 0) return c;
@@ -121,13 +137,21 @@ export function act(c: CardsState, playerId: string, action: HandAction, random:
     const drawn = draw(c, random);
     if (!drawn) return c;
     const { card, ...rest } = drawn;
-    const side = challenging ? 'challenger' : 'dealer';
-    const cards = [...hand[side], card];
+    let cards = [...hand[side], card];
+    let saved: Partial<Hand> = {};
+    if (burnFours && points(cards) > SEVEN_AND_A_HALF && canBurn(cards)) {
+      // Nobody would rather go over: the 4 is burned by itself, when that is enough
+      const { rest: others, four, covered } = withoutFour(cards);
+      if (points(others) <= SEVEN_AND_A_HALF) {
+        cards = others;
+        saved = burning(four, covered);
+      }
+    }
     const total = points(cards);
     // Over 7 and a half the other side wins; at 7 and a half one stops without being asked
     if (total > SEVEN_AND_A_HALF) return next({ [side]: cards, phase: 'done', outcome: challenging ? 'dealer' : 'player' }, rest);
-    if (total < SEVEN_AND_A_HALF) return next({ [side]: cards }, rest);
-    return next({ [side]: cards, ...(challenging ? { phase: 'dealer' } : { phase: 'done', outcome: 'dealer' }) }, rest);
+    if (total < SEVEN_AND_A_HALF) return next({ [side]: cards, ...saved }, rest);
+    return next({ [side]: cards, ...saved, ...(challenging ? { phase: 'dealer' } : { phase: 'done', outcome: 'dealer' }) }, rest);
   }
   if (action.kind !== 'stand') return c;
   if (challenging) return next({ phase: 'dealer' });
@@ -149,17 +173,18 @@ const isCards = (x: unknown): x is Card[] => Array.isArray(x) && x.every(isCard)
 
 function parseHand(x: unknown): Hand | null {
   if (typeof x !== 'object' || x === null) return null;
-  const { id, dealerId, challengerId, phase, betCents, challenger, dealer, burned = {}, outcome } = x as Record<string, unknown>;
+  const { id, dealerId, challengerId, phase, betCents, challenger, dealer, burned = {}, bare, outcome } = x as Record<string, unknown>;
   if (typeof id !== 'string' || typeof dealerId !== 'string' || typeof challengerId !== 'string') return null;
   if (dealerId === challengerId || !isCards(challenger) || !isCards(dealer) || !challenger.length || !dealer.length) return null;
   // Absent in a hand saved before there was any
   if (typeof burned !== 'object' || burned === null) return null;
   const { challenger: theirs = [], dealer: dealers = [] } = burned as Record<string, unknown>;
   if (!isCards(theirs) || !isCards(dealers)) return null;
+  if (bare !== undefined && bare !== true) return null;
   if (phase !== 'bet' && phase !== 'challenger' && phase !== 'dealer' && phase !== 'done') return null;
   if (phase === 'bet' ? betCents !== null : !(typeof betCents === 'number' && Number.isInteger(betCents) && betCents > 0)) return null;
   if (phase === 'done' ? outcome !== 'player' && outcome !== 'dealer' : outcome !== null) return null;
-  return { id, dealerId, challengerId, phase, betCents: betCents as number | null, challenger, dealer, burned: { challenger: theirs, dealer: dealers }, outcome: outcome as Hand['outcome'] };
+  return { id, dealerId, challengerId, phase, betCents: betCents as number | null, challenger, dealer, burned: { challenger: theirs, dealer: dealers }, ...(bare ? { bare } : {}), outcome: outcome as Hand['outcome'] };
 }
 
 /** Saved cards, or null when they are not a whole deck in a state this machine can be in. */

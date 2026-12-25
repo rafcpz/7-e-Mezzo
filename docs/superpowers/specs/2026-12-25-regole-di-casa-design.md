@@ -52,18 +52,23 @@ statistiche. Non si mostra niente.
 
 - Nelle regole: interruttore «I 4 si possono bruciare», spento all'inizio e poi ricordato. Si vede solo con le carte in
   app, anche in «Gioco da solo».
-- Si brucia solo un 4 che è **la prima carta e l'unica in mano**: chi sfida prima di puntare, la matta quando tocca a lei
-  e prima di chiedere carta. Se arriva un altro 4 si può bruciare anche quello.
-- Il tasto «Brucia il 4» compare solo a chi può farlo, sul suo telefono. Il 4 va scoperto tra gli scarti di quella mano
-  e arriva una carta nuova: coperta per chi sfida, scoperta per la matta, che in quel momento ha già scoperto la sua.
-- Eccezione: sul telefono al centro, che tutti vedono, chi sfida trova sempre il tasto «Hai un 4? Brucialo». Se comparisse
-  solo con un 4 in mano, direbbe a tutti che carta ha. **[mia]**
+- Si può bruciare **qualsiasi 4**, coperto o scoperto, finché non si sta: chi sfida anche prima di puntare, la matta quando
+  tocca a lei. (La prima versione valeva solo per un 4 da solo in mano: corretta in chat.)
+- Con altre carte in mano il 4 va via e basta: con 4 e 7 si resta con il 7 e si sceglie se pescare o stare. Se il 4 era
+  l'unica carta ne arriva un'altra, coperta per chi sfida e scoperta per la matta; se è un 4, si può bruciare anche quello.
+- **Se si sballa con un 4 che basta a salvarsi, si brucia da solo**, senza chiederlo: sballare non conviene mai. Se si sballa
+  lo stesso, la mano è persa.
+- Bruciato il 4 coperto con altre carte in mano, non resta niente di coperto: tutti vedono quanto ha chi sfida.
+- Con due 4 va via l'ultimo pescato, così quello coperto resta coperto. **[mia]**
+- Sul proprio telefono e in «Gioco da solo» il tasto «Brucia il 4» c'è ogni volta che si ha un 4. Sul telefono al centro,
+  che tutti vedono, c'è sempre per un 4 scoperto; per uno coperto solo mentre si tiene premuta la carta. Lì si preme
+  scivolando sul tasto senza alzare il dito, o con un altro dito.
 - Tutti leggono «Anna ha bruciato un 4» (o «due 4») finché dura la mano. **[mia]**
 - Bruciare non muove soldi e non conta come mano giocata. «Annulla» annulla la mano intera, come oggi.
-- **Giocatori dell'app:** è una scelta, non un automatismo, e dipende dal carattere: su 100 volte il prudente brucia 96,
-  l'equilibrato 88, lo spericolato 60. Per chi sfida bruciare fa vincere circa 41 mani su 100, tenere il 4 circa 25
-  (simulazione). Anche alla matta conviene sempre, qualunque cosa mostri l'altro: per questo pesa il carattere anche lì.
-  Brucia comunque solo se i conti, viste le carte scoperte, le danno ragione. **[mia]**
+- **Giocatori dell'app:** con un 4 rischiano di più, perché possono tornare indietro: chiedono carta fino a circa un punto
+  oltre il loro solito. Un 4 da solo lo cambiano subito 4 volte su 100 il prudente, 8 l'equilibrato, 25 lo spericolato:
+  tenerlo e chiedere carta fa vincere circa 45 mani su 100, cambiarlo circa 38 (7.000 mani simulate per caso, contro una
+  matta che guarda le carte scoperte). **[mia]**
 
 ### 5. Banco senza pagare (mazzo vero, da scegliere)
 
@@ -116,6 +121,7 @@ La matta non ha fatto vedere l'ultima carta del mazzo e qualcuno se ne accorge.
   accetta i salvataggi che non li hanno.
 - **Segreto:** nello snapshot vanno i 4 già bruciati e se la regola è accesa, **mai** «può bruciare adesso»: direbbe a tutti
   che la carta coperta è un 4. È il telefono a guardare la propria carta.
+- `Hand.bare` dice che la carta coperta di chi sfida non c'è più: allora `challenger[0]` è pubblica e non si manda in privato.
 - Il telefono di chi brucia non deve mostrare di nuovo il 4 mentre aspetta la carta nuova: una carta che è già tra i
   bruciati non è più la sua.
 - `BotView` riceve la regola e i 4 bruciati, che escono anche dal conto delle carte non viste.
@@ -129,8 +135,8 @@ La matta non ha fatto vedere l'ultima carta del mazzo e qualcuno se ne accorge.
 ## Prove
 
 - **Unità:** redda e 7 di denari nei punteggi; redda mai in fondo e mescolata equilibrata; rimescolata con 4 carte, con 5
-  no, e dopo la redda (scoperta, coperta, mano annullata); bruciare nei momenti giusti e in nessun altro, due volte di
-  fila, con la regola spenta; le 40 carte sempre tutte; nessun segreto nello snapshot; scelte dei giocatori dell'app;
+  no, e dopo la redda (scoperta, coperta, mano annullata); bruciare da solo o con altre carte, coperto o scoperto, due volte
+  di fila, sballando, dopo essersi fermati, con la regola spenta; le 40 carte sempre tutte; nessun segreto nello snapshot; scelte dei giocatori dell'app;
   banco senza pagare vinto e perso, saldi + piatto = 0, statistiche, giri interi, annulla.
 - **Browser:** bruciare dal telefono al centro, da un telefono collegato e giocando da soli; banco senza pagare vinto e
   perso; interruttori visibili solo dove servono e ricordati; parole «matta» al posto di «mazziere».

@@ -5,7 +5,7 @@ import { buildTable, type TableView } from '../sync/tableView';
 import { maximumBet, minimumBet } from '../tavolo/bet';
 import type { GameState } from '../types';
 import type { BotStyle } from './bots';
-import { FULL_DECK, REDDA, type Card, type RandomInt } from './deck';
+import { FULL_DECK, rankOf, REDDA, type Card, type RandomInt } from './deck';
 import { canBurn, type CardsState, type HandAction } from './hand';
 import { halfPoints, points, SEVEN_AND_A_HALF, withRedda } from './score';
 import { whoDecides } from './turn';
@@ -37,15 +37,15 @@ export function botView(state: GameState, cards: CardsState, botId: string): Bot
 interface Habits {
   stopsFrom: number; // half points
   boldness: number; // how much better another card must be for the bank to ask for it
-  burns: number; // times in a hundred they change a 4 for another card
+  burns: number; // times in a hundred they change a 4 alone for another card at once
   giri: number; // held as the bank when the game sets no limit
 }
-// A challenger who burns wins about 41 hands in 100, one who keeps the 4 about 25 (tried on 15,000 hands each).
-// The bank gains by it too, whatever is on the table. They all know it: the bold one likes to play on what he has, and so nobody can count on it
+// With a 4 alone it is better to ask for a card and burn it only if one goes over (about 45 hands won in 100,
+// against a bank that sees what is on the table) than to change it at once (about 38). They all know it: the bold one cannot always wait
 const HABITS: Record<BotStyle, Habits> = {
-  prudente: { stopsFrom: 9, boldness: 0.03, burns: 96, giri: 2 },
-  equilibrato: { stopsFrom: 10, boldness: 0, burns: 88, giri: 3 },
-  spericolato: { stopsFrom: 12, boldness: -0.03, burns: 60, giri: 4 },
+  prudente: { stopsFrom: 9, boldness: 0.03, burns: 4, giri: 2 },
+  equilibrato: { stopsFrom: 10, boldness: 0, burns: 8, giri: 3 },
+  spericolato: { stopsFrom: 12, boldness: -0.03, burns: 25, giri: 4 },
 };
 
 export const closesBank = (state: GameState, style: BotStyle): boolean =>
@@ -58,9 +58,13 @@ export function decide(view: BotView, style: BotStyle, random: RandomInt): HandA
   if (table.phase === 'dealer') return { kind: bankMove(view, style, random) };
   // Now and then half a point sooner or later, so that one hand does not give the character away
   const slip = random(100) < 14 ? (random(2) === 0 ? -1 : 1) : 0;
-  const total = points([card, ...(table.challenger.slice(1) as Card[])]);
-  return { kind: total >= HABITS[style].stopsFrom + slip ? 'stand' : 'card' };
+  const mine = [card, ...(table.challenger.slice(1) as Card[])];
+  // A 4 to burn is a way back: 5 with one is worth another card (37 won in 100, and 20 stopping), 6 is not (33 and 41)
+  const from = HABITS[style].stopsFrom + (view.burnFours && canBurn(mine) ? 2 : 0);
+  return { kind: points(mine) >= Math.min(from + slip, 14) ? 'stand' : 'card' };
 }
+
+const FOUR = 8; // half points
 
 // Only a 6, a 7 or the redda win more often than not as a first card
 const GOOD = 12;
@@ -84,7 +88,7 @@ function betCents({ card, potCents, minCents, maxCents, allInAllowed }: BotView,
 }
 
 /** What the bank is likelier to win with, going by what is on the table alone: it stops, or takes another
-    card, or changes a 4 for it. */
+    card, or changes a 4 alone for it. */
 function bankMove({ table, card, burnFours }: BotView, style: BotStyle, random: RandomInt): 'stand' | 'card' | 'burn' {
   const mine = [card, ...(table.dealer.slice(1) as Card[])];
   const shown = table.challenger.filter((c): c is Card => c !== null);
@@ -106,28 +110,34 @@ function bankMove({ table, card, burnFours }: BotView, style: BotStyle, random: 
   // The best chance of winning from these cards on, over the cards nobody has seen (put back each time:
   // near enough, and only the sum and the redda matter)
   const known = new Map<string, number>();
-  const best = (plain: number, redda: boolean): number => {
-    const total = redda ? withRedda(plain) : plain;
-    if (total > SEVEN_AND_A_HALF) return 0;
+  // `four`: one that can be burned, not counted in `plain`. It goes by itself when it is too much
+  const best = (plain: number, redda: boolean, four: boolean): number => {
+    const others = plain + (four ? FOUR : 0);
+    const total = redda ? withRedda(others) : others;
+    if (total > SEVEN_AND_A_HALF) return four ? best(plain, redda, false) : 0;
     if (total === SEVEN_AND_A_HALF) return 1;
-    const key = `${plain}${redda}`;
+    const key = `${plain}${redda}${four}`;
     const before = known.get(key);
     if (before !== undefined) return before;
-    const value = Math.max(winsAt(total), another(plain, redda));
+    const value = Math.max(winsAt(total), another(plain, redda, four));
     known.set(key, value);
     return value;
   };
-  const another = (plain: number, redda: boolean): number => {
-    const pool = redda ? unseen.filter((c) => c !== REDDA) : unseen; // there is only one
-    return pool.reduce((sum, c) => sum + (c === REDDA ? best(plain, true) : best(plain + halfPoints(c), redda)), 0) / pool.length;
+  const another = (plain: number, redda: boolean, four: boolean): number => {
+    // There is only one redda. A 4 burned as soon as it comes changes nothing: one draws again
+    const useless = burnFours && (four || (redda ? withRedda(plain + FOUR) : plain + FOUR) > SEVEN_AND_A_HALF);
+    const pool = unseen.filter((c) => !(redda && c === REDDA) && !(useless && rankOf(c) === 4));
+    const after = (c: Card) =>
+      c === REDDA ? best(plain, true, four) : burnFours && rankOf(c) === 4 ? best(plain, redda, true) : best(plain + halfPoints(c), redda, four);
+    return pool.reduce((sum, c) => sum + after(c), 0) / pool.length;
   };
 
   const stopping = winsAt(points(mine));
   if (stopping >= 1) return 'stand';
-  const plain = mine.filter((c) => c !== REDDA).reduce((sum, c) => sum + halfPoints(c), 0);
-  const going = another(plain, mine.includes(REDDA));
-  // The new card would be the only one: what it is worth is a hand begun again
-  if (burnFours && canBurn(table.dealer) && another(0, false) > Math.max(stopping, going) && random(100) < HABITS[style].burns) return 'burn';
+  const four = burnFours && canBurn(mine);
+  if (four && mine.length === 1 && random(100) < HABITS[style].burns) return 'burn';
+  const plain = mine.filter((c) => c !== REDDA).reduce((sum, c) => sum + halfPoints(c), 0) - (four ? FOUR : 0);
+  const going = another(plain, mine.includes(REDDA), four);
   // When stopping loses for sure there is nothing to weigh
   return stopping <= 0 || going > stopping + HABITS[style].boldness ? 'card' : 'stand';
 }
