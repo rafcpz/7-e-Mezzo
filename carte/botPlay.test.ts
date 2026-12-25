@@ -14,9 +14,9 @@ const game = (over: Partial<GameState> = {}): GameState => {
   return { ...createGameState(['Banco', 'Sfida', 'Terzo'], 0.2, { allowAllInFirstGiro: false, giriPerDealer: 3 }, () => `p${++n}`), roundActive: true, pot: 4, ...over };
 };
 const table = (hand: Partial<Hand>): CardsState => {
-  const h: Hand = { id: 'h', dealerId: 'p1', challengerId: 'p2', phase: 'challenger', betCents: 20, challenger: ['coppe-1'], dealer: ['spade-1'], outcome: null, ...hand };
+  const h: Hand = { id: 'h', dealerId: 'p1', challengerId: 'p2', phase: 'challenger', betCents: 20, challenger: ['coppe-1'], dealer: ['spade-1'], burned: { challenger: [], dealer: [] }, outcome: null, ...hand };
   if (h.phase === 'bet') h.betCents = null;
-  return { deck: FULL_DECK.filter((c) => ![...h.challenger, ...h.dealer].includes(c)), discards: [], step: 3, reshuffle: false, voided: false, hand: h };
+  return { deck: FULL_DECK.filter((c) => ![...h.challenger, ...h.dealer, ...h.burned.challenger, ...h.burned.dealer].includes(c)), discards: [], step: 3, reshuffle: false, voided: false, hand: h };
 };
 const choices = (style: BotStyle, cards: CardsState, id: string, state = game(), times = 400) => {
   const random = source();
@@ -117,6 +117,41 @@ describe('the bank', () => {
     expect(at(3, null)).toEqual([true, false, false]);
     expect(at(4, null)).toEqual([true, true, false]);
     expect(at(5, null)).toEqual([true, true, true]);
+  });
+});
+
+describe('burning a 4', () => {
+  const burning = game({ rules: { allowAllInFirstGiro: false, giriPerDealer: 3, burnFours: true } });
+  const first = (style: BotStyle, card: Card, state = burning) => choices(style, table({ phase: 'bet', challenger: [card] }), 'p2', state);
+  const bank = (style: BotStyle, dealer: Card[], challenger: Card[], state = burning) =>
+    choices(style, table({ phase: 'dealer', dealer, challenger }), 'p1', state, 300);
+
+  it.each(BOT_STYLES)('%s never does it when the table does not play so, or with another card', (style) => {
+    expect(share(first(style, 'coppe-4', game()), 'burn')).toBe(0);
+    expect(share(first(style, 'coppe-5'), 'burn')).toBe(0);
+    expect(share(bank(style, ['spade-4'], ['coppe-7', 'coppe-10'], game()), 'burn')).toBe(0);
+    expect(share(bank(style, ['spade-4', 'coppe-1'], ['coppe-7', 'coppe-10']), 'burn')).toBe(0);
+  });
+
+  it('is a choice, for the challenger and for the bank: each may keep it, the bold one far more often', () => {
+    for (const burns of [
+      (style: BotStyle) => share(first(style, 'coppe-4'), 'burn'),
+      (style: BotStyle) => share(bank(style, ['spade-4'], ['coppe-2', 'coppe-6']), 'burn'),
+    ]) {
+      const [prudente, equilibrato, spericolato] = BOT_STYLES.map(burns);
+      expect(prudente).toBeGreaterThan(0.9);
+      expect(prudente).toBeLessThan(1);
+      expect(equilibrato).toBeGreaterThan(0.8);
+      expect(equilibrato).toBeLessThan(prudente);
+      expect(spericolato).toBeGreaterThan(0.45);
+      expect(spericolato).toBeLessThan(0.75);
+    }
+  });
+
+  it('does not count the burned cards among those still to come', () => {
+    const hand: Partial<Hand> = { phase: 'dealer', dealer: ['spade-5'], challenger: ['coppe-1', 'bastoni-3'] };
+    const burned = { challenger: ['coppe-4', 'bastoni-4'] as Card[], dealer: ['spade-4', 'denari-4'] as Card[] };
+    expect(botView(burning, table({ ...hand, burned }), 'p1')!.table.burned).toEqual(burned);
   });
 });
 
