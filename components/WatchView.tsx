@@ -84,6 +84,7 @@ const WatchRoom: React.FC<{ roomId: string }> = ({ roomId }) => {
     if (watch.phase === 'ended') return <Message action={<WayOut />}>La partita non esiste o è finita.</Message>;
     if (watch.phase === 'invalid') return <Message action={<WayOut />}>Questo link non è valido.</Message>;
     if (watch.phase === 'newer') return <NewerMessage />;
+    if (watch.phase === 'older') return <Message>Il telefono al centro ha una versione vecchia dell'app: va ricaricata lì la pagina.</Message>;
     return <Message>Mi collego…</Message>;
   }
 

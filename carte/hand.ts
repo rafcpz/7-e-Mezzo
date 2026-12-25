@@ -184,6 +184,10 @@ function parseHand(x: unknown): Hand | null {
   if (phase !== 'bet' && phase !== 'challenger' && phase !== 'dealer' && phase !== 'done') return null;
   if (phase === 'bet' ? betCents !== null : !(typeof betCents === 'number' && Number.isInteger(betCents) && betCents > 0)) return null;
   if (phase === 'done' ? outcome !== 'player' && outcome !== 'dealer' : outcome !== null) return null;
+  // An open hand where somebody is over, or should have stopped by itself: from before the redda, when another
+  // card was wild. Played on, it could be won with a bust
+  const [most, held] = [points(challenger), points(dealer)];
+  if (phase === 'dealer' ? most > SEVEN_AND_A_HALF || held >= SEVEN_AND_A_HALF : phase !== 'done' && most >= SEVEN_AND_A_HALF) return null;
   return { id, dealerId, challengerId, phase, betCents: betCents as number | null, challenger, dealer, burned: { challenger: theirs, dealer: dealers }, ...(bare ? { bare } : {}), outcome: outcome as Hand['outcome'] };
 }
 

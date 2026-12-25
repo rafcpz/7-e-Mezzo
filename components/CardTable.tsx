@@ -50,11 +50,21 @@ interface Props {
   onSeatChanges: () => void;
 }
 
-/** The own covered card: a back, and the face only for as long as it is held down. Let go on «Brucia il 4», it burns. */
-const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held: boolean) => void }> = ({ card, skin, held, onHold }) => (
+/**
+ * The own covered card: a back, and the face only for as long as it is held down. Let go on «Brucia il 4», it
+ * burns; from the keyboard, where one cannot reach that key and hold, it is «B».
+ */
+const Peek: React.FC<{
+  card: Card;
+  skin: CardSkin;
+  held: boolean;
+  onHold: (held: boolean) => void;
+  fours: boolean; // the table burns the 4s: said with any card
+  onBurn?: () => void; // this is one, and it can go now
+}> = ({ card, skin, held, onHold, fours, onBurn }) => (
   <button
     type="button"
-    aria-label={held ? undefined : 'La tua carta coperta: tieni premuto per guardarla'}
+    aria-label={held ? undefined : `La tua carta coperta: tieni premuto per guardarla${fours ? '. Se è un 4, B per bruciarlo' : ''}`}
     className="card-peek block w-full"
     onPointerDown={e => {
       if (e.button !== 0) return;
@@ -69,6 +79,7 @@ const Peek: React.FC<{ card: Card; skin: CardSkin; held: boolean; onHold: (held:
     onLostPointerCapture={() => onHold(false)}
     onContextMenu={e => e.preventDefault()}
     onKeyDown={e => {
+      if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) return onBurn?.();
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
       onHold(true);
@@ -109,13 +120,15 @@ export const CardTable: React.FC<Props> = ({ store, challengerNow, alone: single
 
   // This screen is under everybody's eyes: a covered 4 brings its key only while the card itself is in view
   const held = heldStep === cards.step;
-  const onBurn = mine && game.rules.burnFours && canBurn(
+  const burn = () => { if (me) onPlay(me.id, 'burn'); };
+  const fours = mine && game.rules.burnFours === true;
+  const onBurn = fours && canBurn(
     view.phase === 'dealer' ? view.dealer : single || held ? cards.hand!.challenger : view.challenger,
-  ) ? () => { onPlay(me.id, 'burn'); } : undefined;
+  ) ? burn : undefined;
 
   const ownCard = (card: Card) => single
     ? <PlayingCard card={card} skin={skin} />
-    : <Peek card={card} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} />;
+    : <Peek card={card} skin={skin} held={held} onHold={is => setHeldStep(is ? cards.step : null)} fours={fours} onBurn={fours && settled && canBurn([card]) ? burn : undefined} />;
 
   const side = (who: 'dealer' | 'challenger') => {
     const id = who === 'dealer' ? view.dealerId : view.challengerId;

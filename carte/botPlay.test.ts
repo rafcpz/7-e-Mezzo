@@ -170,10 +170,12 @@ describe('burning a 4', () => {
     expect(share(choices('prudente', table({ ...seven, dealer: ['spade-7'] }), 'p1', burning), 'stand')).toBe(1);
   });
 
-  it('does not count the burned cards among those still to come', () => {
-    const hand: Partial<Hand> = { phase: 'dealer', dealer: ['spade-5'], challenger: ['coppe-1', 'bastoni-3'] };
+  it('the bank does not count the burned cards among those still to come', () => {
+    // With all the 4s out, 5 against a ½ on show has more to gain than to lose from another card
+    const hand: Partial<Hand> = { phase: 'dealer', dealer: ['spade-5'], challenger: ['coppe-1', 'bastoni-8'] };
     const burned = { challenger: ['coppe-4', 'bastoni-4'] as Card[], dealer: ['spade-4', 'denari-4'] as Card[] };
-    expect(botView(burning, table({ ...hand, burned }), 'p1')!.table.burned).toEqual(burned);
+    expect(share(choices('equilibrato', table({ ...hand, burned }), 'p1', burning), 'card')).toBe(1);
+    expect(share(choices('equilibrato', table(hand), 'p1', burning), 'stand')).toBe(1);
   });
 });
 

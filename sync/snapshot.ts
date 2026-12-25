@@ -9,9 +9,10 @@ import { buildViewStats, parseViewStats, type ViewStats } from './viewStats';
 // nothing here feeds back into the rules, and nothing internal (undo history,
 // movements, the full rules) is ever copied into it.
 
-// A game with a real deck is still version 1, so a page not reloaded yet goes on showing it
+// A game with a real deck is still version 1, so a page not reloaded yet goes on showing it. With the app's
+// cards 2 was the same table with another wild card (the 7 di denari): the two would not agree on the points
 export const SNAPSHOT_VERSION = 1;
-export const TABLE_VERSION = 2;
+export const TABLE_VERSION = 3;
 export const RECENT_LOGS = 10;
 export const SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 export const SNAPSHOT_MAX_CHARS = 20000;
@@ -32,6 +33,7 @@ export interface ViewLog {
   message: string;
   amount?: number;
   timestamp: number;
+  free?: true; // «Banco senza pagare»: a lost one leaves the turn as it was
 }
 
 /** The dealer changed the bet a phone had proposed («Modifica»): that phone is told. */
@@ -42,7 +44,7 @@ export interface ViewBetChange {
 }
 
 export interface ViewSnapshot {
-  v: 1 | 2; // 2 with `table`, and only then
+  v: 1 | 3; // 3 with `table`, and only then
   seq: number; // grows with every publication, so a viewer can discard stale ones
   at: number; // when it was built (ms since epoch)
   ante: number;
@@ -60,7 +62,7 @@ export interface ViewSnapshot {
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
   stats?: ViewStats; // the numbers of the evening so far
   ended?: true; // everybody has had their giri at the bank, and nobody has gone on yet
-  burnFours?: true; // with `table`: a 4 may be changed for another card. The rule only: who could do it now would tell their card
+  burnFours?: true; // with `table`: the 4s can be burned. The rule only: who could do it now would tell their card
   table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
 
@@ -100,6 +102,7 @@ export function buildSnapshot(
       const log: ViewLog = { id: l.id, type: l.type, message: l.message, timestamp: l.timestamp };
       const amount = shownAmount(l);
       if (amount !== undefined) log.amount = amount;
+      if (l.free) log.free = true;
       return log;
     }),
     ...(betCents && state.roundActive && challengerId !== '' && !table ? { betCents } : {}),
@@ -112,7 +115,7 @@ export function buildSnapshot(
 
 export const serializeSnapshot = (s: ViewSnapshot): string => JSON.stringify(s);
 
-export type ParsedSnapshot = { ok: true; snapshot: ViewSnapshot } | { ok: false; reason: 'invalid' | 'newer' };
+export type ParsedSnapshot = { ok: true; snapshot: ViewSnapshot } | { ok: false; reason: 'invalid' | 'older' | 'newer' };
 
 const INVALID: ParsedSnapshot = { ok: false, reason: 'invalid' };
 // Exhaustive on purpose: tsc fails here when a new log type is added
@@ -135,11 +138,12 @@ function parsePlayer(x: unknown): ViewPlayer | null {
 
 function parseLog(x: unknown): ViewLog | null {
   if (!isObj(x)) return null;
-  const { id, type, message, amount, timestamp } = x;
+  const { id, type, message, amount, timestamp, free } = x;
   if (!isStr(id) || !isStr(type) || !isLogType(type) || !isStr(message) || !isNum(timestamp)) return null;
   if (amount !== undefined && !isNum(amount)) return null;
   const log: ViewLog = { id, type, message, timestamp };
   if (amount !== undefined) log.amount = amount;
+  if (free === true) log.free = true;
   return log;
 }
 
@@ -168,6 +172,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
     if (!isObj(raw)) return INVALID;
     // The version comes first: a newer format must be told apart from garbage.
     if (isNum(raw.v) && raw.v > TABLE_VERSION) return { ok: false, reason: 'newer' };
+    if (raw.v === 2) return { ok: false, reason: 'older' };
     if (raw.v !== SNAPSHOT_VERSION && raw.v !== TABLE_VERSION) return INVALID;
     const table = raw.v === TABLE_VERSION ? parseTable(raw.table) : null;
     if (raw.v === TABLE_VERSION && !table) return INVALID;

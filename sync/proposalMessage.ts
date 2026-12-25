@@ -1,7 +1,7 @@
 // What the phone that proposed a bet shows about it. Pure: it reads the snapshot and the proposal as
 // the channel reports it; the dealer's side of the story is in proposalDesk.ts.
 import { formatEuro } from '../balances';
-import type { Proposal } from './proposal';
+import { isAside, type Proposal } from './proposal';
 import type { ViewBetChange, ViewSnapshot } from './snapshot';
 
 /** The last proposal this page sent. */
@@ -27,7 +27,7 @@ export interface ProposalMessage {
  * over time (undoing a move brings the earlier one back), so compare one snapshot with the next.
  */
 export const viewerTurn = (s: ViewSnapshot): string =>
-  JSON.stringify([s.roundActive, s.dealerId, s.challengerId, s.recent[0]?.id ?? null, s.pot]);
+  JSON.stringify([s.roundActive, s.dealerId, s.challengerId, s.recent.find((l) => !isAside(l))?.id ?? null, s.pot]);
 
 /** Whether this player is the one up against the dealer right now. */
 export function isMyTurn(s: ViewSnapshot, playerId: string): boolean {

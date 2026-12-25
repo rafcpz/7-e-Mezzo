@@ -57,9 +57,10 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
 
   // The bet and the first move are one tap here and two moves on the way: the second one goes as soon as the
   // table shows the first. Should this phone go away in between, «Carta» and «Sto» are still there.
-  const [followUp, setFollowUp] = useState<{ handId: string | null; move: FirstMove } | null>(null);
+  const [followUp, setFollowUp] = useState<{ handId: string | null; step: number; move: FirstMove } | null>(null);
   useEffect(() => {
-    if (!followUp || (followUp.handId === table.handId && table.phase === 'bet')) return;
+    // Still betting on another step: that bet never arrived, and something else did (a 4 burned)
+    if (!followUp || (followUp.step === table.step && table.phase === 'bet')) return;
     setFollowUp(null);
     if (followUp.handId === table.handId && table.phase === 'challenger' && table.challenger.length === 1) link.play(followUp.move);
   }, [followUp, table.step]);
@@ -166,7 +167,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
             sound
             disabled={off}
             onBurn={onBurn}
-            onPlay={(cents, move) => { setFollowUp({ handId: table.handId, move }); link.play('bet', cents); }}
+            onPlay={(cents, move) => { setFollowUp({ handId: table.handId, step: table.step, move }); link.play('bet', cents); }}
           />
         ) : !over && myTurn && (
           <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} onBurn={onBurn} />
