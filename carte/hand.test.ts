@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cryptoInt, FULL_DECK, shuffle, type Card } from './deck';
+import { cryptoInt, FULL_DECK, REDDA, shuffle, type Card } from './deck';
 import { points } from './score';
-import { act, bankPassed, clearShown, deal, isHandOpen, newCards, voidHand, type CardsState } from './hand';
+import { act, bankPassed, canBurn, clearShown, deal, isHandOpen, newCards, parseCards, voidHand, type CardsState } from './hand';
 
 const none = () => { throw new Error('no shuffle expected'); };
 /** A deck with these cards on top and the others behind, in order. */
@@ -14,7 +14,11 @@ const dealt = (...top: Card[]) => deal(stacked(...top), who, none);
 const bet = (c: CardsState) => act(c, 'anna', { kind: 'bet', cents: 40 }, none);
 const card = (c: CardsState, id: string) => act(c, id, { kind: 'card' }, none);
 const stand = (c: CardsState, id: string) => act(c, id, { kind: 'stand' }, none);
-const all = (c: CardsState) => [...c.deck, ...c.discards, ...(c.hand ? [...c.hand.challenger, ...c.hand.dealer] : [])];
+const burn = (c: CardsState, id: string) => act(c, id, { kind: 'burn' }, none);
+const all = (c: CardsState) => [
+  ...c.deck, ...c.discards,
+  ...(c.hand ? [...c.hand.challenger, ...c.hand.dealer, ...c.hand.burned.challenger, ...c.hand.burned.dealer] : []),
+];
 
 describe('dealing', () => {
   it('starts from a shuffled deck with no hand', () => {
@@ -28,7 +32,7 @@ describe('dealing', () => {
     const c = dealt('coppe-3', 'spade-4');
     expect(c.hand).toEqual({
       id: 'h1', dealerId: 'marco', challengerId: 'anna', phase: 'bet', betCents: null,
-      challenger: ['coppe-3'], dealer: ['spade-4'], outcome: null,
+      challenger: ['coppe-3'], dealer: ['spade-4'], burned: { challenger: [], dealer: [] }, outcome: null,
     });
     expect(c.deck).toHaveLength(38);
     expect(c.step).toBe(1);
@@ -49,16 +53,32 @@ describe('dealing', () => {
     expect(next.deck).toHaveLength(36);
   });
 
-  it('reshuffles all 40 when the bank has passed or 2 cards are left, not with 3', () => {
+  it('reshuffles all 40 when the bank has passed or 4 cards are left, not with 5', () => {
     const passed = bankPassed({ ...stacked(), deck: FULL_DECK.slice(0, 20), discards: FULL_DECK.slice(20) });
     expect(passed).toMatchObject({ reshuffle: true, step: 1 });
     const fresh = deal(passed, who, cryptoInt);
     expect(fresh).toMatchObject({ discards: [], reshuffle: false });
     expect(fresh.deck).toHaveLength(38);
-    const two = deal({ ...stacked(), deck: FULL_DECK.slice(0, 2), discards: FULL_DECK.slice(2) }, who, cryptoInt);
-    expect(two.deck).toHaveLength(38);
-    const three = deal({ ...stacked(), deck: FULL_DECK.slice(0, 3), discards: FULL_DECK.slice(3) }, who, none);
-    expect(three.deck).toHaveLength(1);
+    // The redda first: it must not be the reason
+    const [first, ...rest] = [REDDA, ...FULL_DECK.filter((c) => c !== REDDA)];
+    const left = (n: number): CardsState => ({ ...stacked(), deck: [first, ...rest.slice(0, n - 1)], discards: rest.slice(n - 1) });
+    expect(deal(left(4), who, cryptoInt).deck).toHaveLength(38);
+    expect(deal(left(5), who, none).deck).toHaveLength(3);
+  });
+
+  it('reshuffles all 40 once the redda is out, whoever had it and however the hand ended', () => {
+    const next = { ...who, handId: 'h2' };
+    for (const top of [[REDDA, 'spade-2'], ['spade-2', REDDA]] as Card[][]) {
+      const open = bet(dealt(...top));
+      const over = stand(stand(open, 'anna'), 'marco');
+      for (const c of [over, clearShown(over), voidHand(open), voidHand(dealt(...top))]) {
+        const again = deal(c, next, cryptoInt);
+        expect(again.deck).toHaveLength(38);
+        expect(again.discards).toEqual([]);
+      }
+    }
+    // The hand it came out in goes on with the deck as it is
+    expect(card(bet(dealt(REDDA, 'spade-2', 'coppe-1')), 'anna').deck).toHaveLength(37);
   });
 });
 
@@ -99,7 +119,7 @@ describe('playing', () => {
 
   it('stops the challenger at 7 and a half', () => {
     expect(card(bet(dealt('coppe-7', 'spade-4', 'coppe-10')), 'anna').hand).toMatchObject({ phase: 'dealer', outcome: null });
-    expect(card(bet(dealt('denari-7', 'spade-4', 'coppe-8')), 'anna').hand).toMatchObject({ phase: 'dealer', outcome: null });
+    expect(card(bet(dealt('denari-10', 'spade-4', 'coppe-8')), 'anna').hand).toMatchObject({ phase: 'dealer', outcome: null });
   });
 
   it('gives the hand to the challenger when the dealer goes over', () => {
@@ -131,6 +151,59 @@ describe('playing', () => {
     expect(c).toMatchObject({ deck: ['bastoni-1'], discards: [] });
     const nothing = { ...on, discards: [] };
     expect(act(nothing, 'anna', { kind: 'card' }, none)).toBe(nothing);
+  });
+});
+
+describe('burning a four', () => {
+  it('is for a 4 alone', () => {
+    expect(canBurn(['coppe-4'])).toBe(true);
+    for (const cards of [[], ['coppe-5'], [null], ['coppe-4', 'spade-4']] as (Card | null)[][]) expect(canBurn(cards)).toBe(false);
+  });
+
+  it('gives the challenger a new card before the bet, again if it is another 4', () => {
+    const once = burn(dealt('coppe-4', 'spade-2', 'bastoni-4', 'coppe-6'), 'anna');
+    expect(once.hand).toMatchObject({ id: 'h1', phase: 'bet', betCents: null, challenger: ['bastoni-4'], burned: { challenger: ['coppe-4'], dealer: [] } });
+    expect(once.step).toBe(2);
+    const twice = burn(once, 'anna');
+    expect(twice.hand).toMatchObject({ challenger: ['coppe-6'], burned: { challenger: ['coppe-4', 'bastoni-4'], dealer: [] } });
+    expect(burn(twice, 'anna')).toBe(twice);
+    expect(all(twice)).toHaveLength(40);
+  });
+
+  it('gives the dealer a new card when it is up to them, before any other', () => {
+    const c = dealt('coppe-5', 'spade-4', 'bastoni-6', 'coppe-1');
+    expect(burn(c, 'marco')).toBe(c); // not yet
+    const turn = stand(bet(c), 'anna');
+    const burned = burn(turn, 'marco');
+    expect(burned.hand).toMatchObject({ phase: 'dealer', dealer: ['bastoni-6'], burned: { challenger: [], dealer: ['spade-4'] } });
+    const drawn = card(turn, 'marco');
+    expect(burn(drawn, 'marco')).toBe(drawn);
+  });
+
+  it('is refused for the other, for another card, and once the bet is made', () => {
+    const four = dealt('coppe-4', 'spade-4');
+    expect(burn(four, 'marco')).toBe(four);
+    expect(burn(bet(four), 'anna')).toEqual(bet(four));
+    const five = dealt('coppe-5', 'spade-4');
+    expect(burn(five, 'anna')).toBe(five);
+  });
+
+  it('puts the burned cards among the discards with the rest of the hand', () => {
+    const c = burn(dealt('coppe-4', 'spade-2', 'bastoni-6'), 'anna');
+    const three = ['bastoni-6', 'coppe-4', 'spade-2'];
+    expect([...voidHand(c).discards].sort()).toEqual(three);
+    const over = stand(stand(bet(c), 'anna'), 'marco');
+    expect([...clearShown(over).discards].sort()).toEqual(three);
+    expect([...deal(over, { ...who, handId: 'h2' }, none).discards].sort()).toEqual(three);
+  });
+
+  it('is saved, and a hand saved before there was any is read with none', () => {
+    const c = burn(dealt('coppe-4', 'spade-2', 'bastoni-6'), 'anna');
+    expect(parseCards(JSON.parse(JSON.stringify(c)))).toEqual(c);
+    const { burned: _, ...old } = dealt('coppe-4', 'spade-2').hand!;
+    expect(parseCards({ ...dealt('coppe-4', 'spade-2'), hand: old })).toEqual(dealt('coppe-4', 'spade-2'));
+    expect(parseCards({ ...c, hand: { ...c.hand, burned: { challenger: [], dealer: [] } } })).toBeNull(); // a card is missing
+    expect(parseCards({ ...c, hand: { ...c.hand, burned: 7 } })).toBeNull();
   });
 });
 
@@ -179,10 +252,15 @@ describe('500 hands in a row', () => {
     for (let i = 0; i < 500; i++) {
       const challengerId = `p${i % 12}`;
       move(deal(c, { handId: `h${i}`, dealerId: 'banco', challengerId }, random));
+      while (canBurn(c.hand!.challenger) && random(4) > 0) move(act(c, challengerId, { kind: 'burn' }, random));
       move(act(c, challengerId, { kind: 'bet', cents: 20 }, random));
       while (isHandOpen(c)) {
         const hand = c.hand!;
         const mine = hand.phase === 'challenger';
+        if (!mine && canBurn(hand.dealer) && random(2) > 0) {
+          move(act(c, 'banco', { kind: 'burn' }, random));
+          continue;
+        }
         // As greedy as it gets, for hands as long as they can be
         const go = points(mine ? hand.challenger : hand.dealer) < 13 || random(4) > 0;
         move(act(c, mine ? challengerId : 'banco', { kind: go ? 'card' : 'stand' }, random));

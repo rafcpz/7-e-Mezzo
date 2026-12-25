@@ -1,5 +1,5 @@
 import React from 'react';
-import { cardName, MATTA, rankOf, suitOf, type Card } from './deck';
+import { cardName, rankOf, REDDA, suitOf, type Card } from './deck';
 import type { CardSkin } from './skin';
 
 interface Props {
@@ -35,7 +35,7 @@ function face(card: Card, { colors: k, line, corners, art }: CardSkin): React.Re
         <>
           {mark}
           <g transform="rotate(180 50 83)">{mark}</g>
-          {card === MATTA && <path data-star="" d={STAR} transform="translate(28 13) scale(.85)" fill={k.red} />}
+          {card === REDDA && <path data-star="" d={STAR} transform="translate(28 13) scale(.85)" fill={k.red} />}
         </>
       )}
     </>
