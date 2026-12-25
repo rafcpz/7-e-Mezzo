@@ -51,7 +51,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
   );
   useTurnChime(over ? null : myTurn ? `${table.handId}:${table.phase === 'dealer'}` : myDeal, chime);
 
-  // A 4 just burned is no longer theirs: its place is empty until the new card arrives
+  // A 4 just burned is no longer theirs: where another takes its place, that is empty until it arrives
   const gone = [...table.burned.challenger, ...table.burned.dealer];
   const myCard = link.card && link.card.playerId === me.id && link.card.handId === table.handId && !gone.includes(link.card.card) ? link.card.card : null;
 
@@ -63,6 +63,10 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
     setFollowUp(null);
     if (followUp.handId === table.handId && table.phase === 'challenger' && table.challenger.length === 1) link.play(followUp.move);
   }, [followUp, table.step]);
+
+  // This phone is its player's alone: the key is there whenever they have a 4
+  const mineToPlay = table.phase === 'dealer' ? table.dealer : table.challenger.map(card => card ?? myCard);
+  const onBurn = snapshot.burnFours && canBurn(mineToPlay) ? () => { link.play('burn'); } : undefined;
 
   const side = (who: 'dealer' | 'challenger') => {
     const id = who === 'dealer' ? table.dealerId : table.challengerId;
@@ -90,6 +94,7 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
           skin={skin}
           width="var(--hand-card)"
           gap={-14}
+          bare={who === 'challenger' ? table.phase === 'challenger' : table.burned.dealer.length > 0}
           // Never turned over: its owner has seen it from the start
           cover={mine && cards[0] && <PlayingCard card={cards[0]} skin={skin} />}
         />
@@ -160,11 +165,11 @@ export const CardPlay: React.FC<Props> = ({ roomId, snapshot, table, me, phase, 
             allInDisabled={!snapshot.allInAllowed}
             sound
             disabled={off}
-            burn={snapshot.burnFours && canBurn([myCard]) ? { label: 'Brucia il 4', onBurn: () => link.play('burn') } : undefined}
+            onBurn={onBurn}
             onPlay={(cents, move) => { setFollowUp({ handId: table.handId, move }); link.play('bet', cents); }}
           />
         ) : !over && myTurn && (
-          <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} onBurn={snapshot.burnFours && table.phase === 'dealer' && canBurn(table.dealer) ? () => link.play('burn') : undefined} />
+          <CardActions sound disabled={off} onCard={() => link.play('card')} onStand={() => link.play('stand')} onBurn={onBurn} />
         )}
         {!over && next && (
           <div className="flex flex-col gap-2 text-center text-body text-felt-text">

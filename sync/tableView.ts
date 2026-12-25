@@ -15,7 +15,7 @@ export interface TableView {
   betCents: number | null;
   challenger: (Card | null)[]; // null = covered
   dealer: (Card | null)[];
-  burned: Burned; // the 4s changed for another card in this hand
+  burned: Burned; // the 4s thrown away in this hand
   challengerPoints: number | null; // only when every card is face up
   dealerPoints: number | null;
   left: number;
@@ -35,7 +35,7 @@ export function buildTable(cards: CardsState, dealerId: string | null, challenge
   }
   const { phase } = hand;
   const total = points(hand.challenger);
-  const challengerOpen = phase === 'done' || (phase === 'dealer' && total === SEVEN_AND_A_HALF);
+  const challengerOpen = hand.bare === true || phase === 'done' || (phase === 'dealer' && total === SEVEN_AND_A_HALF);
   const dealerOpen = phase === 'done' || phase === 'dealer';
   const side = (list: Card[], open: boolean) => list.map((card, i) => (i > 0 || open ? card : null));
   return {

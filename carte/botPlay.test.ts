@@ -126,26 +126,48 @@ describe('burning a 4', () => {
   const bank = (style: BotStyle, dealer: Card[], challenger: Card[], state = burning) =>
     choices(style, table({ phase: 'dealer', dealer, challenger }), 'p1', state, 300);
 
-  it.each(BOT_STYLES)('%s never does it when the table does not play so, or with another card', (style) => {
+  const playing = (style: BotStyle, challenger: Card[], state = burning, more: Partial<Hand> = {}) =>
+    choices(style, table({ challenger, ...more }), 'p2', state);
+
+  it.each(BOT_STYLES)('%s never does it when the table does not play so, or with other cards', (style) => {
     expect(share(first(style, 'coppe-4', game()), 'burn')).toBe(0);
     expect(share(first(style, 'coppe-5'), 'burn')).toBe(0);
     expect(share(bank(style, ['spade-4'], ['coppe-7', 'coppe-10'], game()), 'burn')).toBe(0);
-    expect(share(bank(style, ['spade-4', 'coppe-1'], ['coppe-7', 'coppe-10']), 'burn')).toBe(0);
+    expect(share(bank(style, ['spade-4', 'coppe-1'], ['coppe-7', 'coppe-10']), 'burn')).toBe(0); // it goes by itself, if need be
   });
 
-  it('is a choice, for the challenger and for the bank: each may keep it, the bold one far more often', () => {
+  it('they mostly keep a 4 alone, which saves them from going over: the bold one burns it more often', () => {
     for (const burns of [
       (style: BotStyle) => share(first(style, 'coppe-4'), 'burn'),
       (style: BotStyle) => share(bank(style, ['spade-4'], ['coppe-2', 'coppe-6']), 'burn'),
     ]) {
       const [prudente, equilibrato, spericolato] = BOT_STYLES.map(burns);
-      expect(prudente).toBeGreaterThan(0.9);
-      expect(prudente).toBeLessThan(1);
-      expect(equilibrato).toBeGreaterThan(0.8);
-      expect(equilibrato).toBeLessThan(prudente);
-      expect(spericolato).toBeGreaterThan(0.45);
-      expect(spericolato).toBeLessThan(0.75);
+      expect(prudente).toBeLessThan(0.1);
+      expect(equilibrato).toBeLessThan(0.15);
+      expect(spericolato).toBeGreaterThan(0.15);
+      expect(spericolato).toBeLessThan(0.4);
     }
+  });
+
+  it('with a 4 in hand they dare more, for it cannot go over; at 7 they stop', () => {
+    for (const style of BOT_STYLES) {
+      expect(share(playing(style, ['coppe-4', 'coppe-1']), 'card')).toBeGreaterThan(0.8);
+      expect(share(playing(style, ['coppe-4', 'coppe-3']), 'stand')).toBe(1);
+      expect(share(playing(style, ['coppe-3', 'coppe-4']), 'stand')).toBe(1);
+    }
+    expect(share(playing('equilibrato', ['coppe-4', 'coppe-1'], game()), 'stand')).toBeGreaterThan(0.8);
+    expect(share(playing('equilibrato', ['coppe-4', 'coppe-2']), 'stand')).toBeGreaterThan(0.8);
+    expect(share(playing('equilibrato', ['coppe-7'], burning, { bare: true, burned: { challenger: ['coppe-4'], dealer: [] } }), 'stand')).toBe(1);
+  });
+
+  it('the bank too: behind, or ahead by a hair, it asks for more with a 4 and not without', () => {
+    // 6 against a covered card and a 5
+    const shown: Card[] = ['bastoni-1', 'coppe-5'];
+    expect(share(bank('equilibrato', ['spade-4', 'spade-2'], shown), 'card')).toBeGreaterThanOrEqual(share(bank('equilibrato', ['spade-6'], shown), 'card'));
+    // The other is at 7, for all to see: 4 and 2 must go on
+    const seven: Partial<Hand> = { phase: 'dealer', dealer: ['spade-4', 'spade-2'], challenger: ['coppe-7'], bare: true, burned: { challenger: ['coppe-4'], dealer: [] } };
+    expect(share(choices('prudente', table(seven), 'p1', burning), 'card')).toBe(1);
+    expect(share(choices('prudente', table({ ...seven, dealer: ['spade-7'] }), 'p1', burning), 'stand')).toBe(1);
   });
 
   it('does not count the burned cards among those still to come', () => {

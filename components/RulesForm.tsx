@@ -114,7 +114,7 @@ export const RulesForm: React.FC<Props> = ({ ante, onAnte, anteError, rules, onR
           <Switch id="quattro" on={!!rules.burnFours} onClick={() => onRules({ ...rules, burnFours: !rules.burnFours })}>
             I 4 si possono bruciare
           </Switch>
-          <p className={hint}>Chi ha solo un 4 può scartarlo e prendere un'altra carta.</p>
+          <p className={hint}>Prima di stare puoi buttare un 4. Se era la tua unica carta ne prendi un'altra; se sballi, si brucia da solo.</p>
         </div>
       ) : (
         <div>

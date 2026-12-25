@@ -48,7 +48,7 @@ export function outcomeText(
 
 const FOURS = ['', 'un 4', 'due 4', 'tre 4', 'quattro 4'];
 
-/** Who changed a 4 for another card in this hand: everybody may know. */
+/** Who burned a 4 in this hand: everybody may know. */
 export function burnedText(
   { burned, challengerId, dealerId }: { burned: Burned; challengerId: string | null; dealerId: string | null },
   nameOf: (id: string | null) => string,

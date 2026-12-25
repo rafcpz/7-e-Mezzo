@@ -1,6 +1,6 @@
 // The house rules: the 4s that can be burned and the redda, with the app's cards; «Banco senza pagare», with
 // a real deck. Local channel: each page is one phone.
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { challengerWins, fromMenu, nameFields, newContext, openSetup, stackDeck, startGame, startWithCards, watchAs } from './helpers';
 
 const houseRules = (on: Page | BrowserContext, rules: object) =>
@@ -14,7 +14,8 @@ const houseRules = (on: Page | BrowserContext, rules: object) =>
 const panel = (page: Page, name: string) => page.getByRole('group', { name: `Carte di ${name}` });
 const status = (page: Page) => page.getByTestId('card-status');
 const burn = (page: Page) => page.getByRole('button', { name: 'Brucia il 4' });
-const askBurn = (page: Page) => page.getByRole('button', { name: 'Hai un 4? Brucialo' });
+const own = (page: Page) => page.getByRole('button', { name: /^La tua carta coperta/ });
+const more = (page: Page) => page.getByRole('button', { name: 'Carta', exact: true });
 const ante = (page: Page) => page.getByRole('button', { name: /^Imposta/ });
 const stay = (page: Page) => page.getByRole('button', { name: 'Sto', exact: true });
 
@@ -22,6 +23,11 @@ async function iAm(page: Page, name: string) {
   await fromMenu(page, /^Io sono/);
   await page.getByRole('dialog', { name: 'Chi sei?' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }
+
+const center = async (what: Locator) => {
+  const box = (await what.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
 
 /** Marco deals from the central phone, Anna has hers. */
 async function marcoAndAnna(context: BrowserContext, deck: string[], central = 'Marco') {
@@ -62,28 +68,90 @@ test('a 4 is burned from a phone, and by the dealer on the central one', async (
   await expect(status(host)).toHaveText('Vince Anna: +0,20 €');
 });
 
-test('the central phone never tells who looks at it that the covered card is a 4', async ({ browser }) => {
-  const context = await newContext(browser);
-  await houseRules(context, { burnFours: true });
-  const { host, other: marco } = await marcoAndAnna(context, ['coppe-5', 'spade-7', 'bastoni-1', 'coppe-2'], 'Anna');
-  await host.getByRole('button', { name: 'Dai tu le carte' }).click();
-  // The key is there with any card
-  await askBurn(host).click();
-  await expect(host.getByText('Non è un 4: non si brucia')).toBeVisible();
-  await expect(host.getByText('36 carte nel mazzo')).toHaveCount(0);
-  await expect(host.getByText('38 carte nel mazzo')).toBeVisible();
-  await expect(marco.getByText(/bruciato/)).toHaveCount(0);
-});
-
-test('the central phone burns the 4 of its own player', async ({ browser }) => {
+test('the central phone shows the key only while its player looks at a covered 4', async ({ browser }) => {
   const context = await newContext(browser);
   await houseRules(context, { burnFours: true });
   const { host, other: marco } = await marcoAndAnna(context, ['coppe-4', 'spade-7', 'bastoni-1'], 'Anna');
   await host.getByRole('button', { name: 'Dai tu le carte' }).click();
-  await askBurn(host).click();
+  await expect(host.getByText('Tieni premuto per guardarla')).toBeVisible();
+  expect(await host.content()).not.toMatch(/Quattro|Bruc/);
+  const { x, y } = await center(own(host));
+  await host.mouse.move(x, y);
+  await host.mouse.down();
+  await expect(burn(host)).toBeVisible();
+  await expect(host.getByText('Scivola sul tasto per bruciarlo')).toBeVisible();
+  await host.mouse.up(); // let go where it was: nothing
+  await expect(burn(host)).toHaveCount(0);
+  await expect(host.getByText('38 carte nel mazzo')).toBeVisible();
+
+  await host.mouse.down();
+  await expect(burn(host)).toBeEnabled();
+  const key = await center(burn(host));
+  await host.mouse.move(key.x, key.y, { steps: 5 });
+  await host.mouse.up();
   await expect(host.getByText('37 carte nel mazzo')).toBeVisible();
   await expect(marco.getByText('Anna ha bruciato un 4')).toBeVisible();
   expect(await marco.content()).not.toContain('Asso di bastoni');
+  await host.mouse.move(x, y);
+  await host.mouse.down();
+  await expect(host.getByRole('img', { name: 'Asso di bastoni' })).toBeVisible();
+  await expect(burn(host)).toHaveCount(0);
+  await host.mouse.up();
+});
+
+test('another finger can press the key while the card is held', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 }, storageState: { cookies: [], origins: [] } });
+  await context.addInitScript(() => localStorage.setItem('7-e-mezzo:canale', 'locale'));
+  await context.addInitScript(() => localStorage.setItem('7-e-mezzo:grafica', '2d'));
+  await houseRules(context, { burnFours: true });
+  const { host } = await marcoAndAnna(context, ['coppe-4', 'spade-7', 'bastoni-1'], 'Anna');
+  await host.getByRole('button', { name: 'Dai tu le carte' }).click();
+  await expect(host.getByText('38 carte nel mazzo')).toBeVisible();
+  const touch = await context.newCDPSession(host);
+  const card = { ...(await center(own(host))), id: 1 };
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [card] });
+  await expect(burn(host)).toBeEnabled();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [card, { ...(await center(burn(host))), id: 2 }] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(host.getByText('37 carte nel mazzo')).toBeVisible();
+});
+
+test('going over with a 4 burns it by itself, and one goes on with the others', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true });
+  const { host, other: anna } = await marcoAndAnna(context, ['coppe-4', 'spade-4', 'bastoni-7', 'coppe-6']);
+  await host.getByRole('button', { name: 'Dai le carte ad Anna' }).click();
+  await ante(anna).click();
+  await anna.getByRole('button', { name: /^Carta punti/ }).click();
+  await expect(anna.getByText('Hai bruciato un 4')).toBeVisible();
+  await expect(status(anna)).toHaveText('Tocca a te!');
+  await expect(burn(anna)).toHaveCount(0);
+  const hers = anna.getByRole('group', { name: 'Le tue carte' });
+  await expect(hers.locator('.card-slot')).toHaveCount(1); // the 4 is gone
+  for (const cards of [hers, panel(host, 'Anna')]) await expect(cards.getByRole('img', { name: 'Sette di bastoni' })).toBeVisible();
+  await expect(panel(host, 'Anna')).toContainText('7'); // all face up: everybody knows
+  await stay(anna).click();
+
+  await more(host).click(); // the matta: 4 and 6
+  await expect(host.getByText('Anna ha bruciato un 4 · Hai bruciato un 4')).toBeVisible();
+  await expect(panel(host, 'Marco').locator('.card-slot')).toHaveCount(1);
+  await stay(host).click();
+  await expect(status(host)).toHaveText('Vince Anna: +0,20 €');
+});
+
+test('a 4 that has been drawn has its key on the central phone too, and the covered card stays covered', async ({ browser }) => {
+  const context = await newContext(browser);
+  await houseRules(context, { burnFours: true });
+  const { host, other: marco } = await marcoAndAnna(context, ['coppe-3', 'spade-7', 'bastoni-4'], 'Anna');
+  await host.getByRole('button', { name: 'Dai tu le carte' }).click();
+  await ante(host).click();
+  await host.getByRole('button', { name: /^Carta punti/ }).click();
+  await expect(panel(marco, 'Anna').getByRole('img', { name: 'Quattro di bastoni' })).toBeVisible();
+  await burn(host).click();
+  await expect(marco.getByText('Anna ha bruciato un 4')).toBeVisible();
+  await expect(burn(host)).toHaveCount(0);
+  await expect(own(host)).toBeVisible();
+  expect(await marco.content()).not.toContain('Tre di coppe');
 });
 
 test('alone against the app the key is there only with a 4', async ({ browser }) => {
@@ -102,7 +170,6 @@ test('alone against the app the key is there only with a 4', async ({ browser })
   await page.getByRole('button', { name: 'Inizia Partita' }).click();
   await page.getByRole('button', { name: /Raccogli le imposte/ }).click();
   await expect(page.getByRole('img', { name: 'Quattro di coppe' })).toBeVisible({ timeout: 8000 });
-  await expect(askBurn(page)).toHaveCount(0);
   await burn(page).click();
   await expect(page.getByRole('img', { name: 'Sei di bastoni' })).toBeVisible();
   await expect(burn(page)).toHaveCount(0);
