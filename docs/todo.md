@@ -12,6 +12,26 @@ Funzionalità discusse e rimandate (dicembre 2026).
   audio in diretta (WebRTC), quindi nessun server in più. Da valutare: un formato audio che si senta sia su iPhone sia su
   Android, consenso al microfono, primo tocco per far partire l'audio, peso sul piano gratuito, regole nuove, spenta quando
   si è allo stesso tavolo.
+- **Monete nella stessa posizione su tutti i telefoni** (30 dicembre 2026; prima si prova una partita vera con i soli tagli
+  uguali). Oggi l'istantanea dice quali monete ci sono nel piatto (`coins`), non dove: la fisica la fa ogni telefono per
+  conto suo. Il modo scelto è la simulazione deterministica con correzione finale:
+  - il telefono al centro simula il lancio in anticipo, senza disegnarlo, e manda con la mossa le posizioni di partenza, il
+    seme dei numeri casuali e le posizioni finali;
+  - ogni telefono, anche quello al centro, rifà lo stesso lancio con lo stesso seme, a passo di tempo fisso e da un punto di
+    partenza uguale per tutti (oggi passo e partenza dipendono dallo schermo), e alla fine corregge le piccole differenze:
+    `sin`, `cos` ed `exp` possono arrotondare in modo diverso da un browser all'altro. Chi entra dopo usa subito le finali;
+  - misure con Node, non su un telefono: con 39 monete il calcolo prende in media 11 ms (30 al massimo) e le posizioni finali
+    pesano circa 760 byte. Con lo stesso seme, una partenza diversa sposta le monete in media di mezzo diametro, un passo di
+    tempo diverso di un decimo;
+  - attenzione a: monete che sembrano tirate da una calamita (si giudica a occhio, su due telefoni veri); ordine nella pila,
+    rotazione e faccia, che devono coincidere anche loro; mosse ravvicinate e «Annulla». Le regole non leggono mai le
+    posizioni, e non si mandano di continuo mentre le monete cadono: troppe scritture per una decorazione.
+- **Un server centrale,** dentro un progetto più ampio e non per il solo piatto (30 dicembre 2026). Oggi decide il telefono al
+  centro e Firebase fa da tramite. Un server terrebbe viva la partita se quel telefono si spegne, farebbe da mazziere (così
+  nessuno può sbirciare, vedi in fondo) e permetterebbe di giocare a distanza senza un telefono al centro. Costa un servizio
+  da mantenere, forse da pagare; il gioco da soli e quello senza rete devono restare. Per le monete non basta da solo: anche
+  il server dovrebbe mandare seme e posizioni, quindi il lavoro qui sopra resterebbe valido. Si può partire da `gameStore.ts`
+  e dalle regole in `carte/`, che non dipendono da React.
 
 ## Prima di pubblicare
 
