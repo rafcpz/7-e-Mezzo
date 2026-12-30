@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PlateDirector, flightsSince } from './plateDirector';
+import { PlateDirector, flightsSince, nextPieces } from './plateDirector';
+import { DENOMS, MAX_COINS, drawableCents, type Denom } from './coinPhysics';
 import type { CoinPlateHandle } from './CoinPlate';
 import type { GameLog, Movement } from '../types';
 
@@ -10,7 +11,7 @@ const grow = (prev: GameLog[], ...added: GameLog[]) => [...added.reverse(), ...p
 
 const ante = log('ante', [{ playerId: 'a', amount: -0.2 }, { playerId: 'b', amount: -0.2 }]);
 
-interface Call { fn: string; cents?: number; to?: Element | null }
+interface Call { fn: string; cents?: number; to?: Element | null; pieces?: Denom[] }
 function fakePlate() {
   const calls: Call[] = [];
   const pending: { fn: string; cents: number; resolve: () => void }[] = [];
@@ -22,7 +23,7 @@ function fakePlate() {
     throwIn: (c, from) => hold('throwIn', c, from),
     takeOut: (c, to) => hold('takeOut', c, to),
     clear: async () => { calls.push({ fn: 'clear' }); },
-    sync: c => { calls.push({ fn: 'sync', cents: c }); },
+    sync: (c, pieces) => { calls.push({ fn: 'sync', cents: c, pieces }); },
   };
   const finishAll = async () => { while (pending.length) { pending.shift()!.resolve(); await tick(); } };
   return { plate, calls, pending, finishAll };
@@ -67,7 +68,86 @@ describe('flightsSince', () => {
   });
 });
 
+describe('nextPieces', () => {
+  const step = (kind: 'in' | 'out', cents: number) => ({ kind, playerId: 'a', cents });
+
+  it('adds what is thrown in, in real coins, and keeps what was there', () => {
+    expect(nextPieces([], [[step('in', 50), step('in', 50), step('in', 50), step('in', 50)]], 200)).toEqual([50, 50, 50, 50]);
+    expect(nextPieces([50, 50], [[step('in', 70)]], 170)).toEqual([50, 50, 50, 20]);
+  });
+
+  it('takes out the pieces that are there, or changes a bigger one', () => {
+    expect(nextPieces([50, 50, 20], [[step('out', 50)]], 70)).toEqual([50, 20]);
+    expect(nextPieces([200], [[step('out', 50)]], 150)).toEqual([100, 50]);
+  });
+
+  it('an undo puts the amount right starting from what is there', () => {
+    expect(nextPieces([50, 50, 20], 'sync', 100)).toEqual([50, 50]);
+  });
+
+  it('is always worth the pot, and never more than the plate holds', () => {
+    let seed = 7;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    let pieces: Denom[] = [], pot = 0;
+    for (let i = 0; i < 3000; i++) {
+      const out = pot > 0 && rnd(5) < 2;
+      const cents = out ? 1 + rnd(pot) : (1 + rnd(i % 50 === 0 ? 3000 : 60)) * 5;
+      pot += out ? -cents : cents;
+      pieces = nextPieces(pieces, rnd(9) ? [[step(out ? 'out' : 'in', cents)]] : 'sync', pot);
+      expect(pieces.reduce((s, d) => s + d, 0)).toBe(drawableCents(pot));
+      expect(pieces.length).toBeLessThanOrEqual(MAX_COINS);
+      expect(pieces.every(d => DENOMS.includes(d))).toBe(true);
+    }
+  });
+});
+
 describe('PlateDirector', () => {
+  it('knows the pieces at once, before any coin has landed', () => {
+    const f = fakePlate();
+    const d = mk(f.plate);
+    d.start({ logs: [], pot: 0 });
+    d.update({ logs: [ante], pot: 0.4 });
+    expect(d.pieces).toEqual([20, 20]);
+    d.update({ logs: [], pot: 0 });
+    expect(d.pieces).toEqual([]);
+  });
+
+  it('starts from, and ends on, the pieces it is told', async () => {
+    const f = fakePlate();
+    const d = mk(f.plate);
+    d.start({ logs: [], pot: 2, pieces: [100, 50, 50] });
+    expect(f.calls).toEqual([{ fn: 'sync', cents: 200, pieces: [100, 50, 50] }]);
+    const l1 = log('loss', [{ playerId: 'b', amount: -0.5 }]);
+    d.update({ logs: [l1], pot: 2.5, pieces: [200, 50] });
+    await tick();
+    await f.finishAll();
+    await d.idle();
+    expect(f.calls[f.calls.length - 1]).toEqual({ fn: 'sync', cents: 250, pieces: [200, 50] });
+  });
+
+  it('other pieces with no new move: shown at once, or at the end of what is flying', async () => {
+    const f = fakePlate();
+    const d = mk(f.plate);
+    d.start({ logs: [ante], pot: 0.4 });
+    f.calls.length = 0;
+    d.update({ logs: [ante], pot: 0.4, pieces: [20, 10, 10] });
+    d.update({ logs: [ante], pot: 0.4, pieces: [20, 10, 10] });
+    expect(f.calls).toEqual([{ fn: 'sync', cents: 40, pieces: [20, 10, 10] }]);
+    const logs = grow([ante], log('loss', [{ playerId: 'b', amount: -0.2 }]));
+    d.update({ logs, pot: 0.6, pieces: [20, 20, 10, 10] });
+    d.update({ logs, pot: 0.6, pieces: [50, 10] });
+    await tick();
+    await f.finishAll();
+    await d.idle();
+    expect(f.calls.slice(1).map(c => c.pieces)).toEqual([undefined, [50, 10]]);
+  });
+
+  it('pieces not worth the pot are ignored', () => {
+    const d = mk(fakePlate().plate);
+    d.start({ logs: [], pot: 2, pieces: [50] });
+    expect(d.pieces).toEqual([200]);
+  });
+
   it('start only syncs', async () => {
     const f = fakePlate();
     const d = mk(f.plate);

@@ -160,6 +160,40 @@ describe('CoinWorld', () => {
   });
 });
 
+describe('syncTo with the pieces another phone has', () => {
+  const pieces = (w: CoinWorld) => w.pile().map(c => c.d).sort((a, b) => b - a);
+
+  it('an empty plate gets exactly those pieces', () => {
+    const w = new CoinWorld();
+    w.syncTo(200, [50, 50, 50, 50]);
+    expect(pieces(w)).toEqual([50, 50, 50, 50]);
+  });
+
+  it('only the pieces that differ are exchanged, where they lay', () => {
+    const w = new CoinWorld();
+    w.place([200, 50]);
+    const [two, half] = w.coins;
+    w.syncTo(250, [100, 100, 50]);
+    expect(pieces(w)).toEqual([100, 100, 50]);
+    expect(w.coins).toContain(half);
+    for (const c of w.coins.filter(c => c.d === 100)) expect(Math.hypot(c.x - two.x, c.y - two.y)).toBeLessThan(.1);
+  });
+
+  it('the same pieces are left alone', () => {
+    const w = new CoinWorld();
+    w.place([50, 20]);
+    const before = [...w.coins];
+    w.syncTo(70, [50, 20]);
+    expect(w.coins).toEqual(before);
+  });
+
+  it('pieces that are not worth the amount are ignored', () => {
+    const w = new CoinWorld();
+    w.syncTo(70, [200]);
+    expect(pieces(w)).toEqual([50, 20]);
+  });
+});
+
 describe('drawableCents and compact', () => {
   const inside = (w: CoinWorld) => { for (const c of w.coins) expect(Math.hypot(c.x, c.y) + c.r).toBeLessThanOrEqual(.82 + 1e-9); };
 

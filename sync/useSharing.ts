@@ -12,6 +12,7 @@ import { clearHostedRoom, loadHostedRoom, newRoomId, saveHostedRoom } from './ro
 import { loadChannel, withChannel } from './loadChannel';
 import { syncAvailable } from './syncConfig';
 import type { ViewBetChange } from './snapshot';
+import type { Denom } from '../tavolo/coinPhysics';
 
 /** How the proposals reach the game screen. */
 export interface TableBridge {
@@ -24,6 +25,7 @@ export interface SharingOptions {
   table?: TableBridge;
   betChange?: ViewBetChange | null; // the same object for as long as it stands: it is published when it changes
   betCents?: number | null; // what the challenger is betting, with a real deck
+  coins?: () => Denom[] | null; // the pieces in this phone's plate, once the last move has landed
   own?: string | null; // the player this phone is («Io sono»): claimed, so no other phone can be them
   onTurnedAway?: (playerId: string) => void; // another phone had that player first
   /** Only for a game with the app's own cards (it never changes during a game). */
@@ -46,12 +48,14 @@ export interface Sharing {
 export function useSharing(
   state: GameState,
   challengerId: string,
-  { table, betChange = null, betCents = null, own = null, onTurnedAway, cards }: SharingOptions = {},
+  { table, betChange = null, betCents = null, coins, own = null, onTurnedAway, cards }: SharingOptions = {},
 ): Sharing {
   const [available] = useState(() => syncAvailable());
   // The latest bridge, so that the HostSync need not be created again when it changes
   const tableRef = useRef(table);
   tableRef.current = table;
+  const coinsRef = useRef(coins);
+  coinsRef.current = coins;
   const cardsRef = useRef(cards);
   cardsRef.current = cards;
   const ownRef = useRef(own);
@@ -118,7 +122,7 @@ export function useSharing(
   // Publishes the current state; also runs once the HostSync exists, so a resume publishes promptly
   const cardsNow = cards ? cards.store.getState().cards : null;
   useEffect(() => {
-    host?.update(state, challengerId, betChange, cardsNow, betCents);
+    host?.update(state, challengerId, betChange, cardsNow, betCents, coinsRef.current?.() ?? null);
     // A failed load is tried again on the next change of the game
     if (host === null && roomId !== null && status === 'error') {
       setStatus('starting');

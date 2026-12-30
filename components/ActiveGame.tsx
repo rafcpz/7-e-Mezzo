@@ -162,9 +162,11 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
   };
   // The proposals are judged between renders, against the challenger last chosen
   const most = maximumBet(gameState.ante, gameState.pot, isAllInAllowed(gameState));
+  const directorRef = useRef<PlateDirector | null>(null); // what moves the coins; the other phones show the same pieces
   const sharing = useSharing(gameState, selectedChallengerId, {
     betCents: !cards && isPlayable(betValue(betAmount), gameState.ante, gameState.pot, most) ? centsOf(betAmount) : null,
     betChange: proposed?.change ?? null,
+    coins: () => directorRef.current?.pieces ?? null,
     cards: cards ? { store, challengerId: challengerNow } : undefined,
     own: meId,
     onTurnedAway: id => {
@@ -279,8 +281,9 @@ export const ActiveGame: React.FC<ActiveGameProps> = ({ initialGame, onExit }) =
       celebrate: (id, cents) => celebrateCard(seats.get(id), cents, reduced()),
     });
     director.start(store.getState().state);
+    directorRef.current = director;
     const unsubscribe = store.subscribe(s => director.update(s.state));
-    return () => { unsubscribe(); director.dispose(); };
+    return () => { directorRef.current = null; unsubscribe(); director.dispose(); };
   }, [store, seats]);
 
   // With the app's cards the bet is made with the first move, on any phone: this one plays the fanfare for all

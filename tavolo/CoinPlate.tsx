@@ -5,7 +5,7 @@
 // a second canvas behind the page fades in while this 2D drawing fades out. If it breaks, the 2D one is back.
 import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { CoinWorld, toCoins, type Coin, type Point } from './coinPhysics';
+import { CoinWorld, toCoins, type Coin, type Denom, type Point } from './coinPhysics';
 import { drawCoin, paintCoins, type PlateGeom } from './coinArt';
 import { CoinSound } from './coinSound';
 import { graphicsMode, graphicsPlan, whenVisible } from './graphics';
@@ -19,8 +19,8 @@ export interface CoinPlateHandle {
   takeOut(cents: number, to?: Element | null): Promise<void>;
   /** Send every coin in the plate to an element (the dealer closing the bank). */
   clear(to?: Element | null): Promise<void>;
-  /** Make the plate hold exactly this amount, with no flight (undo, resuming a saved game). */
-  sync(cents: number): void;
+  /** Make the plate hold exactly this amount, in these pieces, with no flight (undo, resuming a saved game, the end of a move). */
+  sync(cents: number, pieces?: Denom[]): void;
 }
 
 interface Props {
@@ -218,8 +218,8 @@ export default function CoinPlate({ ref, sound = true, motion = 'auto', size = '
       },
       takeOut: (cents, to) => send(world.takeFromPile(Math.min(cents, world.pileCents())), to),
       clear: (to) => send(world.pile(), to),
-      sync(cents) {
-        world.syncTo(cents);
+      sync(cents, pieces) {
+        world.syncTo(cents, pieces);
         loop.wake();
       },
     };

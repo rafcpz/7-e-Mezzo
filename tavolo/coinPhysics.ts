@@ -72,6 +72,9 @@ export function toCoins(cents: number, max = MAX_COINS): Denom[] {
 /** What a full plate can show of an amount: the value of its (at most `max`) coins. */
 export const drawableCents = (cents: number, max = MAX_COINS) => toCoins(cents, max).reduce((s, d) => s + d, 0);
 
+/** Whether these pieces are what a plate holding this amount can show. */
+export const areWorth = (pieces: Denom[], cents: number) => pieces.length <= MAX_COINS && pieces.reduce((s, d) => s + d, 0) === drawableCents(cents);
+
 export function wobbleTilt(c: Coin) { return c.wob ? c.wob * Math.exp(-c.wobT * WOB_DECAY) : 0; }
 
 export class CoinWorld {
@@ -195,15 +198,34 @@ export class CoinWorld {
   /**
    * Show the value of `cents` with resting coins (undo, resuming a saved game): whatever is still in motion
    * is dropped, then coins are added or taken away to match, keeping the same value with at most MAX_COINS.
+   * With `pieces` (when they are worth it) it ends up with exactly those coins and notes.
    */
-  syncTo(cents: number) {
+  syncTo(cents: number, pieces?: Denom[]) {
     this.dropMoving();
+    if (pieces && areWorth(pieces, cents)) { this.exchangeFor(pieces); return; }
     const diff = drawableCents(cents) - this.pileCents();
     // Place the exact difference even if it takes more than MAX_COINS coins: compact() then merges them
     // back under the limit, and the target value is always one that fits (it comes from toCoins(cents, MAX_COINS))
     if (diff > 0) this.place(toCoins(diff, Infinity));
     else if (diff < 0) this.remove(this.takeFromPile(-diff));
     this.compact();
+  }
+
+  /** What is already there stays; the pieces that differ are changed where the others lay. */
+  private exchangeFor(pieces: Denom[]) {
+    const missing = [...pieces];
+    const extra = this.coins.filter(c => {
+      const i = missing.indexOf(c.d);
+      if (i < 0) return true;
+      missing.splice(i, 1);
+      return false;
+    });
+    this.remove(extra);
+    if (!extra.length) { this.place(missing); return; }
+    missing.forEach((d, i) => {
+      const { x, y } = extra[i % extra.length];
+      this.coins.push(this.make(d, { x: x + this.rnd(-.05, .05), y: y + this.rnd(-.05, .05) }));
+    });
   }
 
   step(dt: number, onImpact: (i: Impact) => void = () => {}) {

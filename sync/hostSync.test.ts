@@ -102,6 +102,12 @@ describe('HostSync', () => {
     expect(ch.published.map(json => snap(json).betChange)).toEqual([undefined, change]);
   });
 
+  it('publishes the pieces in the plate', () => {
+    const ch = fakeChannel();
+    make(ch).update(stateWithPot(2), 'p2', null, null, null, [100, 50, 50]);
+    expect(snap(ch.published[0]).coins).toEqual([100, 50, 50]);
+  });
+
   it('the first update is published at once', () => {
     const ch = fakeChannel();
     make(ch).update(stateWithPot(1), 'p2');

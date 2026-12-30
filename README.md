@@ -24,7 +24,7 @@ Doveva essere solo un gestore virtuale del piatto: chi mette quanto, chi prende,
 31 dicembre 2025. Poi il piatto è diventato un tavolo in WebGPU, con monete e banconote che cadono, si urtano e si
 accavallano, e l'app ha imparato a dare le carte, per giocare anche quando un mazzo non c'è.
 
-L'idea, le funzioni e le regole di casa sono mie. Il codice l'ha scritto l'AI: la prima versione con Google Antigravity, tutto
+L'idea, le funzioni e le regole di casa sono mie. Il codice l'ha scritto l'AI: la prima versione con Google AI Studio, tutto
 il resto con [Claude Code](https://claude.com/claude-code). Prima delle funzioni più grandi c'è un documento con le
 decisioni prese, in [`docs/superpowers/specs`](docs/superpowers/specs).
 
