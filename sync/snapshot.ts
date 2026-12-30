@@ -2,6 +2,7 @@ import { GameLog, GameState } from '../types';
 import { computeBalances, shownAmount } from '../balances';
 import { isAllInAllowed } from '../gameState';
 import { isCents, minimumBet } from '../tavolo/bet';
+import { areWorth, DENOMS, type Denom } from '../tavolo/coinPhysics';
 import { parseTable, type TableView } from './tableView';
 import { buildViewStats, parseViewStats, type ViewStats } from './viewStats';
 
@@ -60,11 +61,16 @@ export interface ViewSnapshot {
   recent: ViewLog[]; // newest first
   betCents?: number; // with a real deck: what the challenger is betting, once it is a bet that can be played
   betChange?: ViewBetChange; // only while it is about the challenger of an open round
+  coins?: Denom[]; // the coins and notes in the plate, in cents: which ones, not where they lie
   stats?: ViewStats; // the numbers of the evening so far
   ended?: true; // everybody has had their giri at the bank, and nobody has gone on yet
   burnFours?: true; // with `table`: the 4s can be burned. The rule only: who could do it now would tell their card
   table?: TableView; // «Con le carte dell'app»: the hand, without the covered cards
 }
+
+// Pieces that are not worth the pot (a phone between two moves) are left out: a viewer then works them out
+const isPlate = (x: unknown, pot: number): x is Denom[] =>
+  Array.isArray(x) && x.length > 0 && x.every((d) => DENOMS.includes(d)) && areWorth(x, Math.round(pot * 100));
 
 export function buildSnapshot(
   state: GameState,
@@ -74,6 +80,7 @@ export function buildSnapshot(
   betChange: ViewBetChange | null = null,
   table: TableView | null = null,
   betCents: number | null = null,
+  coins: Denom[] | null = null,
 ): ViewSnapshot {
   const balances = computeBalances(state.players.map((p) => p.id), state.logs);
   return {
@@ -107,6 +114,7 @@ export function buildSnapshot(
     }),
     ...(betCents && state.roundActive && challengerId !== '' && !table ? { betCents } : {}),
     ...(betChange && state.roundActive && betChange.playerId === challengerId ? { betChange } : {}),
+    ...(coins && isPlate(coins, state.pot) ? { coins } : {}),
     ...buildViewStats(state),
     ...(table && state.rules.burnFours ? { burnFours: true as const } : {}),
     ...(table ? { table } : {}),
@@ -193,6 +201,7 @@ export function parseSnapshot(json: string): ParsedSnapshot {
         dealerId, challengerId, allInAllowed, minBet, players, recent,
         ...(isCents(raw.betCents) ? { betCents: raw.betCents } : {}), // an extra too
         ...(betChange ? { betChange } : {}),
+        ...(isPlate(raw.coins, pot) ? { coins: raw.coins } : {}),
         ...(stats ? { stats, ...(raw.ended === true ? { ended: true as const } : {}) } : {}),
         ...(table && raw.burnFours === true ? { burnFours: true as const } : {}),
         ...(table ? { table } : {}),

@@ -3,6 +3,7 @@
 // plain "log grew" (undo, a loaded game) just snaps the plate to the pot. The game never waits for it.
 import type { GameLog } from '../types';
 import type { CoinPlateHandle } from './CoinPlate';
+import { CoinWorld, areWorth, toCoins, type Denom } from './coinPhysics';
 
 export type PlateStep = { kind: 'in' | 'out'; playerId: string; cents: number };
 
@@ -22,6 +23,26 @@ export function flightsSince(prev: GameLog[], next: GameLog[]): PlateStep[][] | 
   return groups;
 }
 
+/**
+ * The coins and notes in the plate once these flights are over, biggest first: the plate's own changes, worked
+ * out at once and without drawing. The other phones are told them, so that all show the same pieces.
+ */
+export function nextPieces(now: Denom[], flights: PlateStep[][] | 'sync', potCents: number): Denom[] {
+  const world = new CoinWorld(() => .5); // where they lie does not matter here
+  world.place(now);
+  for (const { kind, cents } of flights === 'sync' ? [] : flights.flat()) {
+    if (kind === 'in') { world.place(toCoins(cents)); world.compact(); }
+    else world.remove(world.takeFromPile(Math.min(cents, world.pileCents())));
+  }
+  world.syncTo(potCents);
+  return world.pile().map(c => c.d).sort((a, b) => b - a);
+}
+
+/** `pieces`: what another phone's plate holds (the watch page); without them the director works them out. */
+export interface DirectedGame { logs: GameLog[]; pot: number; pieces?: Denom[] }
+
+const told = ({ pieces, pot }: DirectedGame) => (pieces && areWorth(pieces, Math.round(pot * 100)) ? pieces : null);
+
 export interface DirectorHooks {
   cardFor(playerId: string): Element | null;
   reveal?(playerId: string): Promise<void>;          // scroll the card into view before coins fly to it
@@ -34,6 +55,8 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 export class PlateDirector {
   private logs: GameLog[] = [];
   private potCents = 0;
+  /** What the plate holds, or will when everything has landed. */
+  pieces: Denom[] = [];
   private queue: PlateStep[][] = [];
   private gen = 0;          // bumped by every sync: a runner of an older generation stops touching the plate
   private running = false;
@@ -42,19 +65,26 @@ export class PlateDirector {
 
   constructor(private plate: CoinPlateHandle, private hooks: DirectorHooks) {}
 
-  start(game: { logs: GameLog[]; pot: number }): void {
+  start(game: DirectedGame): void {
     if (this.disposed) return;
     this.logs = game.logs;
+    this.pieces = told(game) ?? toCoins(game.pot * 100);
     this.snap(game.pot);
   }
 
-  update(game: { logs: GameLog[]; pot: number }): void {
+  update(game: DirectedGame): void {
     if (this.disposed) return;
     const flights = flightsSince(this.logs, game.logs);
     this.logs = game.logs;
     this.potCents = Math.round(game.pot * 100);
+    const before = this.pieces;
+    this.pieces = told(game) ?? (flights.length ? nextPieces(before, flights, this.potCents) : before);
     if (flights === 'sync') { this.snap(game.pot); return; }
-    if (!flights.length) return;
+    if (!flights.length) {
+      // Only the pieces changed; what is flying ends on them by itself
+      if (!this.running && this.pieces.join() !== before.join()) this.show();
+      return;
+    }
     this.queue.push(...flights);
     if (!this.running) void this.pump();
   }
@@ -84,8 +114,12 @@ export class PlateDirector {
   private snap(pot: number): void {
     this.potCents = Math.round(pot * 100);
     this.abandon();
-    this.plate.sync(this.potCents);
+    this.show();
     this.release();
+  }
+
+  private show(): void {
+    this.plate.sync(this.potCents, this.pieces);
   }
 
   private release(): void {
@@ -101,13 +135,13 @@ export class PlateDirector {
         await this.runGroup(this.queue.shift()!, gen);
         if (gen !== this.gen) return;   // a sync took over: it already reset the state
       }
-      this.plate.sync(this.potCents);   // safety check: the plate shows the pot
+      this.show();   // the plate shows the pot, in the same pieces as the other phones
     } catch {
       // A failing plate or hook must not wedge the queue: take over like a snap, so the siblings of the
       // failed step and any group queued behind it stop, then show the pot again
       if (gen === this.gen) {
         this.abandon();
-        try { this.plate.sync(this.potCents); } catch { /* the plate is beyond help until the next move */ }
+        try { this.show(); } catch { /* the plate is beyond help until the next move */ }
         this.release();
       }
     } finally {

@@ -4,6 +4,7 @@
 import { GameState } from '../types';
 import { seatedPlayers } from '../gameState';
 import type { CardsState } from '../carte/hand';
+import type { Denom } from '../tavolo/coinPhysics';
 import type { CardDesk, CardDeskOptions } from './cardDesk';
 import type { MoveKind } from './cardMove';
 import { ChannelStatus, SyncChannel } from './channel';
@@ -34,7 +35,7 @@ export interface HostSyncOptions {
 }
 
 // What goes into a publication
-type Published = TableNow & { betChange: ViewBetChange | null; cards: CardsState | null; betCents: number | null };
+type Published = TableNow & { betChange: ViewBetChange | null; cards: CardsState | null; betCents: number | null; coins: Denom[] | null };
 
 export class HostSync {
   private readonly channel: SyncChannel;
@@ -90,8 +91,8 @@ export class HostSync {
     }
   }
 
-  update(state: GameState, challengerId: string, betChange: ViewBetChange | null = null, cards: CardsState | null = null, betCents: number | null = null): void {
-    this.offer({ state, challengerId, betChange, cards, betCents });
+  update(state: GameState, challengerId: string, betChange: ViewBetChange | null = null, cards: CardsState | null = null, betCents: number | null = null, coins: Denom[] | null = null): void {
+    this.offer({ state, challengerId, betChange, cards, betCents, coins });
   }
 
   /** The central phone's own tap on the cards; false when nothing was done. */
@@ -165,11 +166,11 @@ export class HostSync {
   // Publishes are not serialized: a slow or hanging one must not hold up newer states. Only the newest
   // publish to settle sets the status, so a late failure of an old one cannot hide a newer success.
   private publish(table: Published): void {
-    const { state, challengerId, betChange, cards, betCents } = table;
+    const { state, challengerId, betChange, cards, betCents, coins } = table;
     this.turnFrom(table); // a queued state may be older than the turn the desk has already seen
     const seq = this.seq++;
     const view = cards && buildTable(cards, state.currentDealerId, challengerId, this.missing(state));
-    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now(), betChange, view, betCents));
+    const json = serializeSnapshot(buildSnapshot(state, challengerId, seq, this.now(), betChange, view, betCents, coins));
     const settle = (status: HostStatus) => {
       if (this.stopped || seq < this.lastSettledSeq) return;
       this.lastSettledSeq = seq;

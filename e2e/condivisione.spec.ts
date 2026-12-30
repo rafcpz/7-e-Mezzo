@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { allowBanco, APP, balance, challengerWins, dealerWins, fromMenu, menuItem, newContext, openSharePanel, potOf, setBet, startGame, startShared, watchAs } from './helpers';
+import { allowBanco, APP, balance, challengerWins, dealerWins, fromMenu, menuItem, newContext, openSharePanel, potOf, roomIdOf, setBet, startGame, startShared, watchAs } from './helpers';
 
 test('a player watches the table live', async ({ browser }) => {
   const context = await newContext(browser);
@@ -52,6 +52,24 @@ test('a sbancato shows its amount once, in the history and to the viewer', async
   const history = host.getByRole('dialog', { name: 'Storico' });
   await expect(history.getByText(/SBANCATO!/)).toBeVisible();
   await expect(history.getByText('+0,80 €', { exact: true })).toHaveCount(1);
+  await context.close();
+});
+
+test('the pieces in the plate travel with the pot, for the phones that come later', async ({ browser }) => {
+  const context = await newContext(browser);
+  const host = await context.newPage();
+  const room = roomIdOf(await startShared(host)); // four antes of 0,20: four coins, not 50 + 20 + 10
+  const coins = () => host.evaluate(key => JSON.parse(JSON.parse(localStorage.getItem(key)!).json).coins, `7-e-mezzo:canale-locale:${room}`);
+  await expect.poll(coins).toEqual([20, 20, 20, 20]);
+  await setBet(host, '0.20');
+  await dealerWins(host).click();
+  await expect.poll(coins).toEqual([20, 20, 20, 20, 20]);
+  await host.getByRole('button', { name: "Annulla l'ultima mossa" }).click();
+  await expect.poll(coins).toEqual([20, 20, 20, 20]);
+  // A reloaded page starts again from the pot, and says so
+  await host.reload();
+  await host.getByRole('button', { name: /Riprendi/ }).click();
+  await expect.poll(coins).toEqual([50, 20, 10]);
   await context.close();
 });
 

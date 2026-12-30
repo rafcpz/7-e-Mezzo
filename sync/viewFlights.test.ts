@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RULES } from '../gameState';
 import { createGameStore } from '../gameStore';
+import type { Denom } from '../tavolo/coinPhysics';
 import { flightsSince } from '../tavolo/plateDirector';
 import type { GameState } from '../types';
 import { buildSnapshot } from './snapshot';
@@ -53,5 +54,18 @@ describe('the plate on a player\'s phone', () => {
 
   it('a snapshot with nothing new moves nothing', () => {
     expect(table()(() => {}).same).toBe(true);
+  });
+
+  it('has the pieces of the central phone, also when only they change', () => {
+    const store = createGameStore({ version: 1, state, history: [] }, { save: () => {} });
+    store.getState().collectAntes();
+    const shot = (seq: number, coins: Denom[]) => buildSnapshot(store.getState().state, 'anna', seq, 0, null, null, null, coins);
+    const first = shot(1, [20, 20, 20]);
+    const game = plateStart(first);
+    expect(game.pieces).toEqual([20, 20, 20]);
+    expect(plateNext(game, first, shot(2, [20, 20, 20]))).toBe(game);
+    const other = plateNext(game, first, shot(3, [50, 10]));
+    expect(other.pieces).toEqual([50, 10]);
+    expect(flightsSince(game.logs, other.logs)).toEqual([]);
   });
 });
