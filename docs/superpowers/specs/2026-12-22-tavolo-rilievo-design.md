@@ -1,7 +1,7 @@
 # Il tavolo sul telefono del banco
 
 Stato: approvato dall'utente sulle bozze il 22 dicembre 2026. Aveva scelto B (inclinato); vista la B nell'app
-ha preferito la A, in rilievo e vista dall'alto. La B è nella storia del ramo (commit `b99ca88`).
+ha preferito la A, in rilievo e vista dall'alto. La B è nella storia del ramo (commit `955768e`).
 
 ## Perché
 
